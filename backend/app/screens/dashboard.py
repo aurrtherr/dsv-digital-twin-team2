@@ -1,0 +1,306 @@
+"""Screen: Dashboard (view id "dashboard", UX fix 5).
+
+One screen per role at 1440 x 900, for looking, not acting:
+  top     4 KPI tiles (status, label, number, bullet graph against the target or usual level)
+  middle  the role's main chart (actual so far, usual for this hour, projection to the cut-off)
+          and "Where it is stuck" (ranked horizontal bars, coloured only when over the limit)
+  bottom  the pipeline (small multiples: a count and a comparison with usual) and "N need you"
+          (the top 3 items from Priorities, as links).
+
+Everything is counted from existing engine data (snapshot, kpi_fns, project, role_kpis, kpi_card, day_chart); no rule
+logic and no limit changes here. "Usual" = the average of this week's other weekdays (Mon 17 – Fri 21) at the same
+hour; the data holds one week, so there is no same-weekday history.
+"""
+from __future__ import annotations
+
+import math
+from statistics import median
+
+from ..engine import Ctx, DQ_WAIT, group_by, kpi_fns, on_time, project, prop_status, ROLES, Snap, snapshot, WEEK
+from ..fmt import day_n, day_of, dkey, fmt, hhmm, js_num, js_round, to_fixed, when
+from .common import avg, kpi_card, role_kpis
+
+ST_WORD = {"ok": "Within limit", "watch": "Watch", "act": "Over the limit", "info": "For context"}
+
+
+# ---------------------------------------------------------------- helpers
+def _usual(snap: Snap, fn, t: int) -> float | None:
+    """Average of this week's other weekdays at the same time of day."""
+    others = [d for d in WEEK if d != snap.day]
+    off = t - snap.day * 1440
+    return avg(fn(snapshot(d * 1440 + off)) for d in others) if others else None
+
+
+def _bullet(val: float, ref: float | None, mx: float | None = None, kind: str = "usual") -> dict:
+    """Bullet graph positions (0-100) for a tile: bar = value, tick = target or usual."""
+    top = mx if mx else max(val, ref or 0, 1) * 1.25
+    pos = lambda v: None if v is None else max(0.0, min(100.0, 100 * v / top))
+    return {"now": pos(val), "target": pos(ref), "proj": None, "lo": None, "hi": None, "refKind": kind}
+
+
+def _tile(lab: str, val: float, text: str, st: str, cmp: str, defn: str, bullet: dict, go: str | None) -> dict:
+    return {"lab": lab, "valText": text, "st": st, "word": ST_WORD[st], "cmp": cmp, "def": defn, "bullet": bullet, "go": go,
+            "aria": f"{lab}: {text}. {cmp}. {ST_WORD[st]}."}
+
+
+def _from_kpi(ctx: Ctx, k: dict, snap: Snap, go: str | None = None) -> dict:
+    """A tile from an existing KPI (role_kpis + kpi_card): same number, status and comparison text as before."""
+    c = kpi_card(ctx, k, snap, big=False)
+    st = "ok" if c["st"] == "ok" else c["st"]
+    if k.get("mode") == "target":
+        b = _bullet(k["val"], k["target"], 100, "target")
+    else:
+        b = _bullet(k["val"], k.get("base"), 100 if k.get("pct") else None)
+    return _tile(c["lab"], k["val"], c["valText"], st, c["cmp"], c["def"], b, go or k.get("go"))
+
+
+def _cmp(v: float, base: float | None, f=lambda x: fmt(js_round(x)), lab: str = "usual") -> str:
+    if base is None:
+        return ""
+    if not base:
+        return f"Usual {f(base)}"
+    d = 100 * (v - base) / base
+    return f"Same as {lab} ({f(base)})" if abs(d) < 1 else f"{'▲' if d > 0 else '▼'} {to_fixed(abs(d), 0)}% vs {lab} ({f(base)})"
+
+
+def _over_status(v: float, base: float | None, ctx: Ctx) -> str:
+    """Counts where more is worse: over the workload limit (cfg load × usual) = act, a little over usual = watch."""
+    if base is None or base == 0:
+        return "info" if base is None else ("watch" if v > 0 else "ok")
+    return "ok" if v <= 1.02 * base else "watch" if v <= ctx.cfg["load"] * base else "act"
+
+
+def _flow(ctx: Ctx, snap: Snap, fn, T: int, title: str, unit: str, labs: tuple[str, str, str], go: str,
+          pct: bool = False, target: float | None = None, target_lab: str | None = None) -> dict:
+    """Main chart through today: actual so far (solid), usual for each hour (dashed), projection to T (dotted).
+    Projection = now, plus the usual change from this hour to each later hour (this week's pace)."""
+    t, day = snap.t, snap.day
+    t0 = min(day * 1440 + 360, t - 180)
+    t1 = max(T, t + 60)
+    actual, usual, proj = [], [], []
+    u = math.ceil(t0 / 60) * 60
+    while u <= t1:
+        b = _usual(snap, fn, u)
+        if b is not None:
+            usual.append([u, b])
+        if u <= t:
+            actual.append([u, fn(snapshot(u))])
+        u += 60
+    v_now = fn(snap)
+    actual.append([t, v_now])
+    b_now = _usual(snap, fn, t)
+    if T > t and b_now is not None:
+        proj.append([t, v_now])
+        for u2, b in usual:
+            if u2 > t:
+                v = v_now + (b - b_now)
+                proj.append([u2, max(0.0, min(100.0, v) if pct else v)])
+    f = (lambda v: f"{to_fixed(v, 0)}%") if pct else (lambda v: fmt(js_round(v)))
+    end = proj[-1][1] if proj else None
+    aria = (f"{title}: now {f(v_now)}" + (f", usual at this hour {f(b_now)}" if b_now is not None else "")
+            + (f", projected {f(end)} by {_at(snap, t1)}" if end is not None else ""))
+    return {"kind": "time", "title": title, "unit": unit, "pct": pct, "x0": t0, "x1": t1, "now": t,
+            "actual": actual, "usual": usual, "proj": proj, "target": target, "targetLab": target_lab,
+            "labs": {"actual": labs[0], "usual": labs[1], "proj": labs[2]},
+            "ticks": [[t0, hhmm(t0)], [t, "Now" if ctx.mode != "past" else hhmm(t)], [t1, _at(snap, t1)]],
+            "nowText": f(v_now), "usualText": f(b_now) if b_now is not None else "–", "projText": f(end) if end is not None else "–",
+            "aria": aria, "go": go}
+
+
+def _at(snap: Snap, T: int) -> str:
+    return "24:00" if T == (snap.day + 1) * 1440 else hhmm(T) if day_of(T) == snap.day else when(T)
+
+
+def _bars(rows: list[tuple[str, float, str]], limit: float | None, limit_lab: str, title: str, unit: str, go: str,
+          worse: str = "act", empty: str = "Nothing stuck") -> dict:
+    """Ranked horizontal bars; a bar is coloured only when its value is over the limit."""
+    rows = sorted(rows, key=lambda r: -r[1])[:5]
+    mx = max([r[1] for r in rows] + [limit or 0, 1]) * 1.08
+    out = [{"nm": nm, "n": v, "nText": txt, "frac": v / mx, "over": limit is not None and v >= limit, "st": worse if (limit is not None and v >= limit) else None}
+           for nm, v, txt in rows]
+    n_over = sum(1 for r in out if r["over"])
+    return {"title": title, "unit": unit, "rows": out, "limitFrac": (limit / mx) if limit is not None else None, "limitLab": limit_lab,
+            "nOver": n_over, "empty": empty, "go": go,
+            "aria": f"{title}: " + ", ".join(f"{r['nm']} {r['nText']}{' (over the limit)' if r['over'] else ''}" for r in out)}
+
+
+def _stage(lab: str, v: float, base: float | None, defn: str, go: str | None, worse_up: bool | None = None, ctx: Ctx | None = None) -> dict:
+    st = "info"
+    if worse_up is True and ctx is not None:
+        st = _over_status(v, base, ctx)
+    return {"lab": lab, "n": v, "nText": fmt(js_round(v)), "cmp": _cmp(v, base) if base is not None else "No usual level",
+            "bullet": _bullet(v, base), "st": st, "word": ST_WORD[st], "def": defn, "go": go}
+
+
+# ---------------------------------------------------------------- per role
+def _received_between(D, a: int, b: int) -> list[int]:
+    return [i for i in range(len(D.asns)) if D.a_has_gr[i] and a < int(D.a_gr[i]) <= b]
+
+
+def _role_parts(ctx: Ctx, snap: Snap) -> dict:
+    D, cfg, role, t, day = ctx.D, ctx.cfg, ctx.role, snap.t, snap.day
+    K = kpi_fns(ctx)
+    cut_t, mid_t, chk_t = day * 1440 + cfg["cut"] * 60, (day + 1) * 1440, day * 1440 + 720
+    day0 = day * 1440
+    lane = lambda i: D.lane(i)
+    handed = lambda s: int(((D.o_hand > s.day * 1440) & (D.o_hand <= s.t)).sum())
+    packed_today = lambda s: int(((D.o_has_ready) & (D.o_ready > s.day * 1440) & (D.o_ready <= s.t)).sum())
+    created_today = lambda s: int(((D.o_created > s.day * 1440) & (D.o_created <= s.t)).sum())
+    docked_today = lambda s: int((D.a_has_dock & (D.a_dock > s.day * 1440) & (D.a_dock <= s.t)).sum())
+    received_today = lambda s: int((D.a_has_gr & (D.a_gr > s.day * 1440) & (D.a_gr <= s.t)).sum())
+    waiting_pack = lambda s: int(sum(1 for i in s.open if D.o_has_ready[i] and D.o_ready[i] <= s.t))
+    issues = lambda s: K["noPlan"](s) + K["early"](s) + K["stuck"](s)
+    ks = {k.get("key") or k.get("kind"): k for k in role_kpis(ctx, snap)}
+
+    if role == "out":
+        tiles = [_from_kpi(ctx, k, snap) for k in role_kpis(ctx, snap)]
+        chart = _flow(ctx, snap, handed, cut_t, "Orders handed over today", "orders",
+                      ("Handed over so far", "Usual by this hour", f"Projection to {hhmm(cut_t)}"), "outbound")
+        g = group_by(snap.past, lambda i: f"{D.o_country[i]}|{D.o_fwd[i]}")
+        stuck = _bars([(lane(ids[0]), len(ids), fmt(len(ids))) for _, ids in g], cfg["fwd"],
+                      f"Limit {js_num(cfg['fwd'])} (OUT-04)", "Overdue by country and forwarder", "orders", "outbound",
+                      empty="No orders are past their planned day")
+        pipe = [_stage("Open, not packed", len(snap.open) - waiting_pack(snap), _usual(snap, lambda s: len(s.open) - waiting_pack(s), t),
+                       "Orders created and not yet packed.", "outbound", True, ctx),
+                _stage("Packed, waiting for pickup", waiting_pack(snap), _usual(snap, waiting_pack, t),
+                       "Fully packed and not yet handed over.", "outbound", True, ctx),
+                _stage("Handed over today", handed(snap), _usual(snap, handed, t), "Left the warehouse since midnight.", "outbound")]
+    elif role == "plan":
+        due_n, np_n = len(snap.due), len(snap.notPacked)
+        waiting = [q for q in ctx.store.proposals if q["by"] == "plan" and q["created"] <= t and prop_status(ctx, q, t)["st"] == "waiting"]
+        k_due, k_np, k_pk = ks.get("due"), ks.get("notPacked"), ks.get("packedDue")
+        tiles = [_from_kpi(ctx, k_due, snap, "outbound"), _from_kpi(ctx, k_pk, snap, "priorities")]
+        left = _tile("Left to pack by 12:00", np_n, fmt(np_n), "ok" if np_n == 0 else "act" if t >= chk_t else "watch",
+                     "The 12:00 packing check has passed" if t >= chk_t else f"{fmt(np_n)} of {fmt(due_n)} due today still to pack",
+                     "Due today with cartons still to pack, before the 12:00 packing check.", _bullet(np_n, 0, max(due_n, 1), "target"), "priorities")
+        props = _tile("Proposals waiting", len(waiting), fmt(len(waiting)), "ok" if not waiting else "watch",
+                      "Waiting for the outbound supervisor" if waiting else "None waiting",
+                      "Your proposals the outbound supervisor has not decided yet.", _bullet(len(waiting), 0, max(3, len(waiting)), "target"), "tasks")
+        tiles += [left, props]
+        chart = _flow(ctx, snap, K["packedDue"], max(chk_t, t + 60), "Share of today’s orders packed", "%",
+                      ("Packed so far", "Usual by this hour", "Projection to 12:00" if t < chk_t else "Projection"), "priorities",
+                      pct=True, target=100, target_lab="12:00 check: all packed")
+        g = group_by(snap.notPacked, lambda i: f"{D.o_country[i]}|{D.o_fwd[i]}")
+        stuck = _bars([(lane(ids[0]), len(ids), fmt(len(ids))) for _, ids in g], cfg["fwd"],
+                      f"Limit {js_num(cfg['fwd'])} unpacked", "Unpacked by country and forwarder", "orders", "priorities", worse="watch",
+                      empty="Every order due today is packed")
+        pipe = [_stage("Created today", created_today(snap), _usual(snap, created_today, t), "Orders created since midnight.", "outbound"),
+                _stage("Packed today", packed_today(snap), _usual(snap, packed_today, t), "Orders fully packed since midnight.", "priorities")]
+    elif role == "in":
+        k_dock, k_over = ks.get("dock"), ks.get("dockOver")
+        tiles = [_from_kpi(ctx, k_dock, snap), _from_kpi(ctx, k_over, snap)]
+        rec_fn = lambda s: len(_received_between(D, s.t - 1440, s.t))
+        rec = _received_between(D, t - 1440, t)
+        rec_b = _usual(snap, rec_fn, t)
+        tiles.append(_tile("Received in the last 24 h", len(rec), fmt(len(rec)), "info", _cmp(len(rec), rec_b),
+                           "Deliveries received (GR) in the 24 hours before now.", _bullet(len(rec), rec_b), "inbound"))
+        w = [int(D.a_gr[i]) - int(D.a_dock[i]) for i in rec if D.a_has_dock[i] and 0 <= int(D.a_gr[i]) - int(D.a_dock[i]) <= DQ_WAIT]
+        wk = [int(D.a_gr[i]) - int(D.a_dock[i]) for i in range(len(D.asns)) if D.a_has_dock[i] and D.a_has_gr[i]
+              and day_of(int(D.a_gr[i])) in WEEK and 0 <= int(D.a_gr[i]) - int(D.a_dock[i]) <= DQ_WAIT]
+        med, med_wk = (median(w) / 60 if w else None), (median(wk) / 60 if wk else None)
+        st = "info" if med is None or med_wk is None else "ok" if med <= 1.02 * med_wk else "watch" if med <= cfg["load"] * med_wk else "act"
+        tiles.append(_tile("Dock-to-receipt time", med or 0, f"{to_fixed(med, 1)} h" if med is not None else "–", st,
+                           f"Median of the last 24 h · week median {to_fixed(med_wk, 1)} h" if med_wk is not None else "No receipts",
+                           "Median hours from docking to goods receipt for deliveries received in the last 24 hours.",
+                           _bullet(med or 0, med_wk), "inbound"))
+        chart = _flow(ctx, snap, K["dock"], max(cut_t, t + 60), "Deliveries at the dock", "deliveries",
+                      ("At the dock now", "Usual at each hour", f"Projection to {hhmm(max(cut_t, t + 60))}"), "inbound")
+        by_type: dict[str, list[float]] = {}
+        for i in snap.dock:
+            by_type.setdefault(D.types[D.a_type[i]], []).append((t - int(D.a_dock[i])) / ctx.usual_min(i) if ctx.usual_min(i) else 0)
+        rows = [(f"{ty} ({len(v)})", max(v), f"{to_fixed(max(v), 1)}× usual") for ty, v in by_type.items()]
+        stuck = _bars(rows, 1, "Usual time for the type", "Longest wait by delivery type", "× usual time", "inbound",
+                      empty="No deliveries at the dock")
+        pipe = [_stage("Docked today", docked_today(snap), _usual(snap, docked_today, t), "Deliveries docked since midnight.", "inbound"),
+                _stage("Received today", received_today(snap), _usual(snap, received_today, t), "Goods receipt (GR) since midnight.", "inbound"),
+                {"lab": "Put away", "n": None, "nText": "–", "cmp": "Not in DSV’s reports", "bullet": None, "st": "info", "word": ST_WORD["info"],
+                 "def": "The Daily Inbound report has no put-away time, so the twin cannot count it.", "go": None}]
+    elif role == "mgr":
+        from .whatif import STAFF, WI_DAYS, _need
+        n = ok = 0
+        days = []
+        for y in WEEK:
+            r = D.late_by_day.get(dkey(y))
+            if y < day and r and r[0] >= 100:
+                n, ok = n + r[0], ok + r[0] - r[1]
+                days.append(y)
+        wk = 100 * ok / n if n else None
+        o = project(ctx, snap, mid_t)["ontime"]
+        k_on = {"lab": "On time this week", "val": wk or 0, "pct": True, "mode": "target", "target": cfg["ontime"],
+                "def": f"Orders planned on this week’s earlier weekdays that left on their planned day. Target {js_num(cfg['ontime'])}%."}
+        on_tile = _from_kpi(ctx, k_on, snap, "trends") if wk is not None else _tile("On time this week", 0, "–", "info", "No full weekday yet", k_on["def"], _bullet(0, cfg["ontime"], 100, "target"), "trends")
+        tiles = [on_tile, _from_kpi(ctx, ks["past"], snap), _from_kpi(ctx, ks["fwd20"], snap)]
+        load = [D.in_lines_day.get(d, 0) + D.out_lines_day.get(d, 0) for d in WI_DAYS]
+        prod = (sum(load) / len(load)) / STAFF
+        today = D.in_lines_day.get(dkey(day), 0) + D.out_lines_day.get(dkey(day), 0)
+        need = _need(today, prod)
+        tiles.append(_tile("People needed today", need, str(need), "ok" if need <= STAFF else "watch" if need <= STAFF + 2 else "act",
+                           f"{'+' if need > STAFF else ''}{need - STAFF} vs {STAFF} on shift" if need != STAFF else f"Same as the {STAFF} on shift",
+                           f"Today’s inbound + outbound lines ({fmt(today)}) at this week’s average work per person (What-if).",
+                           _bullet(need, STAFF, max(need, STAFF) * 1.25, "target"), "whatif"))
+        actual = [[y, on_time(y)] for y in days]
+        proj = [[day, o["mid"]]] if o and o.get("mid") is not None else []
+        chart = {"kind": "days", "title": "On-time share by planned day", "unit": "%", "pct": True,
+                 "x0": WEEK[0] - 0.5, "x1": WEEK[-1] + 0.5, "now": day, "actual": actual, "usual": [], "proj": proj,
+                 "target": cfg["ontime"], "targetLab": f"Target {js_num(cfg['ontime'])}%",
+                 "labs": {"actual": "On time, by planned day", "usual": "", "proj": "Today, projected to midnight"},
+                 "ticks": [[y, day_n(y)] for y in WEEK],
+                 "nowText": f"{to_fixed(wk, 0)}%" if wk is not None else "–", "usualText": f"{js_num(cfg['ontime'])}%",
+                 "projText": f"{to_fixed(o['mid'], 0)}%" if proj else "–", "go": "trends",
+                 "aria": "On-time share by planned day: " + ", ".join(f"{day_n(y)} {to_fixed(v, 0)}%" for y, v in actual)
+                         + (f"; today projected {to_fixed(o['mid'], 0)}%" if proj else "") + f"; target {js_num(cfg['ontime'])}%"}
+        g = group_by(snap.past, lambda i: int(D.o_fwd[i]))
+        stuck = _bars([(D.fwds[k], len(ids), fmt(len(ids))) for k, ids in g], cfg["fwd"],
+                      f"Limit {js_num(cfg['fwd'])} (OUT-04)", "Forwarders by overdue orders", "orders", "outbound",
+                      empty="No orders are past their planned day")
+        pipe = [_stage("Inbound · docked today", docked_today(snap), _usual(snap, docked_today, t), "Deliveries docked since midnight.", "inbound"),
+                _stage("Inbound · received today", received_today(snap), _usual(snap, received_today, t), "Goods receipt since midnight.", "inbound"),
+                _stage("Outbound · packed today", packed_today(snap), _usual(snap, packed_today, t), "Orders fully packed since midnight.", "outbound"),
+                _stage("Outbound · handed over today", handed(snap), _usual(snap, handed, t), "Orders handed over since midnight.", "outbound")]
+    else:   # data owner
+        open_n, base = issues(snap), _usual(snap, issues, t)
+        new_fn = lambda s: (sum(1 for i in s.noPlan if D.o_created[i] > s.day * 1440)
+                            + sum(1 for i in s.open if D.o_has_plan[i] and D.o_planned[i] < day_of(int(D.o_created[i])) and D.o_created[i] > s.day * 1440)
+                            + sum(1 for i in s.dock if s.t - D.a_dock[i] > DQ_WAIT and D.a_dock[i] + DQ_WAIT > s.day * 1440))
+        lab_tasks = [x for x in ctx.store.tasks if x["check"] == "label" and x["created"] <= t]
+        lab_today = sum(len(x["ids"]) for x in lab_tasks if x["created"] > day0)
+        ages = ([t - int(D.o_created[i]) for i in snap.noPlan] + [t - int(D.a_dock[i]) for i in snap.dock if t - D.a_dock[i] > DQ_WAIT]
+                + [t - int(D.o_created[i]) for i in snap.open if D.o_has_plan[i] and D.o_planned[i] < day_of(int(D.o_created[i]))])
+        oldest = max(ages) / 1440 if ages else 0
+        tiles = [_tile("Open data issues", open_n, fmt(open_n), "ok" if open_n == 0 else "watch", _cmp(open_n, base),
+                       "Records that look wrong now: no planned date, planned before created, or at the dock over 5 days.",
+                       _bullet(open_n, base), "checks"),
+                 _tile("New today", new_fn(snap), fmt(new_fn(snap)), "info", _cmp(new_fn(snap), _usual(snap, new_fn, t)),
+                       "Issues on records created or docked since midnight.", _bullet(new_fn(snap), _usual(snap, new_fn, t)), "checks"),
+                 _tile("Labelled today", lab_today, fmt(lab_today), "info", f"{len(lab_tasks)} labelling task{'s' if len(lab_tasks) != 1 else ''} so far",
+                       "Records put into a labelling task since midnight.", _bullet(lab_today, open_n or 1), "tasks"),
+                 _tile("Oldest open issue", oldest, f"{to_fixed(oldest, 1)} days", "watch" if oldest > 5 else "info",
+                       "Limit 5 days (at the dock over 5 days = DQ-03)", "Age of the oldest record that still looks wrong.",
+                       _bullet(oldest, 5, max(oldest, 5) * 1.25, "target"), "checks")]
+        chart = _flow(ctx, snap, issues, max(cut_t, t + 60), "Open data issues", "records",
+                      ("Open now", "Usual at each hour", f"Projection to {hhmm(max(cut_t, t + 60))}"), "checks",
+                      target=0, target_lab="Target 0")
+        cm = sum(1 for i in D.cm if D.o_hand[i] <= t)
+        early = K["early"](snap)
+        stuck = _bars([("DQ-02 · No planned date", len(snap.noPlan), fmt(len(snap.noPlan))),
+                       ("DQ-01 · Planned before created", early, fmt(early)),
+                       ("DQ-03 · At the dock over 5 days", K["stuck"](snap), fmt(K["stuck"](snap))),
+                       ("DQ-04 · Milkrun contents differ", cm, fmt(cm))], 1, "Any open record", "Issues by check", "records", "checks",
+                      worse="watch", empty="No data issues")
+        found = open_n + sum(len(x["ids"]) for x in lab_tasks)
+        pipe = [_stage("Found", found, None, "Records that looked wrong at some point today or are open now.", "checks"),
+                _stage("Labelled", sum(len(x["ids"]) for x in lab_tasks), None, "Records put into a labelling task.", "tasks")]
+    return {"tiles": tiles[:4], "chart": chart, "stuck": stuck, "pipe": pipe}
+
+
+def v_dashboard(ctx: Ctx, snap: Snap, p: dict) -> dict:
+    from .priorities import v_priorities
+    pr = v_priorities(ctx, snap, p)
+    need = [c for g in pr["groups"] if g["k"] in ("now", "soon") for c in g["cards"]]
+    parts = _role_parts(ctx, snap)
+    return {
+        "title": f"Dashboard · {ROLES[ctx.role]['name']}", "at": when(snap.t),
+        **parts,
+        "need": {"n": len(need), "items": [{"rule": c["rule"], "title": c["title"], "word": c["statusWord"], "sev": c["sev"],
+                                           "affects": c.get("affects") or "", "when": c.get("when")} for c in need[:3]]},
+    }

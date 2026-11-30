@@ -13,6 +13,7 @@ import { Login, type User } from './components/Login';
 import { ApproveDialog, AsnDialog, DismissDialog, EarlierDialog, NewTaskDialog, OrderDialog, RangeDialog } from './components/Dialogs';
 import Shift from './views/Shift';
 import Priorities from './views/Priorities';
+import Dashboard from './views/Dashboard';
 import Outbound from './views/Outbound';
 import Inbound from './views/Inbound';
 import Trace from './views/Trace';
@@ -26,7 +27,7 @@ import Tasks from './views/Tasks';
 import Activity from './views/Activity';
 
 const SCREENS: Record<string, () => ReactElement> = {
-  priorities: Priorities,
+  dashboard: Dashboard, priorities: Priorities,
   shift: Shift, outbound: Outbound, inbound: Inbound, trace: Trace, trends: Trends, whatif: WhatIf,
   checks: Checks, rules: Rules, atrisk: AtRisk, settings: Settings, tasks: Tasks, activity: Activity,
 };
@@ -251,6 +252,8 @@ export default function App() {
           <div className="proto-row"><span className="proto-lab">Prototype controls <span className="muted">· not part of the product</span></span>
             <button className="theme-btn" type="button" aria-pressed={isDark} onClick={() => set({ theme: isDark ? 'light' : 'dark' })}>{isDark ? 'Light mode' : 'Dark mode'}</button>
             {frame.mode === 'now' && <button className="theme-btn" type="button" onClick={() => app.seed()}>Add example tasks</button>}
+            {/* moved here from the sidebar (UX fix 5) so the Dashboard fits one screen; tasks and decisions are saved on the backend */}
+            <button className="theme-btn" type="button" title="Tasks and decisions are saved on the twin backend." onClick={() => { if (confirm('Reset the demo? This deletes all tasks, decisions and limit changes on the backend.')) api.act('reset', {}).then(() => { set({ t: DEFAULT_UI.t, at: null, view: 'priorities' }); setRev(x => x + 1); }); }}>Reset demo</button>
             <button className="theme-btn" type="button" aria-expanded="true" onClick={() => set({ protoHidden: true })}>Hide</button>
           </div>
           <div className="clock">
@@ -306,7 +309,7 @@ export default function App() {
         {meta.projViews.includes(ui.view) ? 'Projected figures are dashed.' : 'This screen has no projection and still shows now.'}
         <button type="button" className="btn sm" onClick={() => setAt(null)}>Back to now</button></div></div>}
 
-      <div className="shell">
+      <div className={`shell${frame.view === 'dashboard' ? ' dash-shell' : ''}`}>
         <nav className="side" aria-label="Screens">
           {meta.navGroups.map(([g, lab, keys]) => {
             const open = ui.navOpen[g] !== false;
@@ -319,8 +322,6 @@ export default function App() {
               </Fragment>
             );
           })}
-          <div className="side-note">Tasks and decisions are saved on the twin backend.<br />
-            <button type="button" onClick={() => { if (confirm('Reset the demo? This deletes all tasks, decisions and limit changes on the backend.')) api.act('reset', {}).then(() => { set({ t: DEFAULT_UI.t, at: null, view: 'priorities' }); setRev(x => x + 1); }); }}>Reset demo</button></div>
         </nav>
         <main id="main">
           <div className="mobile-nav" aria-label="Screens">{meta.views.map(v => <Fragment key={v[0]}>{navItem(v)}</Fragment>)}</div>

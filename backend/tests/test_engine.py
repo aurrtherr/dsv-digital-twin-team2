@@ -254,3 +254,27 @@ def test_at_risk_margin_is_a_manager_limit(store, monkeypatch):
     assert g["statusText"].split(":")[0] in ("On track", "At risk", "Behind")
     rows = {r["k"]: r for r in svc.frame(FRI_0900, None, "mgr", "settings", {})["data"]["rows"]}
     assert rows["atRisk"]["value"] == 10 and rows["atRisk"]["def"] == 5 and rows["atRisk"]["changed"]
+
+
+def test_dashboard_per_role(store, monkeypatch):
+    """UX fix 5: every role gets 4 KPI tiles with a target or usual level, a main chart with actual, usual (or target)
+    and projection, ranked stuck bars coloured only over the limit, a pipeline, and the top 3 from Priorities."""
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    assert svc.meta()["navGroups"][0][2] == ["dashboard", "priorities", "tasks"]
+    assert "shift" not in [v[0] for v in svc.meta()["views"]]
+    for T in (FRI_0900, 17 * 1440 + 180):
+        for role in ["in", "out", "plan", "mgr", "dq"]:
+            d = svc.frame(T, None, role, "dashboard", {})["data"]
+            assert len(d["tiles"]) == 4, role
+            for k in d["tiles"]:
+                assert k["bullet"]["now"] is not None and k["bullet"]["target"] is not None, (role, k["lab"])
+                assert k["word"] and (k["st"] in ("ok", "info") or k["word"] in ("Watch", "Over the limit")), (role, k["lab"])
+            c = d["chart"]
+            assert c["actual"] and c["proj"] and (c["usual"] or c["target"] is not None), role
+            ns = [r["n"] for r in d["stuck"]["rows"]]
+            assert ns == sorted(ns, reverse=True) and len(ns) <= 5, role
+            lim = d["stuck"]["limitFrac"]
+            assert all(r["over"] == (lim is not None and r["frac"] >= lim - 1e-9) for r in d["stuck"]["rows"]), role
+            assert len(d["pipe"]) >= 2 and len(d["need"]["items"]) <= 3, role
+    out = svc.frame(FRI_0900, None, "out", "dashboard", {})["data"]
+    assert [k["valText"] for k in out["tiles"]][:3] == ["1,460", "81", "313"]       # same numbers as the KPIs they reuse
