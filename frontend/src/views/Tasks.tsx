@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { useApp } from '../ctx';
 import { PropItem, TaskItem } from '../components/Card';
+import { Empty, Pal } from '../components/common';
 
 function Sec({ h, sub, n, children, empty }: { h: string; sub: string; n: number; children: ReactNode; empty: string }) {
-  return <section className="panel"><h2>{h} <span className="muted small">({n})</span></h2><p className="sec-sub">{sub}</p><div className="cards">{n ? children : <div className="empty">{empty}</div>}</div></section>;
+  return <section className="panel"><h2>{h} <span className="muted small">({n})</span></h2><p className="sec-sub">{sub}</p><div className="cards">{n ? children : <Empty>{empty}</Empty>}</div></section>;
 }
 
 const HOW: [string, string, string][] = [
@@ -21,12 +22,12 @@ export default function Tasks() {
       <div className="head"><div><h1>{d.title}</h1><p className="sub">Keep track of everything you are part of. Each role ticks off its own part; the twin checks the next data to confirm the work really happened.</p></div>
         <div className="chips">{d.canAct && <><button className="btn pri" type="button" onClick={newTask}>+ New task</button><button className="btn" type="button" onClick={seed}>Add example tasks</button></>}</div></div>
       {!d.nAll && (
-        <section className="panel" style={{ marginBottom: 20 }}><h2>How tasks work</h2>
+        <section className="panel help-pal" style={{ marginBottom: 20 }}><Pal pose="carry" /><div><h2>How tasks work</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 14, marginTop: 10 }}>
             {HOW.map(([n, h, t]) => <div key={n} style={{ display: 'flex', gap: 12 }}><span className="big" style={{ fontSize: 28, lineHeight: 1, color: 'var(--accent)' }}>{n}</span><div><b>{h}</b><p className="muted small" style={{ margin: '4px 0 0' }}>{t}</p></div></div>)}
           </div>
           <p className="muted small" style={{ margin: '14px 0 0' }}>No tasks yet at {d.hh}. Approve a card on the Operations overview, or use “Add example tasks” to see a filled list.</p>
-        </section>
+        </div></section>
       )}
       {d.glance && (
         <section className="panel" style={{ marginBottom: 20 }}><h2>Your tasks at a glance <span className="muted small">({d.glance.n})</span></h2>
@@ -52,11 +53,11 @@ export default function Tasks() {
           <Sec h="Also involving you" sub="Tasks you are on, where your part is already done." n={d.assigned.length} empty="None.">{d.assigned.map((x: any) => <TaskItem key={x.id} x={x} />)}</Sec>
           <section className="panel">
             <details className="others" style={{ marginTop: 0, borderTop: 0, paddingTop: 0 }}><summary>All tasks <span className="muted small">({d.nAll})</span></summary>
-              <div className="cards" style={{ marginTop: 12 }}>{d.all.length ? d.all.map((x: any) => <TaskItem key={x.id} x={x} />) : <div className="empty">None yet.</div>}</div></details>
+              <div className="cards" style={{ marginTop: 12 }}>{d.all.length ? d.all.map((x: any) => <TaskItem key={x.id} x={x} />) : <Empty>None yet.</Empty>}</div></details>
             <details className="others" style={{ marginTop: 16 }}><summary>Activity log <span className="muted small">({d.nActivity})</span></summary>
               <p className="sec-sub" style={{ marginTop: 8 }}>Who did what, and when. Nothing is deleted.</p>
               {d.activity.length ? <div className="tbl-wrap"><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
-                <tbody>{d.activity.map((e: any, i: number) => <tr key={i}><td className="num">{e.when}</td><td>{e.who}</td><td>{e.what}</td></tr>)}</tbody></table></div> : <div className="empty">Nothing yet.</div>}
+                <tbody>{d.activity.map((e: any, i: number) => <tr key={i}><td className="num">{e.when}</td><td>{e.who}</td><td>{e.what}</td></tr>)}</tbody></table></div> : <Empty>Nothing yet.</Empty>}
             </details>
             {d.dismissed.length > 0 && <><h2 style={{ marginTop: 20 }}>Dismissed</h2><div className="cards">{d.dismissed.map((x: any, i: number) => (
               <div className="task" key={i}><div className="t1"><span className="rid">{x.rule}</span><span>{x.head}</span></div><div className="t2">{x.title}</div><div className="muted small">Reason: {x.reason}</div></div>

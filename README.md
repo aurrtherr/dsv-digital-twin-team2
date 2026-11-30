@@ -93,6 +93,54 @@ Pick your feature in `WORK_SPLIT.md` first, and only change the files listed for
 | `.github/workflows/pages.yml`, `render.yaml` | Online demo: frontend build for GitHub Pages and backend setup for Render (see *Online demo*). |
 | `data/` | Empty. Put the DSV Excel files here (they are not committed, see below). |
 
+### Folder structure
+
+```
+DSV_DigitalTwin_Team2/
+├── README.md                  # this file
+├── AGENTS.md                  # rules for AI coding assistants
+├── WORK_SPLIT.md              # features (F1–F16), improvements, owners, files
+├── render.yaml                # backend setup for Render
+├── .github/workflows/pages.yml  # frontend build for GitHub Pages
+├── backend/                   # Python (FastAPI): every calculation
+│   ├── requirements.txt
+│   ├── app/
+│   │   ├── main.py            # API routes
+│   │   ├── service.py
+│   │   ├── engine.py          # shared: replay snapshot, rules
+│   │   ├── dataset.py         # shared: loads twin_data.json
+│   │   ├── build_data.py      # shared: builds twin_data.json from the Excel files
+│   │   ├── state.py           # shared tasks, decisions, limits
+│   │   ├── fmt.py, demo_users.py, dev_server.py
+│   │   ├── data/twin_data.json  # committed data (no Excel needed)
+│   │   └── screens/           # one file per screen, function v_<screen>
+│   │       ├── common.py      # shared by every screen
+│   │       └── activity, atrisk, checks, details, inbound, outbound, rules,
+│   │           settings, shift, tasks, timeline, trace, trends, whatif (.py)
+│   └── tests/test_engine.py
+├── frontend/                  # React + TypeScript (Vite): layout and interaction only
+│   ├── package.json, vite.config.ts, tsconfig.json, index.html
+│   ├── public/                # favicons and app icons (served as-is)
+│   └── src/
+│       ├── assets/brand/      # logo, icons, mascot, scenes (see docs/design/brand-assets.md)
+│       ├── App.tsx, main.tsx, api.ts, ctx.ts, format.ts, styles.css
+│       ├── types.ts           # JSON shape of every screen
+│       ├── views/             # one file per screen
+│       │   └── Activity, AtRisk, Checks, Inbound, Outbound, Rules,
+│       │       Settings, Shift, Tasks, Trace, Trends, WhatIf (.tsx)
+│       └── components/        # Card, Dialogs, Kpi, Login, OrderTable,
+│                              # Timeline, WakeUp, charts, common (.tsx)
+├── prototype_archive/twin.html  # frozen original prototype
+├── notebooks/                 # data team's analysis notebooks
+├── docs/
+│   ├── team-doc/              # team Google Doc export (01–07)
+│   ├── design/                # design, rule catalogue, slide design system
+│   ├── analysis/              # analysis explained, DSV strategy check
+│   ├── course/                # DSV brief, addendum, midterm guideline
+│   └── archive/               # midterm Q&A prep
+└── data/                      # put DSV Excel files here (not committed)
+```
+
 Some design and analysis docs were written before DSV's 11 Nov answers; each one has a note at the top saying what has changed since.
 
 ## Running the app (backend + frontend)

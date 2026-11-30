@@ -28,8 +28,8 @@ Edit this file in the same pull request as your work (or straight on GitHub) so 
 | F12 | Header timeline and replay | Timeline in the header, replay clock, "look back" mode | `backend/app/screens/timeline.py` | `frontend/src/components/Timeline.tsx` | |
 | F13 | Order and ASN details, lookup | Pop-up with an order's lines and cartons or an ASN's lines; search by order or ASN number | `backend/app/screens/details.py` | `frontend/src/components/Dialogs.tsx`, `OrderTable.tsx` | |
 | F14 | Shared core: data and rules | Excel → data build, replay snapshot, all rule logic, projections, KPIs, tests | `backend/app/engine.py`, `dataset.py`, `build_data.py`, `screens/common.py`, `backend/tests/` | `frontend/src/types.ts`, `api.ts` | |
-| F15 | App shell and look | Sidebar, role switch, dark mode, colours and fonts, shared components and charts | none | `frontend/src/App.tsx`, `styles.css`, `components/common.tsx`, `charts.tsx`, `Kpi.tsx`, `Card.tsx` | |
-| F16 | Setup, check and hosting | Automatic check on pull requests, README, getting the demo online | `.github/`, `README.md`, `backend/app/main.py`, `dev_server.py` | `frontend/vite.config.ts`, `package.json` | |
+| F15 | App shell and look | Sidebar, role switch, dark mode, colours and fonts, shared components and charts | none | `frontend/src/App.tsx`, `styles.css`, `components/common.tsx`, `charts.tsx`, `Kpi.tsx`, `Card.tsx`, `components/WakeUp.tsx` (loading screen; owned by aurrtherr, the product owner), `tokens.css`, `assets/brand/` | aurrtherr |
+| F16 | Setup, check and hosting | Automatic check on pull requests, README, getting the demo online | `.github/`, `README.md`, `backend/app/main.py`, `dev_server.py` | `frontend/vite.config.ts`, `package.json` | aurrtherr |
 
 F14 is used by every screen, so its person reviews any change to those files.
 
@@ -60,7 +60,8 @@ Status: *To do*, *Doing*, *Done*, *Waiting for DSV* (cannot finish until DSV ans
 | I17 | Handle Urgent Flag and blank Shipment Ref the way DSV confirms | F9 | DSV Round 2 Q13, Q14 | | Waiting for DSV |
 | I18 | Run the app from a fresh clone (`npm install`, `uvicorn`) and fix any install or type errors | F16 | Not yet tested with a real install | | To do |
 | I19 | Put the demo online (frontend on GitHub Pages via `.github/workflows/pages.yml`, backend on Render via `render.yaml`) | F16 | Team decision; check data privacy with Prof. Xu | aurrtherr | Doing |
-| I20 | Match the screens to the Figma design: spacing, colours, wording | F15 | W10 Figma prototype | | To do |
+| I20 | Match the screens to the Figma design: spacing, colours, wording | F15 | W10 Figma prototype | aurrtherr | DOing |
 | I21 | Make the "This week's checks" table on Data checks follow the timeline | F9, F14 | table should change with the timeline (30 Nov) | alicia | Done |
+| I22 | Apply the Dymos brand: tokens, logo, favicons, icons, Pallet pal on empty states, onboarding and the backend-not-connected page. Brand edits in F1, F3, F6, F7 and F13 files approved by the product owner | F15 (also F1, F3, F6, F7, F13) | Dymos brand assets (`docs/design/brand-assets.md`), product owner decisions 1 Dec 2026 | aurrtherr | Doing |
 
 Add new rows at the bottom with the next number (I21, I22, …) and the feature they belong to.

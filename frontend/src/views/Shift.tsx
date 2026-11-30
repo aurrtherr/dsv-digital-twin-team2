@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import { useApp } from '../ctx';
 import { KpiGrid, KpiLegend, ProjKpisView } from '../components/Kpi';
 import { OtherList, PropItem, RuleCard, TaskItem } from '../components/Card';
-import { HBarsView, LateChip } from '../components/common';
+import { Empty, HBarsView, LateChip } from '../components/common';
 import type { Card } from '../types';
 
 function Recs({ r }: { r: any }) {
@@ -15,11 +15,11 @@ function Recs({ r }: { r: any }) {
     </>
   );
   if (r.kind === 'empty') return (
-    <div className="cards"><div className="empty-card">
+    <div className="cards"><Empty card>
       <p><b>Nothing needs your decision at {r.hh}.</b> Your KPIs above are what to watch.</p>
       {r.next && <><p>Next card for you: <span className="rid">{r.next.rule}</span> {r.next.title} at <b>{r.next.when}</b>.</p>
-        <button type="button" className="btn" onClick={() => jump(r.next.t)}>Jump to {r.next.when}</button></>}
-    </div></div>
+        <div><button type="button" className="btn" onClick={() => jump(r.next.t)}>Jump to {r.next.when}</button></div></>}
+    </Empty></div>
   );
   return (
     <>

@@ -1,6 +1,6 @@
 import { useApp } from '../ctx';
 import { PageCardsView } from '../components/Card';
-import { HBarsView, LateChip, Rich } from '../components/common';
+import { Empty, HBarsView, LateChip, Rich } from '../components/common';
 import { SvgBars } from '../components/charts';
 
 export default function Trends() {
@@ -23,7 +23,7 @@ export default function Trends() {
               <tr key={i}><td>{r.day}</td><td className="r num">{r.midText}</td><td className="r num">{r.rangeText}</td><td className="r num"><b>{r.actText}</b></td>
                 <td>{r.mid == null ? <span className="muted small">First day: no earlier pace, worst case only</span> : r.ok ? <span className="tag ok">Inside range</span> : <span className="tag wait">Outside · off by {r.errText}</span>}</td></tr>
             ))}</tbody></table></div>
-        ) : <div className="empty">Projections can be checked once the first midnight has passed.</div>}
+        ) : <Empty>Projections can be checked once the first midnight has passed.</Empty>}
         {a.lesson && <p style={{ margin: '10px 0 0', fontSize: 'var(--fs-sm)' }}><b>What this tells us:</b> one week of pace is not enough. Days differ a lot because pickups are lumpy: whole forwarder groups leave at once (313 HK orders with FORWARDER 013 in one go). DSV’s pickup schedule would explain most of the gap; it is on our data request.</p>}
         <p className="muted small" style={{ margin: '10px 0 0' }}>Early actions taken in Prevent: <b>{a.early}</b>{a.early > 0 && <> · {a.avoided} cleared before the rule would have fired</>}. A simple pace-based projection (Stage 1.5); a forecasting model needs 4–8 weeks of data (Stage 2).</p>
       </section>
@@ -43,7 +43,7 @@ export default function Trends() {
                 <tr key={r.lab}><td>{r.lab}</td><td className="r num">{r.done}</td><td className="r num"><b>{r.median}</b></td><td className="r num"><b>{r.p90}</b></td><td className="r num">{r.doneOver}</td><td className="r num">{r.open}</td><td className="r num">{r.openOver}</td><td className="r num">{r.excluded}</td></tr>
               ))}</tbody></table></div>
           </>
-        ) : <div className="empty">No linked Milkrun carton has been received and ordered yet.</div>}
+        ) : <Empty>No linked Milkrun carton has been received and ordered yet.</Empty>}
         <p className="muted small" style={{ margin: '10px 0 0' }}>Milkrun only: inbound LPN = outbound Carton ID. Inbound times include +8 h. Median and P90 use completed stages only, so handover stages can look shorter while slower cartons are still waiting. n/a: a carton is included only once it is received and has an order, so it cannot be waiting at that stage. Excluded: missing start time or times out of sequence. About one in ten completed cartons is over the P90 by definition.</p>
       </section>
       <div className="grid2" style={{ marginTop: 20 }}>

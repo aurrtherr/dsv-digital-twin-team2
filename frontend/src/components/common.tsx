@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import type { CSSProperties } from 'react';
 import type { ReactNode } from 'react';
 import type { HBars, Rich as RichT, Tag as TagT } from '../types';
@@ -8,7 +9,41 @@ export const Rich = ({ r }: { r: RichT }) => (
 
 export const Tag = ({ t }: { t: TagT | null | undefined }) => (t ? <span className={`tag ${t[0]}`}>{t[1]}</span> : null);
 
-export const Empty = ({ children }: { children: ReactNode }) => <div className="empty">{children}</div>;
+// Brand icons and mascot (frontend/src/assets/brand), as built asset URLs keyed by path.
+const FILES = import.meta.glob('../assets/brand/{icons,mascot,scenes}/**/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const asset = (p: string) => FILES[`../assets/brand/${p}.svg`];
+
+export type IconName = 'action' | 'chevron-down' | 'chevron-left' | 'chevron-right' | 'chevron-up' | 'close' | 'filter' | 'focus'
+  | 'inbound' | 'low-confidence' | 'ok' | 'order' | 'outbound' | 'pending' | 'planner' | 'record' | 'replay' | 'search' | 'table' | 'warn';
+/** Outline icon in the current text colour. 24px base, never below 16px. */
+export const Icon = ({ n, size = 24 }: { n: IconName; size?: number }) => (
+  <span className="ico" aria-hidden="true" style={{ width: Math.max(16, size), height: Math.max(16, size), ['--ico' as string]: `url("${asset(`icons/ink/${n}`)}")` }} />
+);
+
+export type StatusName = 'ok' | 'action' | 'warn' | 'pending' | 'low-confidence';
+/** Coloured status icon for the current theme. Always put a text label next to it. */
+export const StatusIcon = ({ s, size = 16 }: { s: StatusName; size?: number }) => (
+  <>
+    <img className="only-light" src={asset(`icons/status-light/${s}`)} width={Math.max(16, size)} height={Math.max(16, size)} alt="" />
+    <img className="only-dark" src={asset(`icons/status-dark/${s}`)} width={Math.max(16, size)} height={Math.max(16, size)} alt="" />
+  </>
+);
+
+/** Pallet pal, only for empty states ('empty') and onboarding or help ('carry'). Never in alerts, errors, late or at-risk orders, charts, tables or status chips. */
+export const Pal = ({ pose = 'empty' }: { pose?: 'empty' | 'carry' }) => (
+  <>
+    <img className="pal only-light" src={asset(`mascot/pallet-pal-${pose}-light`)} alt="" />
+    <img className="pal only-dark" src={asset(`mascot/pallet-pal-${pose}-dark`)} alt="" />
+  </>
+);
+
+/** Brand scene (light version only: the brand pack has no dark scenes). Decorative: the page text says what it shows. */
+export const Scene = ({ n }: { n: 'empty-state' | 'not-found' | 'onboarding' }) => <img className="scene" src={asset(`scenes/scene-${n}`)} alt="" />;
+
+/** Empty state with Pallet pal. `card` uses the dashed empty-card box instead of a plain line. */
+export const Empty = ({ children, card }: { children: ReactNode; card?: boolean }) => (
+  <div className={`${card ? 'empty-card' : 'empty'} has-pal`}><Pal /><div>{children}</div></div>
+);
 
 export const LateChip = () => (
   <span className="chip"><b>Late</b> = handed over on a later calendar day than planned</span>

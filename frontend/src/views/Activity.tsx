@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../ctx';
-import { Rich } from '../components/common';
+import { Empty, Rich } from '../components/common';
 
 // I5 part 2: hourly bars with a hover box showing the exact count (same look as the Inbound receiving-queue chart)
 function HourChart({ spec, unit }: { spec: any; unit: string }) {
@@ -92,7 +92,7 @@ export default function Activity() {
               {shown.length > cap && <> <button type="button" className="btn sm" onClick={() => setCap(cap + 50)}>Show 50 more</button></>}
             </p>
           </>
-        ) : <div className="empty">{qq ? `No event in these ${d.hours} hours matches “${q.trim()}”.` : off.length === d.kinds.length ? 'All event types are switched off. Click one above to show it.' : `No events recorded in these ${d.hours} hours.`}</div>}
+        ) : <Empty>{qq ? `No event in these ${d.hours} hours matches “${q.trim()}”.` : off.length === d.kinds.length ? 'All event types are switched off. Click one above to show it.' : `No events recorded in these ${d.hours} hours.`}</Empty>}
       </section>
       <section className="panel"><h2>Work done each hour, last 24 h <span className="muted small">({d.chartRange})</span></h2>
         <p className="sec-sub">One bar per hour. Each event type has its own chart because ASNs, orders and cartons are different units. Hover over a bar to see its exact count.</p>
