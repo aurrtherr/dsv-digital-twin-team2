@@ -233,6 +233,16 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
                           title=f"{fmt(len(ids2))} open orders have no planned date",
                           why="Mostly Milkrun to ABC. They cannot be past due or due today, so they are left out of those counts.",
                           action="Label these records; confirm with DSV how they are planned.", doer="Data owner", ids=ids2, done="Record labelled"))
+    
+        # DQ-04 · Milkrun contents mismatch: received vs shipped by SKU + lot, shown once the order has been handed over
+    ids4 = free("DQ-04", sorted(i for i in D.cm if D.o_hand[i] <= t))
+    if ids4:
+        dbl = sum(1 for i in ids4 if all(r[3] > 0 and r[2] == 2 * r[3] for r in D.cm[i]))
+        cards.append(dict(rule="DQ-04", sev="dq", owner="dq", kind="orders", check="label", assign=["dq"],
+                          title=f"{fmt(len(ids4))} Milkrun order{'s' if len(ids4) > 1 else ''}: received and shipped contents differ",
+                          why=f"Compared by SKU and vendor lot. On {fmt(dbl)} of them inbound is exactly 2× outbound, which points to how quantities were recorded (DSV Q25/Q30), not missing stock.",
+                          action="Open the orders and check the source rows; label them, never change them.", doer="Data owner", ids=ids4, done="Record labelled"))
+    
     # MGR-01 · yesterday's on-time below target (only known once that day has ended)
     y = day - 1
     if 16 <= y <= 22:

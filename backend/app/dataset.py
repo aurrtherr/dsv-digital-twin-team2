@@ -71,6 +71,8 @@ class Dataset:
         self.order_index = {k: i for i, k in enumerate(self.order_keys)}
         self.asn_index = {a[0]: i for i, a in enumerate(A)}
         self.milk_ids = {c[0] for c in C}
+        # DQ-04: Milkrun orders whose received and shipped contents differ, {order index: [[SKU, lot, received, shipped], ...]}
+        self.cm = {int(i): rows for i, rows in X.get("CM", [])}
 
     # convenient labels
     def lane(self, i: int) -> str:
