@@ -42,7 +42,8 @@ def new_id() -> str:
 
 
 def _empty() -> dict:
-    return {"tasks": [], "dismissed": [], "proposals": [], "cfg": copy.deepcopy(CFG_DEF), "log": []}
+    # "cancelled": tasks cancelled on the Tasks page (UX fix 4), kept for their history and for Undo
+    return {"tasks": [], "dismissed": [], "proposals": [], "cfg": copy.deepcopy(CFG_DEF), "log": [], "cancelled": []}
 
 
 class Store:

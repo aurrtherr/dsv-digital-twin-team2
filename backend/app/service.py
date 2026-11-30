@@ -119,7 +119,8 @@ def approve(t: int, role: str, key: str, assign: list[str], due: int | None, not
         x = {"id": new_id(), "parts": {}, "rule": c["rule"], "key": c["key"], "grp": c.get("grp"),
              "repeatOf": task_status(ctx, dp[-1], ctx.t)["at"] if dp else None, "kind": c["kind"], "check": c["check"], "ids": c["ids"],
              "title": c["title"], "action": c["action"], "assign": assign, "due": int(due) if due not in (None, "") else None,
-             "note": (note or "").strip(), "by": ctx.role, "created": ctx.t}
+             "note": (note or "").strip(), "by": ctx.role, "created": ctx.t,
+             "why": c["why"], "doer": c["doer"], "done": c["done"]}   # full card text for the Tasks side panel (UX fix 4)
         if early:
             x["early"] = True
             x["trig"] = c["trig"]
@@ -180,7 +181,7 @@ def tick(t: int, role: str, task_id: str, part: str, done: bool = True) -> dict:
     return {"toast": f"{x['rule']} · {ASSIGN[part]['short']} part marked done", "undo": {"type": "part", "id": task_id, "part": part, "prev": prev}}
 
 
-def new_task(t: int, role: str, title: str, assign: list[str], due: int | None, note: str = "") -> dict:
+def new_task(t: int, role: str, title: str, assign: list[str], due: int | None, note: str = "", link: str = "") -> dict:
     ctx = make_ctx(t, None, role)
     _need_now(ctx)
     title = (title or "").strip()
@@ -190,10 +191,80 @@ def new_task(t: int, role: str, title: str, assign: list[str], due: int | None, 
     x = {"id": new_id(), "parts": {}, "rule": "TASK", "key": "manual|" + new_id(), "kind": None, "check": "manual", "ids": [],
          "title": "Raised by the " + ROLES[ctx.role]["short"].lower(), "action": title[:120], "assign": assign,
          "due": int(due) if due not in (None, "") else None, "note": (note or "").strip(), "by": ctx.role, "created": ctx.t}
+    if (link or "").strip():   # optional order or ASN number (UX fix 4)
+        hit = lookup(ctx, link.strip())
+        if hit.get("kind") not in ("order", "asn"):
+            raise ActionError(hit.get("msg") or "No order or ASN with that number.")
+        x["link"] = {"kind": hit["kind"], "i": hit["i"], "label": link.strip()}
     with ctx.store.lock:
         ctx.store.tasks.append(x)
         ctx.store.save()
     return {"toast": f"Task created · {len(assign)} role{'s' if len(assign) > 1 else ''}", "undo": {"type": "task", "id": x["id"]}}
+
+
+# ---------------------------------------------------------------- task edits (UX fix 4)
+def _own_task(ctx: Ctx, task_id: str) -> dict:
+    from .engine import can_tick_any
+    x = next((y for y in ctx.store.tasks if y["id"] == task_id and y["created"] <= ctx.t), None)
+    if not x:
+        raise ActionError("No such task.")
+    if x["by"] != ctx.role and not can_tick_any(x, ctx.role):
+        raise ActionError("Only the person who set this task, or someone on it, can change it.")
+    return x
+
+
+def edit_task(t: int, role: str, task_id: str, due: int | None = None, assign: list[str] | None = None, note: str = "",
+              clear_due: bool = False) -> dict:
+    """Change a task's due time or team, or add a note. Every change goes into the task's history; Undo restores it."""
+    ctx = make_ctx(t, None, role)
+    _need_now(ctx)
+    x = _own_task(ctx, task_id)
+    prev = copy.deepcopy({k: x.get(k) for k in ("due", "assign", "parts", "notes", "edits")})
+    ch = []
+    if clear_due and x.get("due") is not None:
+        ch.append("Due time removed")
+        x_due = None
+    elif due not in (None, "") and int(due) != x.get("due"):
+        x_due = int(due)
+        ch.append(f"Due changed to {when(x_due)}")
+    else:
+        x_due = x.get("due")
+    new_assign = None
+    if assign is not None:
+        a = _assign(assign)
+        if sorted(a) != sorted(x["assign"]):
+            new_assign = a
+            ch.append("Team changed to " + " and ".join(ASSIGN[k]["short"] for k in a))
+    note = (note or "").strip()
+    if note:
+        ch.append(f"Note: “{note[:200]}”")
+    if not ch:
+        return {"toast": "No changes", "undo": None}
+    with ctx.store.lock:
+        x["due"] = x_due
+        if new_assign is not None:
+            x["assign"] = new_assign
+            x["parts"] = {k: v for k, v in (x.get("parts") or {}).items() if k in new_assign}
+        if note:
+            x.setdefault("notes", []).append({"t": ctx.t, "by": ctx.role, "text": note[:200]})
+        x.setdefault("edits", []).extend({"t": ctx.t, "by": ctx.role, "what": c} for c in ch)
+        ctx.store.save()
+    return {"toast": f"{x['rule'] if x['rule'] != 'TASK' else 'Task'} · " + "; ".join(ch), "undo": {"type": "task-edit", "id": x["id"], "prev": prev}}
+
+
+def cancel_task(t: int, role: str, task_id: str) -> dict:
+    """Cancel a task: it leaves the lists (its card comes back if the issue is still there). Undo brings it back."""
+    ctx = make_ctx(t, None, role)
+    _need_now(ctx)
+    x = _own_task(ctx, task_id)
+    if x["by"] != ctx.role:
+        raise ActionError(f"Only the {ROLES[x['by']]['short'].lower()}, who set this task, can cancel it.")
+    with ctx.store.lock:
+        ctx.store.tasks.remove(x)
+        x["cancelled"] = {"t": ctx.t, "by": ctx.role}
+        ctx.store.s.setdefault("cancelled", []).append(x)
+        ctx.store.save()
+    return {"toast": f"{x['rule'] if x['rule'] != 'TASK' else 'Task'} cancelled", "undo": {"type": "task-cancel", "id": x["id"]}}
 
 
 def seed(t: int, role: str) -> dict:
@@ -305,6 +376,22 @@ def undo(token: dict) -> dict:
                     x["parts"].pop(token["part"], None)
                 else:
                     x["parts"][token["part"]] = token["prev"]
+        elif ty == "task-edit":
+            x = next((y for y in store.tasks if y["id"] == token.get("id")), None)
+            if x:
+                for k, v in (token.get("prev") or {}).items():
+                    if v is None:
+                        x.pop(k, None)
+                    else:
+                        x[k] = v
+                x.setdefault("parts", {})
+        elif ty == "task-cancel":
+            cl = store.s.setdefault("cancelled", [])
+            x = next((y for y in cl if y["id"] == token.get("id")), None)
+            if x:
+                cl.remove(x)
+                x.pop("cancelled", None)
+                store.tasks.append(x)
         elif ty == "cfg":
             store.s["cfg"] = {**CFG_DEF, **(token.get("prev") or {})}
             n = int(token.get("nlog") or 0)

@@ -398,3 +398,38 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
 .card-more{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .card-more .chips{gap:6px}
 @media (max-width:800px){.card-foot{flex-wrap:wrap}.card-foot .btns{flex-wrap:wrap}}
+
+/* Tasks page (UX fix 4) */
+.tasks-with-panel{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
+.tasks-main{display:flex;flex-direction:column;gap:20px;min-width:0}
+.tbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.ttabs{display:flex;gap:4px;flex-wrap:wrap}
+.ttabs button{background:none;border:1px solid transparent;border-radius:var(--r-sm);padding:0 12px;min-height:36px;color:var(--muted);font-size:var(--fs-sm)}
+.ttabs button[aria-selected="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600;border-color:var(--accent)}
+.tgroup{display:flex;align-items:center;gap:8px}
+.tgroup select{border:1px solid var(--control-border);border-radius:var(--r-sm);padding:4px 8px;background:var(--surface);min-height:32px}
+.trows{display:flex;flex-direction:column;gap:6px}
+.trow{display:grid;grid-template-columns:minmax(0,2.2fr) auto minmax(0,1fr) minmax(0,1fr) auto minmax(0,1.4fr);gap:12px;align-items:center;text-align:left;
+  width:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;font:inherit;color:inherit;cursor:pointer}
+.trow:hover,.trow.on{border-color:var(--accent)}
+.tr-title{display:flex;flex-direction:column;min-width:0}
+.tr-title b,.tr-title span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-prog{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tp-bar{display:block;height:4px;background:var(--surface-2);border-radius:2px;overflow:hidden}
+.tp-bar i{display:block;height:100%;background:var(--ok)}
+.tst{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-sm);font-weight:600;white-space:nowrap}
+.tst-todo{color:var(--text-2)}.tst-progress,.tst-waitdata{color:var(--primary)}.tst-done{color:var(--ok)}.tst-over{color:var(--late)}
+.tpanel{position:sticky;top:12px;background:var(--surface);border:2px solid var(--border);border-radius:16px;padding:16px 20px;max-height:calc(100vh - 24px);overflow:auto;outline:none}
+.tpanel:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.tp-head{display:flex;justify-content:space-between;align-items:center}
+.tp-close{background:none;border:0;color:var(--muted);min-height:32px;min-width:32px;display:grid;place-items:center;border-radius:var(--r-sm)}
+.tpanel h2{font-size:var(--fs-md);margin:8px 0 2px}
+.tp-facts{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:var(--fs-sm)}
+.tp-prog{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.tp-text{margin:8px 0}
+.tp-h{font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:16px 0 6px}
+.tp-edit{display:flex;flex-direction:column;gap:8px}
+.tp-edit .chkmenu{max-width:none;margin-top:4px}
+.tp-hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:var(--fs-sm)}
+@media (max-width:1100px){.tasks-with-panel{grid-template-columns:minmax(0,1fr)}.tpanel{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);max-height:none;border-radius:0;z-index:15;box-shadow:0 0 0 100vmax rgba(5,12,28,.35)}}
+@media (max-width:800px){.trow{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}.trow .tr-title{grid-column:1/-1}.tr-prog{grid-column:1/-1}}

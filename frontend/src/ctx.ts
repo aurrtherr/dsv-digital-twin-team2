@@ -24,6 +24,9 @@ export interface App {
   propose: (c: Card) => void;
   tick: (id: string, part: string, done: boolean) => void;
   newTask: () => void;
+  // Tasks page (UX fix 4): resolve to an error message, or nothing when it worked (the toast says what changed)
+  editTask: (id: string, b: { due?: number | null; clearDue?: boolean; assign?: string[]; note?: string }) => Promise<string | void>;
+  cancelTask: (id: string) => Promise<string | void>;
   seed: () => void;
   saveCfg: (values: Record<string, number | Record<string, string[]>>) => void;
   resetCfg: () => void;
