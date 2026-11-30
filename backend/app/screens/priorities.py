@@ -1,0 +1,174 @@
+"""Screen: Priorities (view id "priorities", UX fix 2).
+
+Home's decision page: one goal bar for the role (bullet graph: now, target, projection), then the role's cards in
+three groups ranked by orders or deliveries affected (Act now, Coming up today, Waiting on others), then a collapsed
+"On track" line. Packing groups (from Packing priorities, atrisk.py) are the planner's main list and sit under
+Coming up for the outbound supervisor.
+
+All values come from existing engine functions (project, snapshot, kpi_fns, covered, usual_min); no rule logic here.
+"""
+from __future__ import annotations
+
+from ..engine import all_cards, Ctx, DQ_WAIT, kpi_fns, project, ROLES, Snap, snapshot, WEEK
+from ..fmt import day_of, dkey, fmt, hhmm, js_num, to_fixed, when
+from .atrisk import v_atrisk
+from .common import card_view
+
+GOALS = {
+    "out": "Hand over today’s orders on their planned day",
+    "plan": "Pack today’s orders before the 12:00 packing check",
+    "in": "Receive deliveries within their usual dock-to-receipt time",
+    "mgr": "Keep this week’s on-time share at or above target",
+    "dq": "Label every record with a data issue",
+}
+
+
+def _pct(x: float | None) -> str:
+    return "–" if x is None else f"{to_fixed(x, 0)}%"
+
+
+def _bar(lab: str, now, target, proj, unit: str, better: str, now_text: str, target_text: str, proj_text: str,
+         sentence: str, note: str, mx: float = 100, lo=None, hi=None) -> dict:
+    """Bullet graph spec. Positions are 0–100 along the scale so the frontend only lays them out."""
+    pos = lambda v: None if v is None else max(0.0, min(100.0, 100 * v / mx)) if mx else 0.0
+    if proj is None:
+        st = "info"
+    elif better == "up":
+        st = "ok" if proj >= target else "watch" if proj >= target - 10 else "act"
+    else:
+        st = "ok" if proj <= target else "watch"
+    word = {"ok": "On course", "watch": "Watch", "act": "Off course", "info": "No projection yet"}[st]
+    return {"lab": lab, "unit": unit, "better": better, "st": st, "word": word, "sentence": sentence, "note": note,
+            "now": pos(now), "target": pos(target), "proj": pos(proj), "lo": pos(lo), "hi": pos(hi),
+            "nowText": now_text, "targetText": target_text, "projText": proj_text, "scaleText": [f"0{unit}", f"{js_num(mx)}{unit}"]}
+
+
+def goal_bar(ctx: Ctx, snap: Snap) -> dict:
+    D, cfg, role, t, day = ctx.D, ctx.cfg, ctx.role, snap.t, snap.day
+    cut_t, mid_t = day * 1440 + cfg["cut"] * 60, (day + 1) * 1440
+    target_ot = cfg["ontime"]
+    if role == "out":
+        o = project(ctx, snap, mid_t)["ontime"]
+        if not o:
+            return _bar(GOALS[role], None, target_ot, None, "%", "up", "–", _pct(target_ot), "–",
+                        f"Hand over {js_num(target_ot)}% of today’s orders on their planned day",
+                        "Fewer than 100 orders are planned for today, so there is no on-time share to track.")
+        now = 100 * o["shipped"] / o["N"]
+        pj = o["mid"]
+        return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), _pct(target_ot), _pct(pj),
+                    f"Hand over {js_num(target_ot)}% of today’s orders on their planned day · now {_pct(now)} · on course for {_pct(pj)} by midnight",
+                    f"{fmt(o['shipped'])} of {fmt(o['N'])} orders planned today have left. The projection uses this week’s pace at this hour"
+                    + (f" (range {_pct(o['mn'])}–{_pct(o['mx'])})." if o["mn"] is not None else "."),
+                    lo=o["mn"], hi=o["mx"])
+    if role == "plan":
+        due, npk = len(snap.due), len(snap.notPacked)
+        now = 100 * (due - npk) / due if due else 100.0
+        chk = day * 1440 + 720
+        if t >= chk:
+            pj, when_txt = now, "the 12:00 check has passed"
+        else:
+            rs = []      # on earlier days: not packed at 12:00 ÷ not packed at this hour (same idea as engine.ratio_est)
+            for d in range(16, day):
+                a = len(snapshot(d * 1440 + t % 1440).notPacked)
+                if a >= 20:
+                    rs.append(len(snapshot(d * 1440 + 720).notPacked) / a)
+            e_due = project(ctx, snap, chk)["due"]
+            if rs and e_due and e_due["mid"]:
+                np12 = npk * sum(rs) / len(rs)
+                pj = max(0.0, min(100.0, 100 * (e_due["mid"] - np12) / e_due["mid"]))
+            else:
+                pj = None
+            when_txt = "by 12:00"
+        return _bar(GOALS[role], now, 100, pj, "%", "up", _pct(now), "100%", _pct(pj),
+                    f"Pack every order due today before the 12:00 check · now {_pct(now)} packed · on course for {_pct(pj)} {when_txt}",
+                    f"{fmt(due - npk)} of {fmt(due)} orders due today are packed; {fmt(npk)} still to pack. "
+                    + ("The projection uses how packing went between this hour and 12:00 on earlier days this week." if pj is not None and t < chk
+                       else "No earlier day to judge the pace yet." if pj is None else ""))
+    if role == "in":
+        T = cut_t if t < cut_t else mid_t
+        rec = [i for i in range(len(D.asns)) if D.a_has_dock[i] and D.a_has_gr[i] and int(D.a_gr[i]) // 1440 == day
+               and int(D.a_gr[i]) <= t and int(D.a_gr[i]) - int(D.a_dock[i]) <= DQ_WAIT]
+        ok = sum(1 for i in rec if int(D.a_gr[i]) - int(D.a_dock[i]) <= ctx.usual_min(i))
+        act = [i for i in snap.dock if t - int(D.a_dock[i]) <= DQ_WAIT]
+        safe = sum(1 for i in act if int(D.a_dock[i]) + ctx.usual_min(i) > T)
+        now = 100 * ok / len(rec) if rec else None
+        pj = 100 * (ok + safe) / (len(rec) + len(act)) if rec or act else None
+        at = hhmm(T) if T < mid_t else "midnight"
+        return _bar(GOALS[role], now, 90, pj, "%", "up", _pct(now), "90%", _pct(pj),
+                    f"Receive 90% of deliveries within their usual time · today {_pct(now)} · on course for {_pct(pj)} by {at}",
+                    f"{ok} of {len(rec)} deliveries received today were within their usual time. Of the {len(act)} now at the dock, "
+                    f"{len(act) - safe} will be over it by {at} unless received first. Usual time = 90% of that type finish within it.")
+    if role == "mgr":
+        n = ok = 0
+        for y in WEEK:
+            r = D.late_by_day.get(dkey(y))
+            if y < day and r and r[0] >= 100:
+                n, ok = n + r[0], ok + r[0] - r[1]
+        now = 100 * ok / n if n else None
+        o = project(ctx, snap, mid_t)["ontime"]
+        if o and o["mid"] is not None:
+            pj = 100 * (ok + o["mid"] / 100 * o["N"]) / (n + o["N"])
+        else:
+            pj = now
+        return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), _pct(target_ot), _pct(pj),
+                    f"This week’s on-time share against the {js_num(target_ot)}% target · so far {_pct(now)} · on course for {_pct(pj)} with today",
+                    f"{fmt(ok)} of {fmt(n)} orders planned on earlier weekdays left on their planned day. Today is added from its projection.")
+    # data owner: suspect records not yet labelled (a task covers them once it is approved)
+    K = kpi_fns(ctx)
+    early = [i for i in snap.open if D.o_has_plan[i] and D.o_planned[i] < day_of(int(D.o_created[i]))]
+    stuck = [i for i in snap.dock if t - int(D.a_dock[i]) > DQ_WAIT]
+    open_n = (len(set(snap.noPlan) - ctx.covered("DQ-02", t)) + len(set(early) - ctx.covered("DQ-01", t))
+              + len(set(stuck) - ctx.covered("DQ-03", t)))
+    tot = K["noPlan"](snap) + K["early"](snap) + K["stuck"](snap)
+    mx = max(10, tot) * 1.25
+    return _bar(GOALS[role], open_n, 0, open_n, "", "down", fmt(open_n), "0", fmt(open_n),
+                f"Label every record with a data issue · {fmt(open_n)} open · {fmt(open_n)} at {js_num(cfg['cut'])}:00 if none are labelled",
+                f"{fmt(tot)} records look wrong now; {fmt(tot - open_n)} are already in a labelling task. Records only clear when they are labelled.",
+                mx=mx)
+
+
+def _my_rules(role: str) -> list[list[str]]:
+    from ..teams import DEFAULT_TEAM
+    from .rules import RULES
+    keep = {r[0] for r in RULES if r[2] == role and r[3] == "live"} | {r for r, d in DEFAULT_TEAM.items() if role in d}
+    if role == "plan":
+        keep.add("OUT-06")
+    return [[r[0], r[1]] for r in RULES if r[0] in keep]
+
+
+def v_priorities(ctx: Ctx, snap: Snap, p: dict) -> dict:
+    role = ctx.role
+    cards = [c for c in all_cards(ctx, snap) if c["owner"] == role or c.get("proposer") == role]
+    if ctx.mode == "next":   # Projection: only the cards that would have fired by then
+        cards = [c for c in cards if c.get("tier") != "prevent" or c["trig"] <= ctx.at]
+    cards = sorted(cards, key=lambda c: (-len(c["ids"]), c.get("trig") or 0))
+    views = [(c, card_view(ctx, c, snap)) for c in cards]
+    wait = [v for c, v in views if v["controls"]["kind"] in ("waitPropose", "viewOnly")]
+    soon = [v for c, v in views if v not in wait and c.get("tier") == "prevent"]
+    now = [v for c, v in views if v not in wait and v not in soon]
+    for v in soon:
+        v["when"] = f"at {hhmm(v['trig'])}" if v.get("trig") is not None and v["trig"] < (snap.day + 1) * 1440 else "at midnight"
+    units = {"orders": ("order", "orders"), "asns": ("delivery", "deliveries"), "cartons": ("carton", "cartons"),
+             "days": ("day", "days"), "fwds": ("forwarder", "forwarders")}
+    for c, v in views:
+        one, many = units.get(c["kind"], ("record", "records"))
+        v["affects"] = f"{fmt(len(c['ids']))} {one if len(c['ids']) == 1 else many}"
+    firing = {c["rule"] for c in cards}
+    on_track = [r for r in _my_rules(role) if r[0] not in firing]
+    packing = None
+    if role in ("plan", "out"):
+        a = v_atrisk(ctx, snap, p)
+        packing = {"lead": a["lead"], "lanes": a["lanes"], "sel": a["sel"], "hasLate": a["hasLate"], "where": "main" if role == "plan" else "soon"}
+    groups = [
+        {"k": "now", "name": "Act now", "sub": "The problem exists now", "cards": now},
+        {"k": "soon", "name": "Coming up today", "sub": "Will become a problem today if nothing changes", "cards": soon},
+        {"k": "wait", "name": "Waiting on others", "sub": "Proposals and cards someone else decides first", "cards": wait},
+    ]
+    return {
+        "title": f"Priorities · {ROLES[role]['name']}",
+        "sub": "What needs you now, biggest first. Approved cards move to Tasks.",
+        "goal": goal_bar(ctx, snap), "groups": groups, "packing": packing,
+        "onTrack": {"n": len(on_track), "rows": on_track,
+                    "text": f"On track: {len(on_track)} check{'s' if len(on_track) != 1 else ''} need{'s' if len(on_track) == 1 else ''} nothing from you"},
+        "hh": hhmm(snap.t), "atWhen": when(snap.t),
+    }

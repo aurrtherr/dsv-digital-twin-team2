@@ -12,6 +12,7 @@ const MARK = new URL('./assets/brand/logo/dymos-mark-white.svg', import.meta.url
 import { Login, type User } from './components/Login';
 import { ApproveDialog, AsnDialog, DismissDialog, EarlierDialog, NewTaskDialog, OrderDialog, RangeDialog } from './components/Dialogs';
 import Shift from './views/Shift';
+import Priorities from './views/Priorities';
 import Outbound from './views/Outbound';
 import Inbound from './views/Inbound';
 import Trace from './views/Trace';
@@ -25,6 +26,7 @@ import Tasks from './views/Tasks';
 import Activity from './views/Activity';
 
 const SCREENS: Record<string, () => ReactElement> = {
+  priorities: Priorities,
   shift: Shift, outbound: Outbound, inbound: Inbound, trace: Trace, trends: Trends, whatif: WhatIf,
   checks: Checks, rules: Rules, atrisk: AtRisk, settings: Settings, tasks: Tasks, activity: Activity,
 };
@@ -32,7 +34,7 @@ const SCREENS: Record<string, () => ReactElement> = {
 // UI preferences stay in this browser. Tasks, decisions and limits live on the backend.
 const KEY = 'whtwin.ui.v1';
 const DEFAULT_UI: UiState = {
-  t: 20 * 1440 + 540, at: null, role: 'out', view: 'shift', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', protoHidden: false,
+  t: 20 * 1440 + 540, at: null, role: 'out', view: 'priorities', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', protoHidden: false,
   navOpen: {}, othersOpen: false, obBy: 'lane', obSel: null, obCap: 15, arSel: null, traceQ: '0000031762', trWk: false, wi: 20, acH: 3,
 };
 const loadUi = (): UiState => { try { return { ...DEFAULT_UI, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return DEFAULT_UI; } };
@@ -135,7 +137,7 @@ export default function App() {
     };
   }, [meta, frame, ui, set, act, showToast]);
 
-  if (!user) return <Login last={lastRole()} onLogin={u => { saveUser(u); setUser(u); setToast(null); set({ role: u.role, view: 'shift', at: null }); }} />;
+  if (!user) return <Login last={lastRole()} onLogin={u => { saveUser(u); setUser(u); setToast(null); set({ role: u.role, view: 'priorities', at: null }); }} />;
   const logout = () => { saveUser(null); setUser(null); setDlg(null); setToast(null); };
   const retry = () => { setErr(''); api.meta().then(setMeta).catch(e => setErr(String(e.message || e))); setRev(x => x + 1); };
   if (err && !frame) return (
@@ -215,7 +217,7 @@ export default function App() {
             );
           })}
           <div className="side-note">Tasks and decisions are saved on the twin backend.<br />
-            <button type="button" onClick={() => { if (confirm('Reset the demo? This deletes all tasks, decisions and limit changes on the backend.')) api.act('reset', {}).then(() => { set({ t: DEFAULT_UI.t, at: null, view: 'shift' }); setRev(x => x + 1); }); }}>Reset demo</button></div>
+            <button type="button" onClick={() => { if (confirm('Reset the demo? This deletes all tasks, decisions and limit changes on the backend.')) api.act('reset', {}).then(() => { set({ t: DEFAULT_UI.t, at: null, view: 'priorities' }); setRev(x => x + 1); }); }}>Reset demo</button></div>
         </nav>
         <main id="main">
           <div className="mobile-nav" aria-label="Screens">{meta.views.map(v => <Fragment key={v[0]}>{navItem(v)}</Fragment>)}</div>

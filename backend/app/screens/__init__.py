@@ -23,6 +23,7 @@ from .checks import v_checks
 from .details import asn_detail, lookup, order_detail
 from .inbound import v_inbound
 from .outbound import v_outbound
+from .priorities import v_priorities
 from .rules import RULES, v_rules
 from .settings import v_settings
 from .shift import v_shift
@@ -33,7 +34,7 @@ from .trends import v_trends
 from .whatif import v_whatif, whatif
 
 VIEWS: dict[str, Callable[[Ctx, Snap, dict], dict]] = {
-    "shift": v_shift, "atrisk": v_atrisk, "outbound": v_outbound, "inbound": v_inbound, "trace": v_trace, "trends": v_trends,
+    "priorities": v_priorities, "shift": v_shift, "atrisk": v_atrisk, "outbound": v_outbound, "inbound": v_inbound, "trace": v_trace, "trends": v_trends,
     "whatif": v_whatif, "checks": v_checks, "rules": v_rules, "settings": v_settings, "tasks": v_tasks, "activity": v_activity,
 }
 

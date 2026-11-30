@@ -26,6 +26,7 @@ export function RuleCard({ c }: { c: Card }) {
         <span className="rid">{c.rule}</span>
         {c.tierTag ? <Tag t={c.tierTag} /> : <span className={`sev ${c.sevCls}`}>{c.sevLab}</span>}
         <span>{c.ownerName}</span>
+        {c.affects && <span className="num">· {c.affects}</span>}
         {c.notes.map((n, i) => <Tag key={i} t={n} />)}
       </div>
       <h3>{c.title}</h3>
