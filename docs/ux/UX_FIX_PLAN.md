@@ -168,7 +168,7 @@ The Dashboard is for seeing, Priorities for deciding, Tasks for doing and checki
 **Success criteria.**
 
 - A collapsed card is no taller than 130 px at 1440 px wide.
-- At least three collapsed cards fit on the first screen of Priorities for every role, under the goal bar.
+- Every collapsed card is short enough that three fit in 400 px. (Three cards on the first screen of Priorities is checked in Fix 6, once the header is slim.)
 - Every fact on today's card is still reachable through Details (compare old and new for OUT-01, OUT-06, IN-01, DQ-01, MGR-01).
 - In the re-test, people can say what the top card wants them to do in under 10 seconds.
 
@@ -262,6 +262,7 @@ The Dashboard is for seeing, Priorities for deciding, Tasks for doing and checki
 - In the re-test, at least 4 of 5 people complete Task 3 ("see yesterday at 18:00").
 - Dragging the slider moves the clock and marker with no visible jump; a cached hour shows in under 200 ms.
 - In the re-test, nobody describes the replay as jumping or slow (P2 did).
+- With the prototype controls hidden (they are not part of the product), at least 3 collapsed cards fit on the first screen of Priorities, under the goal bar, for every role at 1440 x 900. Moved here from Fix 3 on 1 Dec: the cards are short enough, but today's header leaves room for only 2.
 
 ## Fix 7: What-if states its answer first
 

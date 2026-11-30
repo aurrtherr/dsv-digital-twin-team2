@@ -1,39 +1,51 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { useState } from 'react';
 import type { Card, OtherRow, PageCards, PropView, TaskView } from '../types';
 import { useApp } from '../ctx';
-import { StatusIcon, Tag } from './common';
+import { StatusIcon, Tag, type StatusName } from './common';
+
+// UX fix 3: a collapsed card is four lines (status icon + title, one line of reason, the recommended action, then the
+// meta line with the buttons). "Details" opens the full text and every other fact.
+const SEV_ICON: Record<string, StatusName> = { late: 'action', due: 'warn', dq: 'low-confidence' };
 
 export function RuleCard({ c }: { c: Card }) {
   const { approve, dismiss, propose } = useApp();
+  const [open, setOpen] = useState(false);
   const ctl = c.controls;
   let btns: ReactNode;
   switch (ctl.kind) {
     case 'outcome': btns = <div className="outcome">{ctl.text}</div>; break;
     case 'next': btns = <span className="tag">Act on this in Now</span>; break;
-    case 'propose': btns = <button className="btn pri" type="button" onClick={() => propose(c)}>Propose to supervisor</button>; break;
+    case 'propose': btns = <button className="btn sm pri" type="button" onClick={() => propose(c)}>Propose to supervisor</button>; break;
     case 'waitPropose': btns = <span className="tag">Waiting for the {ctl.who} to propose · view only</span>; break;
     case 'owner': btns = (
       <>
-        <button className="btn pri" type="button" onClick={() => approve(c)}>{ctl.early ? 'Act early' : 'Approve & assign'}</button>
-        <button className="btn" type="button" onClick={() => dismiss(c)}>Dismiss</button>
+        <button className="btn sm pri" type="button" onClick={() => approve(c)}>{ctl.early ? 'Act early' : 'Approve'} and send to {c.toText}</button>
+        <button className="btn sm" type="button" onClick={() => dismiss(c)}>Dismiss</button>
       </>
     ); break;
     case 'viewOnly': btns = <span className="tag">View only · decided by the {ctl.who}</span>; break;
   }
+  const id = `cd-${c.key.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
   return (
-    <article className={`card sev-${c.sev} ${c.early ? 'tier-prevent' : ''} ${c.mine ? '' : 'other'}`}>
-      <div className="card-top">
-        <span className="rid">{c.rule}</span>
-        {c.tierTag ? <Tag t={c.tierTag} /> : <span className={`sev ${c.sevCls}`}>{c.sevLab}</span>}
-        <span>{c.ownerName}</span>
-        {c.affects && <span className="num">· {c.affects}</span>}
-        {c.notes.map((n, i) => <Tag key={i} t={n} />)}
-      </div>
-      <h3>{c.title}</h3>
-      <p>{c.why}</p>
+    <article data-rule={c.rule} className={`card sev-${c.sev} ${c.early ? 'tier-prevent' : ''} ${c.mine ? '' : 'other'} ${open ? 'open' : ''}`}>
+      <h3 className="card-title" title={c.title}><StatusIcon s={c.early ? 'warn' : SEV_ICON[c.sev] ?? 'warn'} /><span>{c.title}</span></h3>
+      <p className="card-reason">{open ? c.why : c.reason}</p>
       <div className="act"><b>Recommended:</b> {c.action}</div>
-      <div className="meta"><span><b>Who does it:</b> {c.doer}</span><span><b>Twin checks:</b> {c.done}</span></div>
-      <div className="btns">{btns}</div>
+      <div className="card-foot">
+        <span className="card-meta">{c.statusWord} · {c.rule}{c.affects ? ` · ${c.affects}` : ''} · Twin confirms: {c.done}</span>
+        <div className="btns">{btns}
+          <button type="button" className="lnk" aria-expanded={open} aria-controls={id} onClick={() => setOpen(o => !o)}>{open ? 'Less' : 'Details'}</button></div>
+      </div>
+      {open && (
+        <dl className="kv card-more" id={id}>
+          <dt>Who does it</dt><dd>{c.doer}</dd>
+          <dt>Twin checks</dt><dd>{c.done}</dd>
+          <dt>Decided by</dt><dd>{c.ownerName}</dd>
+          {c.tierTag && <><dt>When</dt><dd>{c.tierTag[1]}</dd></>}
+          {c.notes.length > 0 && <><dt>Notes</dt><dd className="chips">{c.notes.map((n, i) => <Tag key={i} t={n} />)}</dd></>}
+        </dl>
+      )}
     </article>
   );
 }

@@ -86,7 +86,21 @@ def card_view(ctx: Ctx, c: dict, snap: Snap) -> dict:
             "tierTag": tier_tag, "ownerName": ROLES[c["owner"]]["name"], "notes": notes, "title": c["title"], "why": c["why"],
             "action": c["action"], "doer": c["doer"], "done": c["done"], "mine": is_owner or is_prop, "controls": ctl,
             "assign": c["assign"], "trig": num(c.get("trig")) if c.get("trig") is not None else None, "nIds": len(c["ids"]),
-            "early": early}
+            "early": early,
+            # UX fix 3 (short cards): one line of reason, the team for the button, and the status word for the meta line
+            "reason": one_line(c["why"]), "toText": team_names(c["assign"]), "statusWord": tier_tag[1] if tier_tag else sev[1]}
+
+
+def one_line(why: str) -> str:
+    """The first sentence of a card's reason, for the collapsed card (the full text stays in `why`)."""
+    s = why.strip()
+    i = s.find(". ")
+    return s if i < 0 else s[:i + 1]
+
+
+def team_names(keys: list[str]) -> str:
+    n = [ASSIGN[k]["short"] for k in keys if k in ASSIGN]
+    return n[0] if len(n) == 1 else ", ".join(n[:-1]) + " and " + n[-1] if n else ""
 
 
 def other_row(c: dict) -> dict:
