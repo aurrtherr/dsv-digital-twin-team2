@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { Card, OtherRow, PageCards, PropView, TaskView } from '../types';
 import { useApp } from '../ctx';
-import { Tag } from './common';
+import { StatusIcon, Tag } from './common';
 
 export function RuleCard({ c }: { c: Card }) {
   const { approve, dismiss, propose } = useApp();
@@ -81,7 +81,7 @@ export function TaskItem({ x }: { x: TaskView }) {
           <div className="part nn" key={pt.a}><span className="pi" aria-hidden="true">–</span><span><span className="pn">{pt.short}</span> · no longer needed: the data shows it resolved</span></div>
         ) : (
           <div className={`part ${pt.state === 'ok' ? 'ok' : ''}`} key={pt.a}>
-            <span className="pi" aria-hidden="true">{pt.state === 'ok' ? '✓' : ''}</span>
+            <span className="pi" aria-hidden="true">{pt.state === 'ok' && <StatusIcon s="ok" size={24} />}</span>
             <span><span className="pn">{pt.short}{pt.suffix}</span> · {pt.doneText}</span>
             {pt.can && (pt.state === 'ok'
               ? <button type="button" className="lnk" onClick={() => tick(x.id, pt.a, false)}>Undo</button>

@@ -1,0 +1,27 @@
+/* Dymos design tokens. Dark values and --warn-text are proposals to confirm on real screens. */
+:root {
+  --canvas:#FBFBF8; --surface:#FFFFFF; --text:#27364C; --text-2:#4A5568;
+  --text-3:#5F6670;            /* 5.16:1 on #EEF2F8, 5.80 on white */
+  --primary:#004AAD; --primary-soft:#DCE6F7; --highlight:#FFD23F; --outbound:#3F6FC0;
+  --ok:#166A4C; --action:#B23A0A; --warn-text:#7A5200;
+  --pending:#4A5568; --low-confidence:#3F6FC0;
+  --control-border:#7C8BA3; --border:#C7D0DE;   /* 1.55:1 on white; card edges, decorative */
+  --focus-on-navy:#FFD23F;   /* header focus ring, 5.63:1 on #004AAD */
+  /* Added 1 Dec 2026 (product owner decision): colours that had no token */
+  --header:#004AAD;            /* brand navy, same in both themes; white text 8.13:1 */
+  --surface-2:#EEF2F8;         /* grey panel; --text 10.88:1 */
+  --late-bg:#FCE8DF; --due-bg:#FFF1CF; --ok-bg:#E1F2EA;   /* pale label backgrounds: --action 5.07, --warn-text 6.17, --ok 5.65 */
+  --font-heading:'Lexend',sans-serif; --font-body:'DM Sans',sans-serif;
+  --font-mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+}
+[data-theme="dark"] {
+  --canvas:#0E1726; --surface:#16233A; --text:#EEF2F8; --text-2:#B8C4D6; --text-3:#9AA8BD;
+  --primary:#7FB0FF; --primary-soft:#1B3A6B; --highlight:#FFD23F; --outbound:#8DB0F0;
+  --ok:#6FD3A6; --action:#FF9A70; --warn-text:#FFC857;
+  --pending:#B8C4D6; --low-confidence:#8DB0F0; --control-border:#6B7F9E;
+  --border:#3A4F6E;   /* 1.89:1 on surface, 2.16 on canvas */
+  --focus-on-navy:#FFD23F;
+  --header:#004AAD;
+  --surface-2:#1D2D49;         /* --text 12.27:1 */
+  --late-bg:#3B2220; --due-bg:#3A3015; --ok-bg:#16352B;   /* --action 7.04, --warn-text 8.46, --ok 7.31 */
+}

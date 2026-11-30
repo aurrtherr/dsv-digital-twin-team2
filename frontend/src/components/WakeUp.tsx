@@ -60,7 +60,7 @@ export function WakeUp() {
     <div className="wk" role="status" aria-live="polite">
       <style>{CSS}</style>
       <div className="wk-box">
-        <h1>Warehouse Twin</h1>
+        <h1>Dymos</h1>
         <p className="wk-sub">DSV · one week of operations, replayed</p>
         <div className="wk-scene" aria-hidden="true">
           <div className="wk-parcel" style={{ animationDelay: '0s' }} />

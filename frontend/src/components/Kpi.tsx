@@ -1,11 +1,15 @@
 import type { Kpi, ProjCard, ProjKpis } from '../types';
 import { useApp } from '../ctx';
 import { DayChartView, DockStrip, OnTimeBar, ProjChartView, WeekBarsView } from './charts';
+import { Pal, StatusIcon, type StatusName } from './common';
+
+// KPI status → brand status icon (the backend's text glyph in k.icon is no longer shown)
+const ST_ICON: Record<string, StatusName> = { ok: 'ok', watch: 'warn', act: 'action' };
 
 export function KpiCard({ k, big = true }: { k: Kpi; big?: boolean }) {
   const { go } = useApp();
   const stat = k.st !== 'info'
-    ? <span className={`stat ${k.st}`}><span aria-hidden="true">{k.icon}</span> {k.word}</span>
+    ? <span className={`stat ${k.st}`}>{ST_ICON[k.st] && <StatusIcon s={ST_ICON[k.st]} />} {k.word}</span>
     : <span className="stat info">{k.word}</span>;
   const body = (
     <>
@@ -28,8 +32,8 @@ export const KpiGrid = ({ ks }: { ks: Kpi[] }) => <div className="kpis big">{ks.
 
 export const KpiLegend = ({ ontime }: { ontime: number }) => (
   <p className="klegend"><b>How to read the status:</b> compared with this week’s usual level at this time of day.{' '}
-    <span className="stat ok">✓ On track</span> at or better than average · <span className="stat watch">● Watch</span> up to 25% worse (or up to 10 pts under target) ·{' '}
-    <span className="stat act">▲ Act now</span> more than 25% worse. On-time uses the {ontime}% target. <span className="stat info">For context</span> figures have no good or bad direction.
+    <span className="stat ok"><StatusIcon s="ok" /> On track</span> at or better than average · <span className="stat watch"><StatusIcon s="warn" /> Watch</span> up to 25% worse (or up to 10 pts under target) ·{' '}
+    <span className="stat act"><StatusIcon s="action" /> Act now</span> more than 25% worse. On-time uses the {ontime}% target. <span className="stat info">For context</span> figures have no good or bad direction.
     The operations manager can change these limits.</p>
 );
 
@@ -45,7 +49,7 @@ export function ProjCardView({ p }: { p: ProjCard }) {
 }
 
 export function ProjKpisView({ p }: { p: ProjKpis }) {
-  if (!p.cards.length) return <div className="empty-card"><p>No projection for data checks: they are about records that already exist.</p></div>;
+  if (!p.cards.length) return <div className="empty-card has-pal"><Pal /><p>No projection for data checks: they are about records that already exist.</p></div>;
   return (
     <>
       <div className="kpis projg">{p.cards.map((c, i) => <ProjCardView key={i} p={c} />)}</div>

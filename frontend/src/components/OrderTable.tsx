@@ -1,6 +1,6 @@
 import type { OrderTable as T, ProjPanel } from '../types';
 import { useApp } from '../ctx';
-import { HBarsView, Rich } from './common';
+import { HBarsView, Rich, StatusIcon } from './common';
 
 const stateTag = (st: string) => (st === 'Past planned day' ? 'late' : st === 'Due today' ? 'wait' : '');
 
@@ -16,7 +16,7 @@ export function OrderTable({ tb }: { tb: T }) {
               <td><button type="button" className="lnk num" onClick={() => openOrder(o.i)}>{o.key}</button></td>
               {!tb.hideC && <td>{o.country}</td>}{!tb.hideF && <td>{o.fwd}</td>}
               <td>{o.planned}</td><td><span className={`tag ${stateTag(o.state)}`}>{o.state}</span></td>
-              <td>{o.packed ? '✓ ' + o.packed : <span className="muted">not yet</span>}</td>
+              <td>{o.packed ? <span className="ico-lab"><StatusIcon s="ok" /> {o.packed}</span> : <span className="muted">not yet</span>}</td>
               <td className="r num">{o.lines}</td><td className="r num">{o.cartons}</td>
             </tr>
           ))}

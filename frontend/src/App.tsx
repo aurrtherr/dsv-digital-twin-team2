@@ -6,6 +6,9 @@ import type { AsnDetail, Card, Frame, Meta, OrderDetail } from './types';
 import { dayOf, hhmm, when } from './format';
 import { Timeline } from './components/Timeline';
 import { WakeUp } from './components/WakeUp';
+import { Icon, Scene } from './components/common';
+// Header is navy (--header) in both themes, so it always uses the white mark (brand rule).
+const MARK = new URL('./assets/brand/logo/dymos-mark-white.svg', import.meta.url).href;
 // LOGIN-OFF (turned off while developing; search LOGIN-OFF to turn back on): import { Login, type User } from './components/Login';
 import { ApproveDialog, AsnDialog, DismissDialog, EarlierDialog, NewTaskDialog, OrderDialog, RangeDialog } from './components/Dialogs';
 import Shift from './views/Shift';
@@ -56,7 +59,7 @@ export default function App() {
 
   const set = useCallback((p: Partial<UiState>) => setUi(u => ({ ...u, ...p })), []);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(ui)); } catch { /* storage off */ } }, [ui]);
-  useEffect(() => { if (ui.theme) document.documentElement.dataset.theme = ui.theme; }, [ui.theme]);
+  useEffect(() => { document.documentElement.dataset.theme = ui.theme || 'light'; }, [ui.theme]);
   useEffect(() => { api.meta().then(setMeta).catch(e => setErr(String(e.message || e))); }, []);
 
   // One request per render of a screen
@@ -129,13 +132,23 @@ export default function App() {
 
   // LOGIN-OFF: if (!user) return <Login onLogin={u => { saveUser(u); setUser(u); setToast(null); set({ role: u.role, view: 'shift', at: null }); }} />;
   // LOGIN-OFF: const logout = () => { saveUser(null); setUser(null); setDlg(null); setToast(null); };
-  if (err && !frame) return <div style={{ padding: 40, fontFamily: 'system-ui' }}><h2>Cannot reach the twin backend</h2><p>{err}</p><p>Start it with <code>uvicorn app.main:app --port 8000</code> in the <code>backend</code> folder, then reload.</p></div>;
+  const retry = () => { setErr(''); api.meta().then(setMeta).catch(e => setErr(String(e.message || e))); setRev(x => x + 1); };
+  if (err && !frame) return (
+    <main className="offline"><div className="offline-box">
+      <Scene n="not-found" />
+      <h1>Dymos can’t reach its data</h1>
+      <p>The app is open, but the server that holds the warehouse data is not answering. It may still be starting, or it may be switched off.</p>
+      <button type="button" className="btn pri" onClick={retry}>Try again</button>
+      <p className="detail">Running it yourself? Start it with <code>uvicorn app.main:app --port 8000</code> in the <code>backend</code> folder.</p>
+      <p className="detail">Details: {err}</p>
+    </div></main>
+  );
   if (!app || !meta || !frame) return <WakeUp />;
 
   const mode = frame.mode, now = frame.t, vt = frame.at == null ? now : frame.at;
   const setAt = (t: number | null) => set({ at: t == null || t === ui.t ? null : t });
   const step = (dm: number) => set({ t: Math.min(meta.T1, Math.max(meta.T0, ui.t + dm)), at: null });
-  const isDark = (ui.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+  const isDark = ui.theme === 'dark';
   const View = SCREENS[frame.view] || Shift;
   const navItem = ([k, n]: [string, string]) => (
     <button type="button" onClick={() => app.go(k)} aria-current={ui.view === k ? 'page' : undefined}>
@@ -163,14 +176,14 @@ export default function App() {
             <div className="days">{meta.days.map(([d, l]) => <button key={d} type="button" className={dayOf(ui.t) === d ? 'on' : ''} onClick={() => set({ t: Math.min(meta.T1, Math.max(meta.T0, d * 1440 + 540)), at: null })}>{l}</button>)}</div>
           </div>
         </div>
-        <button type="button" className="proto-tab" aria-expanded="false" hidden={!ui.protoHidden} onClick={() => set({ protoHidden: false })}>Prototype controls ▾</button>
+        <button type="button" className="proto-tab" aria-expanded="false" hidden={!ui.protoHidden} onClick={() => set({ protoHidden: false })}>Prototype controls <Icon n="chevron-down" size={16} /></button>
       </section>
 
       <header className="top">
         <div className="top-row">
           {/* LOGIN-OFF: when turning login back on, delete the next line and uncomment the one after it.
-          <div className="brand"><b>Warehouse Twin</b><span>{user.name} · {meta.roles[frame.role].name} · Singapore · <button type="button" className="tl-btn" onClick={logout}>Log out</button></span></div> */}
-          <div className="brand"><b>Warehouse Twin</b><span>{meta.roles[frame.role].name} · Singapore</span></div>
+          <div className="brand"><img className="mark" src={MARK} width={32} height={32} alt="" /><div className="brand-txt"><b>Dymos</b><span>{user.name} · {meta.roles[frame.role].name} · Singapore · <button type="button" className="tl-btn" onClick={logout}>Log out</button></span></div></div> */}
+          <div className="brand"><img className="mark" src={MARK} width={32} height={32} alt="" /><div className="brand-txt"><b>Dymos</b><span>{meta.roles[frame.role].name} · Singapore</span></div></div>
           <div className="tl-head">
             <span className={`tl-mode ${mode}`}>{mode === 'past' ? 'Past · read only' : mode === 'next' ? 'Projection' : 'Now'}</span>
             <span className="tl-time num">{when(vt)}{vt < frame.timeline.w0 ? ' (earlier)' : ''}</span>
@@ -195,7 +208,7 @@ export default function App() {
             return (
               <Fragment key={g}>
                 <button type="button" className="ngrp" aria-expanded={open} aria-controls={`ng-${g}`} onClick={() => set({ navOpen: { ...ui.navOpen, [g]: !open } })}>
-                  <span>{lab}{keys.includes('tasks') && frame.myOpen > 0 && !open && <span className="gcount"> · {frame.myOpen} to do</span>}</span><span className="chev" aria-hidden="true">▾</span>
+                  <span>{lab}{keys.includes('tasks') && frame.myOpen > 0 && !open && <span className="gcount"> · {frame.myOpen} to do</span>}</span><span className="chev" aria-hidden="true"><Icon n="chevron-down" size={16} /></span>
                 </button>
                 <ul className="nlist" id={`ng-${g}`} hidden={!open}>{keys.map(k => <li key={k}>{navItem(meta.views.find(v => v[0] === k)!)}</li>)}</ul>
               </Fragment>
