@@ -361,3 +361,24 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
   button,.btn,.lnk,select,summary,input:not([type=range]):not([type=checkbox]):not([type=radio]){min-height:44px}
   .tl{height:88px}.tl .lms{height:44px}
 }
+
+/* Priorities (UX fix 2) */
+.goal{padding:16px 20px}
+.goal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.goal-head h2{margin:0}
+.goal-note{margin:8px 0 0}
+.bullet-track{position:relative;height:24px;background:var(--surface-2);border-radius:var(--r-xs)}
+.bullet-band{position:absolute;top:0;bottom:0;background:var(--primary-soft)}
+.bullet-now{position:absolute;left:0;top:7px;height:10px;background:var(--primary);border-radius:2px}
+.bullet-target{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;background:var(--text)}
+.bullet-proj{position:absolute;top:5px;width:14px;height:14px;margin-left:-7px;transform:rotate(45deg);background:var(--surface);border:2px solid var(--primary)}
+.bullet-key{display:flex;gap:20px;flex-wrap:wrap;font-size:var(--fs-sm);color:var(--muted);margin-top:8px}
+.bullet-key b{color:var(--ink);font-weight:600;margin-left:4px}
+.bullet-key i{display:inline-block;vertical-align:-1px;margin-right:6px}
+.bullet-key .k-now{width:14px;height:10px;background:var(--primary);border-radius:2px}
+.bullet-key .k-target{width:3px;height:14px;background:var(--text)}
+.bullet-key .k-proj{width:10px;height:10px;transform:rotate(45deg);border:2px solid var(--primary);background:var(--surface)}
+.pgroup+.pgroup{margin-top:8px}
+.pack{margin-top:12px}
+.pk-track{flex:1;height:10px;background:var(--due-soft);border-radius:5px;display:block;overflow:hidden}
+.pk-track span{display:block;height:10px;background:var(--ok)}

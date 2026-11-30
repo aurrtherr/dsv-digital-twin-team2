@@ -42,7 +42,7 @@ def test_approve_then_card_is_covered(store, monkeypatch):
     monkeypatch.setattr(svc, "get_store", lambda: store)
     c = next(c for c in all_cards(Ctx(store=store, t=FRI_0900), snapshot(FRI_0900)) if c["rule"] == "OUT-01")
     r = svc.approve(FRI_0900, "out", c["key"], ["out"], None)
-    assert r["toast"].startswith("OUT-01 approved")
+    assert r["toast"].startswith("Added to Tasks · OUT-01")
     after = all_cards(Ctx(store=store, t=FRI_0900), snapshot(FRI_0900))
     assert not any(x["key"] == c["key"] for x in after)
     svc.undo(r["undo"])
@@ -55,7 +55,7 @@ def test_approve_sends_to_card_team(store, monkeypatch):
     c = next(c for c in all_cards(Ctx(store=store, t=FRI_0900), snapshot(FRI_0900)) if c["rule"] == "OUT-01")
     assert c["assign"] == ["transport"] and c["doer"].startswith("Transport desk")
     r = svc.approve(FRI_0900, "out", c["key"], c["assign"], None)
-    assert r["toast"] == "OUT-01 approved · sent to Transport desk"
+    assert r["toast"] == "Added to Tasks · OUT-01 sent to Transport desk"
     x = store.tasks[0]
     assert x["assign"] == ["transport"]
     with pytest.raises(svc.ActionError):
@@ -114,3 +114,19 @@ def test_only_manager_changes_limits(store, monkeypatch):
     with pytest.raises(svc.ActionError):
         svc.save_cfg(FRI_0900, "out", {"cut": 17})
     assert svc.save_cfg(FRI_0900, "mgr", {"cut": 17})["toast"] == "1 limit saved"
+
+
+def test_priorities_goal_and_packing_per_role(store, monkeypatch):
+    """UX fix 2: every role gets its own goal bar (now, target, projection) and packing groups only for planner and outbound."""
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    seen = set()
+    for role in ["in", "out", "plan", "mgr", "dq"]:
+        d = svc.frame(FRI_0900, None, role, "priorities", {})["data"]
+        g = d["goal"]
+        assert g["now"] is not None and g["target"] is not None and g["proj"] is not None, role
+        seen.add(g["lab"])
+        assert (d["packing"] is not None) == (role in ("plan", "out")), role
+        affected = [c["nIds"] for grp in d["groups"] for c in grp["cards"] if grp["k"] == "now"]
+        assert affected == sorted(affected, reverse=True), role   # ranked by orders or deliveries affected
+    assert len(seen) == 5
+    assert "atrisk" not in [v for g in svc.meta()["navGroups"] for v in g[2]]

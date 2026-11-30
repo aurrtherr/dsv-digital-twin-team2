@@ -63,6 +63,13 @@ export interface Card {
   key: string; rule: string; sev: string; sevCls: string; sevLab: string; tier: string | null; tierTag: Tag | null;
   ownerName: string; notes: Tag[]; title: string; why: string; action: string; doer: string; done: string; mine: boolean;
   controls: Controls; assign: string[]; trig: number | null; nIds: number; early: boolean;
+  affects?: string; when?: string;   // Priorities only (UX fix 2)
+}
+// Priorities goal bar: a bullet graph; positions are 0–100 along the scale, worked out in the backend
+export interface GoalBar {
+  lab: string; unit: string; better: 'up' | 'down'; st: 'ok' | 'watch' | 'act' | 'info'; word: string; sentence: string; note: string;
+  now: number | null; target: number | null; proj: number | null; lo: number | null; hi: number | null;
+  nowText: string; targetText: string; projText: string; scaleText: [string, string];
 }
 export interface OtherRow { rule: string; sevCls: string; sevLab: string; title: string; ownerShort: string; ownerName: string }
 export interface PageCards { title: string; n: number; sub: string; mine: Card[]; rest: OtherRow[] }

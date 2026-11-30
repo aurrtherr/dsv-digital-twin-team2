@@ -15,15 +15,15 @@ from .state import CFG_DEF, CFG_META, get_store, new_id
 from .screens import (TL_NEXT, TL_PAST, VIEWS, asn_detail, lookup, order_detail, timeline, tl_window, whatif)
 
 NAV_GROUPS = [
-    ["home", "Home", ["shift", "atrisk", "tasks"]],
+    ["home", "Home", ["priorities", "shift", "tasks"]],   # Packing priorities is folded into Priorities (UX fix 2)
     ["floor", "Floor", ["outbound", "inbound", "trace", "activity"]],
     ["analyse", "Analyse", ["trends", "whatif"]],
     ["setup", "Data & rules", ["checks", "rules", "settings"]],
 ]
-VIEW_NAMES = [["shift", "Operations overview"], ["atrisk", "Packing priorities"], ["outbound", "Outbound"], ["inbound", "Inbound"],
+VIEW_NAMES = [["priorities", "Priorities"], ["shift", "Operations overview"], ["outbound", "Outbound"], ["inbound", "Inbound"],
               ["trace", "Milkrun trace"], ["trends", "Trends"], ["whatif", "What-if"], ["checks", "Data checks"], ["rules", "Rules"],
               ["settings", "Settings"], ["tasks", "Tasks"], ["activity", "Recent activity"]]
-PROJ_VIEWS = ["shift", "atrisk", "outbound", "inbound", "trends"]
+PROJ_VIEWS = ["priorities", "shift", "atrisk", "outbound", "inbound", "trends"]
 
 
 class ActionError(ValueError):
@@ -51,7 +51,7 @@ def meta() -> dict:
 def frame(t: int, at: int | None, role: str, view: str, params: dict) -> dict:
     ctx = make_ctx(t, at, role)
     if view not in VIEWS:
-        view = "shift"
+        view = "priorities"
     snap = snapshot(ctx.view_t())
     store = ctx.store
     my_open = sum(1 for x in store.tasks if x["created"] <= ctx.t and todo(ctx, x, ctx.role, ctx.t))
@@ -126,7 +126,7 @@ def approve(t: int, role: str, key: str, assign: list[str], due: int | None, not
         ctx.store.tasks.append(x)
         ctx.store.save()
     to = " and ".join(ASSIGN[a]["short"] for a in assign)
-    return {"toast": f"{c['rule']} {'early action created' if early else 'approved'} · sent to {to}",
+    return {"toast": f"Added to Tasks · {c['rule']} {'early action' if early else ''} sent to {to}".replace('  ', ' '),
             "undo": {"type": "task", "id": x["id"]}}
 
 

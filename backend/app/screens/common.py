@@ -41,7 +41,7 @@ STAT = {"ok": ["✓", "On track"], "watch": ["●", "Watch"], "act": ["▲", "Ac
 
 ROLE_INFO = {
     "out": {"intro": "Get today’s orders out the door. Start with the biggest overdue groups below.", "start": "outbound", "startLab": "Open Outbound"},
-    "plan": {"intro": "Plan today’s packing and pickups. Send your suggestions to the outbound supervisor to approve.", "start": "atrisk", "startLab": "Open Packing priorities"},
+    "plan": {"intro": "Plan today’s packing and pickups. Send your suggestions to the outbound supervisor to approve.", "start": "priorities", "startLab": "Open Priorities"},
     "in": {"intro": "Keep deliveries moving from the dock to the shelves. Start with the ones waiting longest.", "start": "inbound", "startLab": "Open Inbound"},
     "mgr": {"intro": "See how the week is going against target, and decide where the team needs help.", "start": "trends", "startLab": "Open Trends"},
     "dq": {"intro": "Check records that look wrong, so everyone works from data they can trust.", "start": "checks", "startLab": "Open Data checks"},

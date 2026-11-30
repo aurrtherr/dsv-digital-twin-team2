@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 // Charts. The backend sends the numbers; this file only turns them into SVG.
-import type { BarsSpec, DayChart, DockChart, OnTimeChart, ProjChart, WeekBars } from '../types';
+import type { BarsSpec, DayChart, DockChart, GoalBar, OnTimeChart, ProjChart, WeekBars } from '../types';
 import { fmt, hhmm, when } from '../format';
 
 const colOf = (st: string) => (st === 'act' ? 'var(--late)' : st === 'watch' ? 'var(--due)' : st === 'ok' ? 'var(--ok)' : 'var(--accent)');
@@ -192,5 +192,26 @@ export function SvgBars({ spec }: { spec: BarsSpec }) {
         {spec.ref != null && <line x1={L} x2={W - R} y1={y(spec.ref)} y2={y(spec.ref)} stroke="var(--ink)" strokeDasharray="4 4" />}
       </svg>
     </>
+  );
+}
+
+/** Bullet graph (Few): bar = value now, tick = target, diamond = projection, band = projection range.
+ *  Positions come from the backend as 0–100 along the scale. */
+export function BulletGraph({ g }: { g: GoalBar }) {
+  const at = (v: number) => `${v.toFixed(1)}%`;
+  return (
+    <div className="bullet" role="img" aria-label={g.sentence}>
+      <div className="bullet-track">
+        {g.lo != null && g.hi != null && <span className="bullet-band" style={{ left: at(g.lo), width: at(Math.max(0, g.hi - g.lo)) }} />}
+        {g.now != null && <span className="bullet-now" style={{ width: at(g.now) }} />}
+        {g.target != null && <span className="bullet-target" style={{ left: at(g.target) }} />}
+        {g.proj != null && <span className="bullet-proj" style={{ left: at(g.proj) }} />}
+      </div>
+      <div className="bullet-key">
+        <span><i className="k-now" aria-hidden="true" />Now <b className="num">{g.nowText}</b></span>
+        <span><i className="k-target" aria-hidden="true" />Target <b className="num">{g.targetText}</b></span>
+        <span><i className="k-proj" aria-hidden="true" />Projected <b className="num">{g.projText}</b></span>
+      </div>
+    </div>
   );
 }
