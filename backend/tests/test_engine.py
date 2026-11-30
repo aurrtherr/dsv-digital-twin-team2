@@ -49,6 +49,66 @@ def test_approve_then_card_is_covered(store, monkeypatch):
     assert not store.tasks
 
 
+def test_approve_sends_to_card_team(store, monkeypatch):
+    """UX fix 1: the card's team is the default; its supervisor ticks the team's part."""
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    c = next(c for c in all_cards(Ctx(store=store, t=FRI_0900), snapshot(FRI_0900)) if c["rule"] == "OUT-01")
+    assert c["assign"] == ["transport"] and c["doer"].startswith("Transport desk")
+    r = svc.approve(FRI_0900, "out", c["key"], c["assign"], None)
+    assert r["toast"] == "OUT-01 approved · sent to Transport desk"
+    x = store.tasks[0]
+    assert x["assign"] == ["transport"]
+    with pytest.raises(svc.ActionError):
+        svc.tick(FRI_0900, "in", x["id"], "transport")
+    assert svc.tick(FRI_0900, "out", x["id"], "transport")["toast"] == "OUT-01 · Transport desk part marked done"
+
+
+def test_in04_goes_to_dsv_admin(store, monkeypatch):
+    """IN-04's card says "DSV admin creates the order": the dialog pre-selects DSV admin; the inbound supervisor ticks it."""
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    t = 17 * 1440 + 15 * 60   # Mon 18 Aug 15:00, first hour IN-04 fires
+    c = next(c for c in all_cards(Ctx(store=store, t=t), snapshot(t)) if c["rule"] == "IN-04")
+    assert c["assign"] == ["admin"] and c["doer"].startswith("DSV admin")
+    x_id = svc.approve(t, "in", c["key"], c["assign"], None)["undo"]["id"]
+    with pytest.raises(svc.ActionError):
+        svc.tick(t, "dq", x_id, "admin")
+    assert svc.tick(t, "in", x_id, "admin")["toast"] == "IN-04 · DSV admin part marked done"
+
+
+def _out01(store):
+    return next(c for c in all_cards(Ctx(store=store, t=FRI_0900), snapshot(FRI_0900)) if c["rule"] == "OUT-01")
+
+
+def test_manager_changes_rule_teams(store, monkeypatch):
+    """I24: the manager sends OUT-01 to several teams on Settings; card, Who-does-it line and approval follow."""
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    with pytest.raises(svc.ActionError):
+        svc.save_cfg(FRI_0900, "out", {"team": {"OUT-01": ["plan"]}})
+    for bad in ({"OUT-01": []}, {"OUT-01": ["nobody"]}, {"XX-99": ["plan"]}):
+        with pytest.raises(svc.ActionError):
+            svc.save_cfg(FRI_0900, "mgr", {"team": bad})
+    r = svc.save_cfg(FRI_0900, "mgr", {"team": {"OUT-01": ["floor", "plan"]}})
+    assert r["toast"] == "1 rule team saved"
+    c = _out01(store)
+    assert c["assign"] == ["plan", "floor"] and c["doer"] == "Planner and Floor team"
+    assert store.log[-1]["msg"] == "Changed who OUT-01 goes to: Transport desk → Planner and Floor team"
+    svc.approve(FRI_0900, "out", c["key"], c["assign"], None)
+    assert store.tasks[0]["assign"] == ["plan", "floor"]
+    svc.undo(r["undo"])
+    assert _out01(store)["assign"] == ["transport"]
+
+
+def test_rule_team_default_and_reset(store, monkeypatch):
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    assert svc.save_cfg(FRI_0900, "mgr", {"team": {"OUT-01": ["transport"]}})["toast"] == "No changes"
+    svc.save_cfg(FRI_0900, "mgr", {"team": {"DQ-03": ["dq"]}})
+    assert store.cfg["team"] == {"DQ-03": ["dq"]}
+    svc.reset_cfg(FRI_0900, "mgr")
+    assert store.cfg["team"] == {}
+    from app.state import CFG_DEF
+    assert CFG_DEF["team"] == {}
+
+
 def test_only_manager_changes_limits(store, monkeypatch):
     monkeypatch.setattr(svc, "get_store", lambda: store)
     with pytest.raises(svc.ActionError):

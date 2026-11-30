@@ -127,7 +127,7 @@ def task_view(ctx: Ctx, x: dict, t: int) -> dict:
         parts.append({"a": a, "short": ASSIGN[a]["short"], "state": "ok" if d else "pending", "can": can,
                       "suffix": (" (you)" if a == ctx.role else " (via you)") if can else "",
                       "doneText": "done " + when(x["parts"][a]) if d else "pending",
-                      "btn": "Mark my part done" if a == ctx.role else "Mark floor team part done"})
+                      "btn": "Mark my part done" if a == ctx.role else f"Mark {ASSIGN[a]['short'].lower()} part done"})
     return {"id": x["id"], "rule": x["rule"], "head": f"{'raised' if x['check'] == 'manual' else 'approved'} {when(x['created'])} by {ROLES[x['by']]['short']}",
             "statusTag": [tag, s["label"]], "dueTag": due_tag, "extra": extra, "over": over, "action": x["action"],
             "sub": x["title"] + (f" · “{x['note']}”" if x.get("note") else ""), "progress": prog, "parts": parts}

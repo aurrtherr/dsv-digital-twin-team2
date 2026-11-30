@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react';
 import type { Card, Frame, Meta } from './types';
 
 export interface UiState {
-  t: number; at: number | null; role: string; view: string; theme: string | null;
+  t: number; at: number | null; role: string; view: string; theme: string | null; fontScale: number;
   tlPast: string; tlNext: string; protoHidden: boolean; navOpen: Record<string, boolean>; othersOpen: boolean;
   obBy: string; obSel: string | null; obCap: number; arSel: string | null; traceQ: string; trWk: boolean; wi: number; acH: number;
 }
@@ -25,7 +25,7 @@ export interface App {
   tick: (id: string, part: string, done: boolean) => void;
   newTask: () => void;
   seed: () => void;
-  saveCfg: (values: Record<string, number>) => void;
+  saveCfg: (values: Record<string, number | Record<string, string[]>>) => void;
   resetCfg: () => void;
   canAct: boolean;
 }
@@ -36,3 +36,7 @@ export const useApp = (): App => {
   if (!a) throw new Error('AppCtx missing');
   return a;
 };
+
+// Text size limits for Settings › Display. The maximum was checked so no text leaves its box on any screen (1440 and 800 px).
+export const FONT_SCALE = { min: 100, max: 125, step: 5 };
+export const clampFont = (v: unknown) => Math.min(FONT_SCALE.max, Math.max(FONT_SCALE.min, Math.round(Number(v) || 100)));
