@@ -65,7 +65,11 @@ def _post(path: str, b: dict) -> dict:
     if name == "tick":
         return svc.tick(t, role, b["id"], b["part"], b.get("done", True))
     if name == "task":
-        return svc.new_task(t, role, b.get("title", ""), b.get("assign", []), b.get("due"), b.get("note", ""))
+        return svc.new_task(t, role, b.get("title", ""), b.get("assign", []), b.get("due"), b.get("note", ""), b.get("link", ""))
+    if name == "task-edit":
+        return svc.edit_task(t, role, b["id"], b.get("due"), b.get("assign"), b.get("note", ""), bool(b.get("clearDue")))
+    if name == "task-cancel":
+        return svc.cancel_task(t, role, b["id"])
     if name == "seed":
         return svc.seed(t, role)
     if name == "cfg":

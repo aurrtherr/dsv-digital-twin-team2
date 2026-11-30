@@ -116,6 +116,19 @@ class TaskIn(Base):
     assign: list[str]
     due: Optional[int] = None
     note: str = ""
+    link: str = ""   # optional order or ASN number
+
+
+class TaskEditIn(Base):
+    id: str
+    due: Optional[int] = None
+    clearDue: bool = False
+    assign: Optional[list[str]] = None
+    note: str = ""
+
+
+class TaskIdIn(Base):
+    id: str
 
 
 class CfgIn(Base):
@@ -148,7 +161,17 @@ def tick(b: TickIn) -> dict:
 
 @app.post("/api/actions/task")
 def task(b: TaskIn) -> dict:
-    return _wrap(svc.new_task, b.t, b.role, b.title, b.assign, b.due, b.note)
+    return _wrap(svc.new_task, b.t, b.role, b.title, b.assign, b.due, b.note, b.link)
+
+
+@app.post("/api/actions/task-edit")
+def task_edit(b: TaskEditIn) -> dict:
+    return _wrap(svc.edit_task, b.t, b.role, b.id, b.due, b.assign, b.note, b.clearDue)
+
+
+@app.post("/api/actions/task-cancel")
+def task_cancel(b: TaskIdIn) -> dict:
+    return _wrap(svc.cancel_task, b.t, b.role, b.id)
 
 
 @app.post("/api/actions/seed")

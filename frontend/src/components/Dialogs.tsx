@@ -24,7 +24,7 @@ export function Dialog({ children, onClose, wide }: { children: ReactNode; onClo
 
 const Err = ({ msg }: { msg: string }) => (msg ? <p className="errmsg" role="alert"><Icon n="warn" size={16} /> {msg}</p> : null);
 
-function dueOptions(t: number): [number | '', string][] {
+export function dueOptions(t: number): [number | '', string][] {
   const d = dayOf(t), h = t % 1440;
   const o: [number | '', string][] = [[t + 60, 'Within 1 hour'], [t + 120, 'Within 2 hours']];
   if (h < 18 * 60) o.push([d * 1440 + 18 * 60, 'Today 18:00']);
@@ -121,7 +121,7 @@ export function DismissDialog({ c, onClose, onSubmit }: { c: Card; onClose: () =
   );
 }
 
-export function NewTaskDialog({ t, role, meta, onClose, onSubmit }: { t: number; role: string; meta: Meta; onClose: () => void; onSubmit: (b: { title: string; assign: string[]; due: number | null; note: string }) => Promise<string | void> }) {
+export function NewTaskDialog({ t, role, meta, onClose, onSubmit }: { t: number; role: string; meta: Meta; onClose: () => void; onSubmit: (b: { title: string; assign: string[]; due: number | null; note: string; link: string }) => Promise<string | void> }) {
   const pre = role === 'plan' ? ['plan'] : role === 'mgr' ? ['mgr'] : role === 'dq' ? ['dq'] : [role, 'floor'];
   return (
     <FormDialog title="New task" ok="Create task" onClose={onClose}
@@ -130,13 +130,14 @@ export function NewTaskDialog({ t, role, meta, onClose, onSubmit }: { t: number;
         if (!title) return 'Say what needs doing.';
         if (!assign.length) return 'Tick at least one role who will do this.';
         const due = fd.get('due') as string;
-        return onSubmit({ title, assign, due: due ? +due : null, note: ((fd.get('note') as string) || '').trim() });
+        return onSubmit({ title, assign, due: due ? +due : null, note: ((fd.get('note') as string) || '').trim(), link: ((fd.get('link') as string) || '').trim() });
       }}>
       <p className="muted small" style={{ margin: 0 }}>For work that no rule card covers, such as a recount or a call. It is tracked by people ticking their part; the twin has no data to check it.</p>
       <label className="small muted">What needs doing<input className="field" name="title" maxLength={120} placeholder="e.g. Recount ASN 0000032060 at dock 3" /></label>
       <WhoBoxes meta={meta} pre={pre} />
       <DueSelect t={t} />
       <label className="small muted">Note (optional)<textarea name="note" rows={2} /></label>
+      <label className="small muted">Order or ASN number (optional)<input className="field" name="link" maxLength={40} placeholder="e.g. 0000032060" /></label>
     </FormDialog>
   );
 }

@@ -131,6 +131,8 @@ export default function App() {
       propose: (c: Card) => { act('propose', { key: c.key }).then(m => m && showToast(m)); },
       tick: (id: string, part: string, done: boolean) => { act('tick', { id, part, done }).then(m => m && showToast(m)); },
       newTask: () => setDlg({ kind: 'task' }),
+      editTask: (id: string, b: Record<string, unknown>) => act('task-edit', { id, ...b }),
+      cancelTask: (id: string) => act('task-cancel', { id }),
       seed: () => { act('seed', {}).then(m => m && showToast(m)); },
       saveCfg: (values: Record<string, number | Record<string, string[]>>) => { act('cfg', { values }).then(m => m && showToast(m)); },
       resetCfg: () => { act('cfg-reset', {}).then(m => m && showToast(m)); },
@@ -169,6 +171,7 @@ export default function App() {
         <div className="proto-in" hidden={ui.protoHidden}>
           <div className="proto-row"><span className="proto-lab">Prototype controls <span className="muted">· not part of the product</span></span>
             <button className="theme-btn" type="button" aria-pressed={isDark} onClick={() => set({ theme: isDark ? 'light' : 'dark' })}>{isDark ? 'Light mode' : 'Dark mode'}</button>
+            {frame.mode === 'now' && <button className="theme-btn" type="button" onClick={() => app.seed()}>Add example tasks</button>}
             <button className="theme-btn" type="button" aria-expanded="true" onClick={() => set({ protoHidden: true })}>Hide</button>
           </div>
           <div className="clock">

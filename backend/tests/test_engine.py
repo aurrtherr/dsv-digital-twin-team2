@@ -130,3 +130,70 @@ def test_priorities_goal_and_packing_per_role(store, monkeypatch):
         assert affected == sorted(affected, reverse=True), role   # ranked by orders or deliveries affected
     assert len(seen) == 5
     assert "atrisk" not in [v for g in svc.meta()["navGroups"] for v in g[2]]
+
+
+def _approved_out01(store, monkeypatch):
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    c = _out01(store)
+    svc.approve(FRI_0900, "out", c["key"], c["assign"], FRI_0900 + 180)
+    return store.tasks[0]
+
+
+def _row(store, role, task_id):
+    return svc.frame(FRI_0900, None, role, "tasks", {})["data"]["rows"][task_id]
+
+
+def test_edit_task_due_team_note_with_history_and_undo(store, monkeypatch):
+    """UX fix 4: edit due, team and add a note; each change is in the task history; Undo restores it."""
+    x = _approved_out01(store, monkeypatch)
+    with pytest.raises(svc.ActionError):          # not on the task and did not set it
+        svc.edit_task(FRI_0900, "dq", x["id"], note="hello")
+    r = svc.edit_task(FRI_0900, "out", x["id"], due=FRI_0900 + 300, assign=["transport", "plan"], note="Call FORWARDER 013 first")
+    assert x["due"] == FRI_0900 + 300 and x["assign"] == ["transport", "plan"]
+    hist = [h["what"] for h in _row(store, "out", x["id"])["history"]]
+    assert "Due changed to Fri 21 Aug 14:00" in hist
+    assert "Team changed to Transport desk and Planner" in hist
+    assert "Note: “Call FORWARDER 013 first”" in hist
+    svc.undo(r["undo"])
+    assert x["due"] == FRI_0900 + 180 and x["assign"] == ["transport"] and not x.get("notes") and not x.get("edits")
+    assert svc.edit_task(FRI_0900, "out", x["id"])["toast"] == "No changes"
+
+
+def test_cancel_task_and_undo(store, monkeypatch):
+    """UX fix 4: cancelling removes the task (its card comes back); Undo brings the task back."""
+    x = _approved_out01(store, monkeypatch)
+    key = x["key"]
+    assert _out01(store)["key"] != key                      # the approved group is covered by the task
+    with pytest.raises(svc.ActionError):
+        svc.cancel_task(FRI_0900, "in", x["id"])
+    r = svc.cancel_task(FRI_0900, "out", x["id"])
+    assert r["toast"] == "OUT-01 cancelled" and not store.tasks and store.s["cancelled"][0]["id"] == x["id"]
+    assert _out01(store)["key"] == key                      # card is back on Priorities
+    assert x["id"] not in svc.frame(FRI_0900, None, "out", "tasks", {})["data"]["rows"]
+    svc.undo(r["undo"])
+    assert [y["id"] for y in store.tasks] == [x["id"]] and not store.s["cancelled"] and "cancelled" not in x
+
+
+def test_task_page_tabs_status_and_link(store, monkeypatch):
+    x = _approved_out01(store, monkeypatch)
+    d = svc.frame(FRI_0900, None, "out", "tasks", {})["data"]
+    tabs = {tb["k"]: tb["ids"] for tb in d["tabs"]}
+    assert x["id"] in tabs["mine"] and x["id"] in tabs["assigned"] and x["id"] in tabs["open"] and not tabs["done"]
+    row = d["rows"][x["id"]]
+    assert row["status"]["word"] == "To do" and row["source"] == "OUT-01" and row["team"] == "Transport desk"
+    assert row["progress"]["text"].startswith("0 of ") and row["progress"]["text"].endswith("orders handed over")
+    assert svc.frame(FRI_0900 + 200, None, "out", "tasks", {})["data"]["rows"][x["id"]]["status"]["word"] == "Overdue"
+    svc.new_task(FRI_0900, "in", "Recount the oldest delivery", ["in"], None, "", "0000032060")
+    y = store.tasks[-1]
+    assert y["link"]["kind"] == "asn" and _row(store, "in", y["id"])["source"] == "Added by hand"
+    with pytest.raises(svc.ActionError):
+        svc.new_task(FRI_0900, "in", "Bad link", ["in"], None, "", "nope-123")
+
+
+def test_task_routes_in_both_servers():
+    from app import dev_server, main
+    paths = {r.path for r in main.app.routes}
+    assert {"/api/actions/task-edit", "/api/actions/task-cancel"} <= paths
+    import inspect
+    src = inspect.getsource(dev_server._post)
+    assert '"task-edit"' in src and '"task-cancel"' in src
