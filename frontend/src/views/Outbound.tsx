@@ -4,6 +4,9 @@ import { PageCardsView } from '../components/Card';
 import { HBarsView, LateChip, Rich } from '../components/common';
 import { LookupForm, OrderTable, ProjPanelView } from '../components/OrderTable';
 
+// I7: compact cells so the matrix fits the column
+const MX = { padding: 4, verticalAlign: 'middle' };
+
 export default function Outbound() {
   const { frame, set, ui } = useApp();
   const d = frame.data;
@@ -42,6 +45,30 @@ export default function Outbound() {
                 </tr>))}</tbody>
             </table></div>
             <p className="muted small" style={{ margin: '10px 0 0' }}>{d.groupsNote}</p>
+          </section>
+          <section className="panel"><h2>Overdue orders by forwarder and country</h2>
+            {d.matrix ? (
+              <>
+                <p className="sec-sub"><Rich r={d.matrix.sub} /> Pick a cell to see that lane’s orders below.</p>
+                <div className="tbl-wrap"><table>
+                  <thead><tr><th style={MX}>Forwarder</th>{d.matrix.cols.map((c: string) => <th key={c} className="r" style={MX}>{c}</th>)}
+                    {d.matrix.otherCol && <th className="r" style={MX}>{d.matrix.otherCol}</th>}<th className="r" style={MX}>Total</th></tr></thead>
+                  <tbody>{d.matrix.rows.map((r: any) => (
+                    <tr key={r.lab}><td style={{ ...MX, whiteSpace: 'nowrap' }}>{r.lab}</td>
+                      {r.cells.map((c: any, i: number) => (
+                        <td key={i} className="r num" title={c.tip} style={{ ...MX, background: c.shade ? `color-mix(in srgb, var(--late) ${c.shade}%, transparent)` : undefined, boxShadow: c.sel ? 'inset 0 0 0 2px var(--ink)' : undefined }}>
+                          {c.k ? <button type="button" className="lnk num" style={{ color: 'var(--ink)', padding: 0, width: '100%', textAlign: 'right' }} aria-pressed={c.sel} aria-label={c.tip} onClick={() => set({ obBy: 'lane', obSel: c.k, obCap: 15 })}>{c.text}</button>
+                            : c.text ?? <span className="muted">–</span>}
+                        </td>))}
+                      {d.matrix.otherCol && <td className="r num" style={MX}>{r.other ?? <span className="muted">–</span>}</td>}
+                      <td className="r num" style={MX}><b>{r.total}</b></td></tr>))}
+                    <tr><td style={MX}><b>Total</b></td>{d.matrix.colTotals.map((n: string, i: number) => <td key={i} className="r num" style={MX}><b>{n}</b></td>)}
+                      {d.matrix.otherCol && <td className="r num" style={MX}><b>{d.matrix.otherTotal}</b></td>}<td className="r num" style={MX}><b>{d.matrix.total}</b></td></tr>
+                  </tbody>
+                </table></div>
+                <p className="muted small" style={{ margin: '10px 0 0' }}>{d.matrix.note}</p>
+              </>
+            ) : <div className="empty">No orders are past their planned day.</div>}
           </section>
           {d.sel && (
             <section className="panel"><h2>{d.sel.lab} <span className="muted small">({d.sel.open} open)</span></h2><p className="sec-sub">Order → lines → cartons: open an order key.</p>
