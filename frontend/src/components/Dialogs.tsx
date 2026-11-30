@@ -46,7 +46,7 @@ function DueSelect({ t, pick }: { t: number; pick?: number }) {
 
 function WhoBoxes({ meta, pre }: { meta: Meta; pre: string[] }) {
   return (
-    <fieldset className="whoset"><legend className="muted small">Who does it (each role ticks off its own part)</legend>
+    <fieldset className="whoset"><legend className="muted small">Who does it (each role ticks off its own part; a team through its supervisor)</legend>
       {Object.entries(meta.assign).map(([k, r]) => <label className="ck" key={k}><input type="checkbox" name="a" value={k} defaultChecked={pre.includes(k)} /> {r.name}</label>)}
     </fieldset>
   );
@@ -72,8 +72,13 @@ export function ApproveDialog({ c, t, meta, onClose, onSubmit }: { c: Card; t: n
   const early = c.tier === 'prevent' && c.trig != null;
   const trig = c.trig ?? t;
   const before = Math.max(t + 30, trig - 60);
+  // The card's own team is pre-selected (UX fix 1); "Change" opens the full list.
+  const [changing, setChanging] = useState(false);
+  const names = c.assign.map(a => meta.assign[a]?.short ?? a);
+  const to = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  const ok = early ? (changing ? 'Create early task' : `Create early task for ${to}`) : (changing ? 'Approve and send' : `Approve and send to ${to}`);
   return (
-    <FormDialog title={<>{early ? 'Act early' : 'Approve & assign'} · {c.rule}</>} ok={early ? 'Create early task' : 'Approve & assign'} onClose={onClose}
+    <FormDialog title={<>{early ? 'Act early' : 'Approve & assign'} · {c.rule}</>} ok={ok} onClose={onClose}
       onSubmit={fd => {
         const assign = fd.getAll('a') as string[];
         if (!assign.length) return 'Tick at least one role who will do this.';
@@ -83,7 +88,10 @@ export function ApproveDialog({ c, t, meta, onClose, onSubmit }: { c: Card; t: n
       {early && <p className="small muted" style={{ margin: 0 }}>This rule would fire {trig >= (dayOf(t) + 1) * 1440 ? 'at midnight' : 'at ' + hhmm(trig)}. The task is created now, due before then.</p>}
       <p className="muted" style={{ margin: 0 }}>{c.title}</p>
       <div><b>Task:</b> {c.action}</div>
-      <WhoBoxes meta={meta} pre={c.assign} />
+      {changing ? <WhoBoxes meta={meta} pre={c.assign} /> : (
+        <div>Send to: <b>{to}</b> · <button type="button" className="lnk" onClick={() => setChanging(true)}>Change</button>
+          {c.assign.map(a => <input key={a} type="hidden" name="a" value={a} />)}</div>
+      )}
       {early ? (
         <label className="small muted">Due<select name="due" defaultValue={String(before)}>
           <option value={String(before)}>Before it fires ({when(before)})</option>

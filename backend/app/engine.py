@@ -28,7 +28,14 @@ ROLES = {
     "mgr": {"name": "Operations manager", "short": "Ops manager"},
     "dq": {"name": "Data owner", "short": "Data owner"},
 }
-ASSIGN = {**ROLES, "floor": {"name": "Floor team (through its supervisor)", "short": "Floor team"}}
+ASSIGN = {**ROLES,
+          "transport": {"name": "Transport desk (through the outbound supervisor)", "short": "Transport desk"},
+          "packing": {"name": "Packing team (through the outbound supervisor)", "short": "Packing team"},
+          "receiving": {"name": "Receiving team (through the inbound supervisor)", "short": "Receiving team"},
+          "admin": {"name": "DSV admin (through the inbound supervisor)", "short": "DSV admin"},
+          "floor": {"name": "Floor team (through its supervisor)", "short": "Floor team"}}
+# Teams are ticked off by their supervisor (UX fix 1). "floor" depends on the rule, see floor_sup().
+TEAM_SUP = {"transport": "out", "packing": "out", "receiving": "in", "admin": "in"}
 DATA_CHECK = {"shipped", "packed", "received", "linked"}
 
 
@@ -142,7 +149,7 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
         k, ids = gs[0]
         c, f = cc(ids[0]), fw(ids[0])
         cards.append(dict(rule="OUT-01", grp="OUT-01|" + k, sev="late", owner="out", kind="orders", check="shipped",
-                          assign=["out"], title=f"{fmt(len(ids))} orders to {c} with {f} are past their planned day",
+                          assign=["transport"], title=f"{fmt(len(ids))} orders to {c} with {f} are past their planned day",
                           why=f"The largest past-due group right now. {packed_share(ids)} are already packed, so the hold-up is the pickup, not packing.",
                           action=f"Book one extra pickup slot with {f} for {c}.", doer="Transport desk books the pickup",
                           ids=ids, done="Order handed over"))
@@ -168,7 +175,7 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
     if gs:
         ids = [i for g in gs for i in g[1]]
         n = len(gs)
-        cards.append(dict(rule="OUT-04", sev="late", owner="out", kind="orders", check="shipped", assign=["out"],
+        cards.append(dict(rule="OUT-04", sev="late", owner="out", kind="orders", check="shipped", assign=["transport"],
                           title=f"{n} forwarder{'s have' if n > 1 else ' has'} {js_num(cfg['fwd'])} or more overdue orders",
                           why="Top: " + ", ".join(f"{g[0]} ({fmt(len(g[1]))})" for g in gs[:3]) + ".",
                           action="Call these forwarders about their overdue orders.", doer="Transport desk calls the forwarder",
@@ -178,7 +185,7 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
     if gs:
         ids = [i for g in gs for i in g[1]]
         n = len(gs)
-        cards.append(dict(rule="OUT-05", sev="late", owner="out", kind="orders", check="shipped", assign=["plan", "floor"],
+        cards.append(dict(rule="OUT-05", sev="late", owner="out", kind="orders", check="shipped", assign=["plan"],
                           title=f"{n} countr{'ies have' if n > 1 else 'y has'} {js_num(cfg['ctry'])} or more overdue orders",
                           why="Top: " + ", ".join(f"{g[0]} ({fmt(len(g[1]))})" for g in gs[:3]) + ".",
                           action="Put these countries first in today’s plan.", doer="Planner", ids=ids, done="Overdue count drops"))
@@ -186,7 +193,7 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
     ids = free("OUT-06", snap.notPacked)
     if ids:
         cards.append(dict(rule="OUT-06", sev="due", owner="out", proposer="plan", kind="orders", check="packed",
-                          assign=["plan", "floor"], title=f"{fmt(len(ids))} orders due today are not fully packed",
+                          assign=["packing"], title=f"{fmt(len(ids))} orders due today are not fully packed",
                           why=f"Out of {fmt(len(snap.due))} orders due today. The rest are packed and waiting for pickup.",
                           action="Pack these first, then confirm today’s pickups.", doer="Packing team lead reorders work in the WMS",
                           ids=ids, done="Packed before pickup"))
@@ -205,7 +212,7 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
                                   action="Confirm or close this record.", doer="Data owner, with the inbound supervisor",
                                   ids=[i], done="Record labelled"))
         elif w > u and i not in c1:
-            cards.append(dict(rule="IN-01", sev="due", owner="in", kind="asns", check="received", assign=["in", "floor"],
+            cards.append(dict(rule="IN-01", sev="due", owner="in", kind="asns", check="received", assign=["receiving"],
                               title=f"ASN {a[0]} ({ty}) docked {hrs(w)} h ago, not received",
                               why=f"Usual time for {ty} is {js_num(u / 60)} h (90% of this week’s {ty} deliveries were received within it). {a[4]} lines.",
                               action="Check its receipt status within 1 h.", doer="Receiving team lead", ids=[i], done="Receipt posted"))
@@ -215,7 +222,7 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
     ids = [int(i) for i in np.flatnonzero(m) if int(i) not in c]
     if ids:
         n_asn = len({D.cartons[i][1] for i in ids})
-        cards.append(dict(rule="IN-04", sev="due", owner="in", kind="cartons", check="linked", assign=["in", "dq"],
+        cards.append(dict(rule="IN-04", sev="due", owner="in", kind="cartons", check="linked", assign=["admin"],
                           title=f"{fmt(len(ids))} Milkrun cartons received {js_num(cfg['milk'] / 60)} h+ ago have no order yet",
                           why=f"From {n_asn} ASN(s). They cannot ship until an order exists.",
                           action="Create the outbound orders for these cartons.", doer="DSV admin creates the order",
@@ -223,7 +230,7 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
     # DQ-01 · planned before created / DQ-02 · no planned date
     ids = free("DQ-01", [i for i in snap.open if D.o_has_plan[i] and D.o_planned[i] < day_of(int(D.o_created[i]))])
     if ids:
-        cards.append(dict(rule="DQ-01", sev="dq", owner="dq", kind="orders", check="label", assign=["dq", "plan"],
+        cards.append(dict(rule="DQ-01", sev="dq", owner="dq", kind="orders", check="label", assign=["dq"],
                           title=f"{fmt(len(ids))} open orders have a planned date before their order date",
                           why="They count as past due the moment they are created. Late figures on this screen keep them, labelled.",
                           action="Label these records; ask DSV which date is right.", doer="Data owner", ids=ids, done="Record labelled"))
@@ -258,7 +265,7 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
     c = ctx.covered("IN-02", t)
     ids = [i for i in snap.dock if D.hv[i] and t - D.a_dock[i] > cfg["hvWait"] * 60 and t - D.a_dock[i] <= DQ_WAIT and i not in c]
     if ids:
-        cards.append(dict(rule="IN-02", sev="late", owner="in", kind="asns", check="received", assign=["floor"],
+        cards.append(dict(rule="IN-02", sev="late", owner="in", kind="asns", check="received", assign=["receiving"],
                           title=f"High-value delivery {D.asns[ids[0]][0]} has waited {hrs(t - int(D.a_dock[ids[0]]))} h at the dock",
                           why=f"Flagged high value in DSV’s inbound report. The limit for high-value deliveries is {js_num(cfg['hvWait'])} h.",
                           action="Receive it before other deliveries.", doer="Receiving team, through the inbound supervisor",
@@ -390,8 +397,13 @@ def floor_sup(x: dict) -> str:
     return "in" if x["rule"].startswith("IN") or x["rule"].startswith("DQ") else "out"
 
 
+def sup_of(x: dict, a: str) -> str:
+    """The role who ticks part a: the role itself, or the supervisor of a team."""
+    return TEAM_SUP.get(a) or (floor_sup(x) if a == "floor" else a)
+
+
 def can_tick(x: dict, a: str, role: str) -> bool:
-    return a == role or (a == "floor" and floor_sup(x) == role)
+    return sup_of(x, a) == role
 
 
 def my_parts(x: dict, role: str) -> list[str]:
@@ -425,8 +437,8 @@ def can_tick_any(x: dict, role: str) -> bool:
 
 
 def mine(x: dict, role: str) -> bool:
-    return role in x["assign"] or ("floor" in x["assign"] and ((role == "in" and x["rule"].startswith("IN")) or
-                                                               (role == "out" and x["rule"].startswith("OUT"))))
+    return role in x["assign"] or any(TEAM_SUP.get(a) == role for a in x["assign"]) or (
+        "floor" in x["assign"] and ((role == "in" and x["rule"].startswith("IN")) or (role == "out" and x["rule"].startswith("OUT"))))
 
 
 def outcome(ctx: Ctx, c: dict, t: int) -> dict:
@@ -571,7 +583,7 @@ def upcoming(ctx: Ctx, snap: Snap) -> list[dict]:
             e = project(ctx, snap, cut_t)["due"]
             why = (f"At this week’s pace about {fmt(e['mid'])} ({fmt(e['lo'])}–{fmt(e['hi'])}) will still be here at {js_num(cfg['cut'])}:00 and need escalation."
                    if e and e["mid"] is not None else f"Up to {fmt(len(ids))} would need escalation at {js_num(cfg['cut'])}:00.")
-            cards.append(dict(tier="prevent", trig=cut_t, rule="OUT-03", sev="due", owner="out", kind="orders", check="shipped", assign=["out"],
+            cards.append(dict(tier="prevent", trig=cut_t, rule="OUT-03", sev="due", owner="out", kind="orders", check="shipped", assign=["transport"],
                               title=f"{fmt(len(ids))} orders due today must leave before {js_num(cfg['cut'])}:00", why=why,
                               action="Confirm today’s pickups now so these leave before the cut-off.", doer="Transport desk confirms pickups",
                               ids=ids, done="Order handed over"))
@@ -582,7 +594,7 @@ def upcoming(ctx: Ctx, snap: Snap) -> list[dict]:
     for x in soon[:3]:
         i = x["i"]
         a, ty = D.asns[i], D.types[D.a_type[i]]
-        cards.append(dict(tier="prevent", trig=x["at"], rule="IN-01", sev="due", owner="in", kind="asns", check="received", assign=["in", "floor"],
+        cards.append(dict(tier="prevent", trig=x["at"], rule="IN-01", sev="due", owner="in", kind="asns", check="received", assign=["receiving"],
                           title=f"ASN {a[0]} ({ty}) passes its usual time at {hhmm(int(x['at']))}",
                           why=f"Docked {when(int(D.a_dock[i]))}. 90% of {ty} deliveries are received within {js_num(ctx.usual_min(i) / 60)} h.",
                           action="Start receiving it before it goes over.", doer="Receiving team lead", ids=[i], done="Receipt posted"))
@@ -592,7 +604,7 @@ def upcoming(ctx: Ctx, snap: Snap) -> list[dict]:
     ids = [int(i) for i in np.flatnonzero(m) if int(i) not in c]
     if ids:
         first = int(min(D.c_gr[i] for i in ids) + milk)
-        cards.append(dict(tier="prevent", trig=first, rule="IN-04", sev="due", owner="in", kind="cartons", check="linked", assign=["in", "dq"],
+        cards.append(dict(tier="prevent", trig=first, rule="IN-04", sev="due", owner="in", kind="cartons", check="linked", assign=["admin"],
                           title=f"{fmt(len(ids))} Milkrun cartons pass {js_num(milk / 60)} h without an order from {hhmm(first)}",
                           why="They cannot ship until an order exists.", action="Get the outbound orders created now.",
                           doer="DSV admin creates the order", ids=ids, done="Order linked to the carton"))
@@ -612,7 +624,8 @@ def upcoming(ctx: Ctx, snap: Snap) -> list[dict]:
 def all_cards(ctx: Ctx, snap: Snap) -> list[dict]:
     ck = ("all", snap.t)
     if ck not in ctx._cache:
-        ctx._cache[ck] = [tier_of(c, snap) for c in rules(ctx, snap)] + upcoming(ctx, snap)
+        from .teams import apply_teams  # manager's "who is in charge" choices from Settings
+        ctx._cache[ck] = apply_teams(ctx.cfg, [tier_of(c, snap) for c in rules(ctx, snap)] + upcoming(ctx, snap))
     return ctx._cache[ck]
 
 

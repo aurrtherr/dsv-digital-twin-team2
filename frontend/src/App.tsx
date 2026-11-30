@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from './api';
-import { AppCtx, type App as AppT, type UiState } from './ctx';
+import { AppCtx, clampFont, type App as AppT, type UiState } from './ctx';
 import type { AsnDetail, Card, Frame, Meta, OrderDetail } from './types';
 import { dayOf, hhmm, when } from './format';
 import { Timeline } from './components/Timeline';
@@ -32,7 +32,7 @@ const SCREENS: Record<string, () => ReactElement> = {
 // UI preferences stay in this browser. Tasks, decisions and limits live on the backend.
 const KEY = 'whtwin.ui.v1';
 const DEFAULT_UI: UiState = {
-  t: 20 * 1440 + 540, at: null, role: 'out', view: 'shift', theme: null, tlPast: 'yday', tlNext: 'mid', protoHidden: false,
+  t: 20 * 1440 + 540, at: null, role: 'out', view: 'shift', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', protoHidden: false,
   navOpen: {}, othersOpen: false, obBy: 'lane', obSel: null, obCap: 15, arSel: null, traceQ: '0000031762', trWk: false, wi: 20, acH: 3,
 };
 const loadUi = (): UiState => { try { return { ...DEFAULT_UI, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return DEFAULT_UI; } };
@@ -60,6 +60,7 @@ export default function App() {
   const set = useCallback((p: Partial<UiState>) => setUi(u => ({ ...u, ...p })), []);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(ui)); } catch { /* storage off */ } }, [ui]);
   useEffect(() => { document.documentElement.dataset.theme = ui.theme || 'light'; }, [ui.theme]);
+  useEffect(() => { document.documentElement.style.setProperty('--fs-scale', String(clampFont(ui.fontScale) / 100)); }, [ui.fontScale]);
   useEffect(() => { api.meta().then(setMeta).catch(e => setErr(String(e.message || e))); }, []);
 
   // One request per render of a screen
@@ -125,7 +126,7 @@ export default function App() {
       tick: (id: string, part: string, done: boolean) => { act('tick', { id, part, done }).then(m => m && showToast(m)); },
       newTask: () => setDlg({ kind: 'task' }),
       seed: () => { act('seed', {}).then(m => m && showToast(m)); },
-      saveCfg: (values: Record<string, number>) => { act('cfg', { values }).then(m => m && showToast(m)); },
+      saveCfg: (values: Record<string, number | Record<string, string[]>>) => { act('cfg', { values }).then(m => m && showToast(m)); },
       resetCfg: () => { act('cfg-reset', {}).then(m => m && showToast(m)); },
     };
   }, [meta, frame, ui, set, act, showToast]);

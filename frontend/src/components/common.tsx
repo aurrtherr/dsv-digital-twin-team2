@@ -41,6 +41,25 @@ export const Pal = ({ pose = 'empty' }: { pose?: 'empty' | 'carry' }) => (
 export const Scene = ({ n }: { n: 'empty-state' | 'not-found' | 'onboarding' }) => <img className="scene" src={asset(`scenes/scene-${n}`)} alt="" />;
 
 /** Empty state with Pallet pal. `card` uses the dashed empty-card box instead of a plain line. */
+/** Dropdown checklist that opens inside its own table row, so only that row grows. At least one box stays ticked. */
+export function CheckMenu({ opts, value, onChange, label }: { opts: [string, string, string][]; value: string[]; onChange: (v: string[]) => void; label: string }) {
+  const chosen = opts.filter(o => value.includes(o[0])).map(o => o[2]);
+  return (
+    <details className="chkmenu">
+      <summary aria-label={`${label}: ${chosen.join(', ')}. Change`}><span>{chosen.join(', ')}</span><Icon n="chevron-down" size={16} /></summary>
+      <div className="chkmenu-list" role="group" aria-label={label}>
+        {opts.map(([k, , short]) => {
+          const on = value.includes(k);
+          return (
+            <label key={k} className="ck"><input type="checkbox" checked={on} disabled={on && value.length === 1}
+              onChange={() => onChange(on ? value.filter(x => x !== k) : opts.map(o => o[0]).filter(x => x === k || value.includes(x)))} /> {short}</label>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
 export const Empty = ({ children, card }: { children: ReactNode; card?: boolean }) => (
   <div className={`${card ? 'empty-card' : 'empty'} has-pal`}><Pal /><div>{children}</div></div>
 );

@@ -125,8 +125,8 @@ def approve(t: int, role: str, key: str, assign: list[str], due: int | None, not
             x["trig"] = c["trig"]
         ctx.store.tasks.append(x)
         ctx.store.save()
-    n = len(assign)
-    return {"toast": f"{c['rule']} {'early action created' if early else 'approved'} · {n} role{'s' if n > 1 else ''} assigned",
+    to = " and ".join(ASSIGN[a]["short"] for a in assign)
+    return {"toast": f"{c['rule']} {'early action created' if early else 'approved'} · sent to {to}",
             "undo": {"type": "task", "id": x["id"]}}
 
 
@@ -237,14 +237,42 @@ def save_cfg(t: int, role: str, values: dict) -> dict:
         if v != ctx.store.cfg[k]:
             ch.append(f"{lab} {ctx.store.cfg[k]} → {v}")
             new[k] = v
-    if not ch:
+    msgs = ["Changed limit: " + m for m in ch]
+    # Who each rule's tasks go to (I24): {rule: [assign keys]}; the default list means "no override"
+    tch = []
+    if "team" in values:
+        from .teams import DEFAULT_TEAM, clean, names, overrides
+        if not isinstance(values["team"], dict):
+            raise ActionError("Teams: send one list of teams per rule.")
+        cur = overrides(ctx.store.cfg)
+        team = dict(cur)
+        for r, ks in values["team"].items():
+            if r not in DEFAULT_TEAM:
+                raise ActionError(f"{r} has no cards to send.")
+            ks = [ks] if isinstance(ks, str) else list(ks or [])
+            if not ks:
+                raise ActionError(f"{r}: pick at least one team.")
+            if any(k not in ASSIGN for k in ks):
+                raise ActionError(f"{r}: unknown team.")
+            c = clean(r, ks)
+            was, now = cur.get(r, DEFAULT_TEAM[r]), c or DEFAULT_TEAM[r]
+            if sorted(was) != sorted(now):
+                tch.append(f"Changed who {r} goes to: {names(was)} → {names(now)}")
+            if c:
+                team[r] = c
+            else:
+                team.pop(r, None)
+        if tch:
+            new["team"] = team
+    if not ch and not tch:
         return {"toast": "No changes", "undo": None}
     with ctx.store.lock:
         ctx.store.s["cfg"] = new
-        for m in ch:
-            ctx.store.log.append({"t": ctx.t, "by": ctx.role, "msg": "Changed limit: " + m})
+        for m in msgs + tch:
+            ctx.store.log.append({"t": ctx.t, "by": ctx.role, "msg": m})
         ctx.store.save()
-    return {"toast": f"{len(ch)} limit{'s' if len(ch) > 1 else ''} saved", "undo": {"type": "cfg", "prev": prev, "nlog": len(ch)}}
+    parts = ([f"{len(ch)} limit{'s' if len(ch) > 1 else ''}"] if ch else []) + ([f"{len(tch)} rule team{'s' if len(tch) > 1 else ''}"] if tch else [])
+    return {"toast": " and ".join(parts) + " saved", "undo": {"type": "cfg", "prev": prev, "nlog": len(ch) + len(tch)}}
 
 
 def reset_cfg(t: int, role: str) -> dict:
@@ -254,7 +282,7 @@ def reset_cfg(t: int, role: str) -> dict:
         raise ActionError("Only the operations manager can change the limits.")
     prev = copy.deepcopy(ctx.store.cfg)
     with ctx.store.lock:
-        ctx.store.s["cfg"] = dict(CFG_DEF)
+        ctx.store.s["cfg"] = copy.deepcopy(CFG_DEF)
         ctx.store.log.append({"t": ctx.t, "by": ctx.role, "msg": "Reset all limits to defaults"})
         ctx.store.save()
     return {"toast": "Limits back to defaults", "undo": {"type": "cfg", "prev": prev, "nlog": 1}}

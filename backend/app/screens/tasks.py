@@ -2,7 +2,7 @@
 """
 from __future__ import annotations
 
-from ..engine import ASSIGN, can_tick_any, Ctx, DATA_CHECK, floor_sup, mine, ROLES, Snap, task_status, todo
+from ..engine import ASSIGN, can_tick_any, Ctx, DATA_CHECK, mine, ROLES, Snap, sup_of, task_status, todo
 from ..fmt import hhmm, when
 from .common import prop_view, task_view
 
@@ -14,7 +14,7 @@ def activity(ctx: Ctx, t: int) -> list:
             ev.append([x["created"], x["by"], f"{'Raised' if x['check'] == 'manual' and x['rule'] == 'TASK' else 'Approved'} {x['rule']}: {x['action']}"])
         for a, at in (x.get("parts") or {}).items():
             if at <= t:
-                ev.append([at, floor_sup(x) if a == "floor" else a, f"Ticked {ASSIGN[a]['short']} part · {x['rule']}"])
+                ev.append([at, sup_of(x, a), f"Ticked {ASSIGN[a]['short']} part · {x['rule']}"])
         st = task_status(ctx, x, t)
         if st["st"] == "done" and st.get("at") is not None:
             ev.append([st["at"], "twin", f"Closed by the data · {x['rule']} ({'cleared before anyone acted' if st.get('out') == 'self' else 'resolved after action'})"])

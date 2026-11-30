@@ -6,6 +6,7 @@ UI-only preferences (screen, role, theme, simulated time) stay in the browser.
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import threading
@@ -17,7 +18,8 @@ from pathlib import Path
 STATE_FILE = Path(os.environ.get("TWIN_STATE_FILE", Path(__file__).parent.parent / "state.json"))
 
 CFG_DEF = {"cut": 18, "created": 12, "fwd": 20, "ctry": 50, "milk": 120, "hvWait": 4,
-           "ontime": 70, "fwdLate": 90, "fwdMin": 30, "zone": 25, "load": 1.25, "wage": 2200}
+           "ontime": 70, "fwdLate": 90, "fwdMin": 30, "zone": 25, "load": 1.25, "wage": 2200,
+           "team": {}}   # who is in charge per rule, set on Settings: {rule: assign key}; empty = defaults (see teams.py)
 # key, label, unit, used by, min, max, step
 CFG_META = [
     ["cut", "Escalation cut-off on the planned day", "h (24 h clock)", "OUT-03", 12, 23, 1],
@@ -40,7 +42,7 @@ def new_id() -> str:
 
 
 def _empty() -> dict:
-    return {"tasks": [], "dismissed": [], "proposals": [], "cfg": dict(CFG_DEF), "log": []}
+    return {"tasks": [], "dismissed": [], "proposals": [], "cfg": copy.deepcopy(CFG_DEF), "log": []}
 
 
 class Store:
