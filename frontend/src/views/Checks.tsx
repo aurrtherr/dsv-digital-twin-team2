@@ -13,7 +13,7 @@ export default function Checks() {
       <div className="head"><div><h1>Data checks</h1><p className="sub"><Rich r={d.lead} /></p></div><span className="chip">Owner: <b>Data owner</b></span></div>
       <KpiGrid ks={d.kpis} />
       <div className="grid2">
-        <section className="panel"><h2>This week’s checks</h2><p className="sec-sub">Counts across the whole extract. “Live” checks raise cards as the replay runs.</p>
+        <section className="panel"><h2>This week’s checks</h2><p className="sec-sub">Counts up to the time on the timeline; each note gives the week’s total. “Live” checks raise cards as the replay runs.</p>
           <div className="tbl-wrap"><table><thead><tr><th>Rule</th><th>Check</th><th className="r">Count</th><th>Unit</th><th>Note</th></tr></thead>
             <tbody>{d.rows.map((r: any, i: number) => (
               <tr key={i}><td><span className="rid">{r.rule}</span></td><td>{r.check}</td>
