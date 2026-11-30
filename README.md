@@ -184,19 +184,20 @@ For the team to check progress: **https://aurrtherr.github.io/dsv-digital-twin-t
 
 ### Logging in
 
-The app opens on a log-in screen. Each demo account opens the app as one role:
+The app opens on a **Select your role** page with five cards. There is no name or password: click a card to open the app as that role, on its **Priorities** page.
 
-| Name | Password | Opens as |
-|---|---|---|
-| Aisha | `inboundsupervisor` | Inbound supervisor |
-| John | `outboundsupervisor` | Outbound supervisor |
-| Mei | `planner` | Planner |
-| Raj | `operationsmanager` | Operations manager |
-| Sam | `dataowner` | Data owner |
+| Card | What it is for |
+|---|---|
+| Inbound supervisor | Chase late deliveries |
+| Outbound supervisor | Get orders out today |
+| Planner | Plan packing and pickups |
+| Operations manager | Manage staffing and alerts |
+| Data owner | Check suspect records |
 
-- Names ignore capital letters. The log-in is remembered in your browser until you press **Log out** in the header.
-- The same accounts work when you run the app on your own computer.
-- This is a prototype log-in, not real security: the accounts are in the public code (`backend/app/demo_users.py`). Do not use real passwords. To add or rename an account, edit that file.
+- Your choice is remembered in your browser until you press **Log out** in the header, which brings you back to the role page. The card you used last shows **Last used**.
+- To switch role, press **Log out** and pick another card. The prototype controls no longer have role buttons.
+- It works the same when you run the app on your own computer.
+- This is a prototype, not real security: anyone can open any role. The page is `frontend/src/components/Login.tsx`. The old name-and-password accounts (`backend/app/demo_users.py`, `/api/login`) are no longer used by the app.
 
 ### How it is hosted
 
