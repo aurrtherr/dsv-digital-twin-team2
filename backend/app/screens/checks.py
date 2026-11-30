@@ -7,6 +7,7 @@ import math
 from ..engine import Ctx, kpi_fns, Snap
 from ..fmt import fmt, pct, to_fixed, when
 from .common import page_cards, page_kpis, R
+import numpy as np
 
 
 def v_checks(ctx: Ctx, snap: Snap, p: dict) -> dict:
@@ -17,17 +18,29 @@ def v_checks(ctx: Ctx, snap: Snap, p: dict) -> dict:
     cm_rows = [{"i": i, "order": D.order_keys[i], "handed": when(int(D.o_hand[i])),
                 "lines": [{"sku": r[0], "lot": r[1], "rcv": fmt(r[2]), "shp": fmt(r[3]), "diff": fmt(r[2] - r[3]),
                            "dbl": r[3] > 0 and r[2] == 2 * r[3]} for r in D.cm[i]]} for i in seen]
+    made = D.o_created <= t
+    upto = lambda k, total: int(np.searchsorted(D.dq_t[k], t, side="right")) if k in D.dq_t else total
+    wk = lambda n: f"{fmt(n)} this week"
+    no_plan = made & ~D.o_has_plan
+    by_type: dict[str, int] = {}
+    for i in np.flatnonzero(no_plan):
+        by_type[D.dns[D.o_dn[i]]] = by_type.get(D.dns[D.o_dn[i]], 0) + 1
+    rows_t = int(D.o_rows[made].sum()) if D.dq_t else q["outbound_rows"]
+    urg_t = int(D.o_urgent[made].sum()) if D.dq_t else q["urgent_y_rows"]
     rows = [
-        ["DQ-01", "Planned date before order date", q["planned_before_created"], "orders", "Label; ask DSV which date is right"],
-        ["DQ-02", "No planned date", q["no_planned_date"], "orders", ", ".join(f"{k} {fmt(v)}" for k, v in q["no_planned_date_by_type"].items())],
-        ["DQ-03", "Docked, no receipt for 120 h+", None, "ASNs", "Raised live on Operations overview, not as a floor alert"],
-        ["DQ-04", "Milkrun contents differ (received vs shipped, by SKU + lot)", len(seen) if "contents_mismatch" in q else None, "orders",f"{fmt(q['contents_mismatch'])} this week · of {fmt(q['contents_checked'])} fully traced Milkrun orders" if "contents_mismatch" in q else "Rebuild twin_data.json to count"],
-        ["DQ-06", "Identical outbound rows", q["identical_rows"], "rows", "Label, never delete"],
-        ["DQ-07", "Inbound rows with no dock time", q["rows_no_dock"], "rows", f"{fmt(q['asns_no_dock'])} ASNs"],
-        ["DQ-07", "Inbound rows with no putaway zone", q["rows_no_zone"], "rows", ""],
-        ["DQ-07", "Placeholder carton size (“X X”)", q["placeholder_sizes"], "rows", "No usable dimensions"],
-        ["DQ-07", "Carton IDs shared by more than one order", q["shared_carton_ids"], "cartons", ""],
-        ["—", "Urgent Flag = Y", q["urgent_y_rows"], "rows", f"{to_fixed(pct(q['urgent_y_rows'], q['outbound_rows']), 0)}% of {fmt(q['outbound_rows'])} outbound rows, so it cannot rank anything"],
+        ["DQ-01", "Planned date before order date", upto("early", q["planned_before_created"]), "orders",
+         f"Label; ask DSV which date is right · {wk(q['planned_before_created'])}"],
+        ["DQ-02", "No planned date", int(no_plan.sum()), "orders",
+         ", ".join(f"{k} {fmt(v)}" for k, v in sorted(by_type.items(), key=lambda kv: -kv[1])) + f" · {wk(q['no_planned_date'])}"],
+        ["DQ-03", "Docked, no receipt for 120 h+", K["stuck"](snap), "ASNs", "Still at the dock at this time; raised live on Operations overview, not as a floor alert"],
+        ["DQ-04", "Milkrun contents differ (received vs shipped, by SKU + lot)", len(seen) if "contents_mismatch" in q else None, "orders",
+         f"{wk(q['contents_mismatch'])} · of {fmt(q['contents_checked'])} fully traced Milkrun orders" if "contents_mismatch" in q else "Rebuild twin_data.json to count"],
+        ["DQ-06", "Identical outbound rows", upto("identical", q["identical_rows"]), "rows", f"Label, never delete · {wk(q['identical_rows'])}"],
+        ["DQ-07", "Inbound rows with no dock time", upto("no_dock", q["rows_no_dock"]), "rows", f"{wk(q['rows_no_dock'])} ({fmt(q['asns_no_dock'])} ASNs)"],
+        ["DQ-07", "Inbound rows with no putaway zone", upto("no_zone", q["rows_no_zone"]), "rows", wk(q["rows_no_zone"])],
+        ["DQ-07", "Placeholder carton size (“X X”)", upto("placeholder", q["placeholder_sizes"]), "rows", f"No usable dimensions · {wk(q['placeholder_sizes'])}"],
+        ["DQ-07", "Carton IDs shared by more than one order", upto("shared", q["shared_carton_ids"]), "cartons", wk(q["shared_carton_ids"])],
+        ["—", "Urgent Flag = Y", urg_t, "rows", f"{to_fixed(pct(urg_t, rows_t), 0)}% of {fmt(rows_t)} outbound rows so far, so it cannot rank anything"],
     ]
 
 
