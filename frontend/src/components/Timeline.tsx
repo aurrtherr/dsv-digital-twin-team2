@@ -5,7 +5,8 @@ import { useRef, useState } from 'react';
 import type { Mode, Timeline as T } from '../types';
 import { when } from '../format';
 
-export function Timeline({ tl, at, mode, onSet }: { tl: T; at: number | null; mode: Mode; onSet: (t: number | null) => void }) {
+// onDrag: the time under the knob while dragging (null when the drag ends), so the header clock label can follow it.
+export function Timeline({ tl, at, mode, onSet, onDrag }: { tl: T; at: number | null; mode: Mode; onSet: (t: number | null) => void; onDrag?: (t: number | null) => void }) {
   const { w0, w1, now, hs, fs, lms } = tl;
   const W = 1000;
   const vt = at == null ? now : at;
@@ -20,7 +21,8 @@ export function Timeline({ tl, at, mode, onSet }: { tl: T; at: number | null; mo
   const past = mode === 'past', next = mode === 'next';
 
   const svg = useRef<SVGSVGElement>(null);
-  const [drag, setDrag] = useState<number | null>(null); // knob fraction while dragging
+  const [drag, setDragF] = useState<number | null>(null); // knob fraction while dragging
+  const setDrag = (f: number | null) => { setDragF(f); onDrag?.(f == null ? null : snapTo(w0 + f * (w1 - w0))); };
   const frac = (e: ReactPointerEvent) => { const r = svg.current!.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
   const snapTo = (t: number) => { const near = lms.find(([u]) => Math.abs(u - t) <= 45); return near ? near[0] : Math.round(t / 60) * 60; };
   const commit = (t: number) => onSet(t === now ? null : t);

@@ -1,9 +1,9 @@
 import type { ReactElement } from 'react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError } from './api';
+import { api, ApiError, type FrameQuery } from './api';
 import { AppCtx, clampFont, type App as AppT, type UiState } from './ctx';
-import type { AsnDetail, Card, Frame, Meta, OrderDetail } from './types';
-import { dayOf, hhmm, when } from './format';
+import type { AsnDetail, Card, Frame, Meta, Mode, OrderDetail } from './types';
+import { dayOf, when } from './format';
 import { Timeline } from './components/Timeline';
 import { WakeUp } from './components/WakeUp';
 import { Icon, Scene } from './components/common';
@@ -34,7 +34,7 @@ const SCREENS: Record<string, () => ReactElement> = {
 // UI preferences stay in this browser. Tasks, decisions and limits live on the backend.
 const KEY = 'whtwin.ui.v1';
 const DEFAULT_UI: UiState = {
-  t: 20 * 1440 + 540, at: null, role: 'out', view: 'priorities', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', protoHidden: false,
+  t: 20 * 1440 + 540, at: null, role: 'out', view: 'priorities', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', tlOpen: false, protoHidden: false,
   navOpen: {}, othersOpen: false, obBy: 'lane', obSel: null, obCap: 15, arSel: null, traceQ: '0000031762', trWk: false, wi: 20, acH: 3,
 };
 const loadUi = (): UiState => { try { return { ...DEFAULT_UI, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return DEFAULT_UI; } };
@@ -44,6 +44,15 @@ const LAST_KEY = 'whtwin.lastRole.v1';   // shown as "Last used" on the role pag
 const loadUser = (): User | null => { try { return JSON.parse(localStorage.getItem(USER_KEY) || 'null'); } catch { return null; } };
 const saveUser = (u: User | null) => { try { if (u) { localStorage.setItem(USER_KEY, JSON.stringify(u)); localStorage.setItem(LAST_KEY, u.role); } else localStorage.removeItem(USER_KEY); } catch { /* storage off */ } };
 const lastRole = (): string | undefined => { try { return localStorage.getItem(LAST_KEY) || undefined; } catch { return undefined; } };
+
+// UX fix 6: ping the server as soon as the page opens (a sleeping free server starts waking before log-in).
+const WAKE: Promise<Meta> = api.meta();
+const CACHE_MS = 5 * 60_000;   // a seen screen stays fresh for 5 minutes (cleared at once after any action)
+const CACHE_MAX = 200;
+const DEBOUNCE_MS = 250;       // drag or held key: fetch once the clock has stopped this long
+const IDLE_MS = 400;           // pre-load nearby hours after this long without a move
+const PLAY_MS = 2000;          // Play: one hour every 2 s
+const KEYS_HINT = 'Drag or click to move the clock. Keys: ← → one hour (Shift: 6 hours), Page Up / Page Down landmark, Home / End, N back to now.';
 
 type Dlg =
   | { kind: 'approve'; c: Card } | { kind: 'dismiss'; c: Card } | { kind: 'task' } | { kind: 'earlier' } | { kind: 'range' }
@@ -61,23 +70,80 @@ export default function App() {
   const [dlg, setDlg] = useState<Dlg>(null);
   const [toast, setToast] = useState<{ msg: string; undo: Record<string, unknown> | null } | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [dragT, setDragT] = useState<number | null>(null);   // timeline knob while dragging: only the label and marker move
   const toastTm = useRef<number | undefined>(undefined);
 
   const set = useCallback((p: Partial<UiState>) => setUi(u => ({ ...u, ...p })), []);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(ui)); } catch { /* storage off */ } }, [ui]);
   useEffect(() => { document.documentElement.dataset.theme = ui.theme || 'light'; }, [ui.theme]);
   useEffect(() => { document.documentElement.style.setProperty('--fs-scale', String(clampFont(ui.fontScale) / 100)); }, [ui.fontScale]);
-  useEffect(() => { api.meta().then(setMeta).catch(e => setErr(String(e.message || e))); }, []);
+  // The server was pinged when the page opened (WAKE below), so a sleeping free server is already waking.
+  useEffect(() => { WAKE.then(setMeta).catch((e: Error) => setErr(String(e.message || e))); }, []);
 
-  // One request per render of a screen
+  // ---- Screens (UX fix 6): keep the current screen on show, cache screens already seen, pre-load nearby hours.
+  const cache = useRef(new Map<string, { f: Frame; at: number }>());    // key: time + role + screen (+ screen options, rev)
+  const inflight = useRef(new Map<string, Promise<Frame>>());
+  const cacheRev = useRef(rev);
+  const lastMove = useRef(0);
+  const moveDim = useRef<'t' | 'at'>('t');      // which clock moved last: simulated now (t) or the timeline (at)
+  const [loading, setLoading] = useState(false);
+  const query = (p: Partial<FrameQuery> = {}): FrameQuery => ({ t: ui.t, at: ui.at, role: ui.role, view: ui.view, obBy: ui.obBy, obSel: ui.obSel,
+    obCap: ui.obCap, arSel: ui.arSel, traceQ: ui.traceQ, trWk: ui.trWk, wi: ui.wi, acH: ui.acH, tlPast: ui.tlPast, tlNext: ui.tlNext, ...p });
+  const keyOf = (q: FrameQuery) => JSON.stringify({ ...q, wi: q.view === 'whatif' ? 0 : q.wi, rev });   // What-if fetches its own answer
+  const getFrame = (q: FrameQuery): Promise<Frame> => {
+    const k = keyOf(q);
+    const hit = cache.current.get(k);
+    if (hit && Date.now() - hit.at < CACHE_MS) return Promise.resolve(hit.f);
+    let p = inflight.current.get(k);
+    if (!p) {
+      p = api.frame(q).then(f => {
+        cache.current.set(k, { f, at: Date.now() });
+        if (cache.current.size > CACHE_MAX) cache.current.delete(cache.current.keys().next().value!);
+        return f;
+      }).finally(() => inflight.current.delete(k));
+      inflight.current.set(k, p);
+    }
+    return p;
+  };
+  const key = keyOf(query());
   useEffect(() => {
-    const ac = new AbortController();
-    api.frame({ t: ui.t, at: ui.at, role: ui.role, view: ui.view, obBy: ui.obBy, obSel: ui.obSel, obCap: ui.obCap, arSel: ui.arSel,
-      traceQ: ui.traceQ, trWk: ui.trWk, wi: ui.wi, acH: ui.acH, tlPast: ui.tlPast, tlNext: ui.tlNext }, ac.signal)
-      .then(f => { setFrame(f); setErr(''); })
-      .catch(e => { if (e.name !== 'AbortError') setErr(String(e.message || e)); });
-    return () => ac.abort();
-  }, [ui.t, ui.at, ui.role, ui.view, ui.obBy, ui.obSel, ui.obCap, ui.arSel, ui.traceQ, ui.trWk, ui.acH, ui.tlPast, ui.tlNext, rev, ui.view === 'whatif' ? 0 : ui.wi]);
+    if (cacheRev.current !== rev) { cache.current.clear(); cacheRev.current = rev; }   // an action changed the shared state
+    const since = Date.now() - lastMove.current;
+    lastMove.current = Date.now();
+    const hit = cache.current.get(key);
+    if (hit && Date.now() - hit.at < CACHE_MS) { setFrame(hit.f); setErr(''); setLoading(false); return; }
+    let live = true;
+    setLoading(true);
+    // A quick run of moves (drag, held arrow key): wait until it stops for 250 ms, then fetch once
+    const tm = window.setTimeout(() => {
+      getFrame(query()).then(f => { if (live) { setFrame(f); setErr(''); setLoading(false); } })
+        .catch(e => { if (live) { setErr(String(e.message || e)); setLoading(false); } });
+    }, since < DEBOUNCE_MS ? DEBOUNCE_MS : 0);
+    return () => { live = false; window.clearTimeout(tm); };
+  }, [key]);
+
+  // While idle, pre-load the 3 hours before and after on the clock that moved last
+  useEffect(() => {
+    if (!user || !frame || !meta || loading || playing) return;
+    let stop = false;
+    const tm = window.setTimeout(async () => {
+      const tl = frame.timeline;
+      for (const d of [60, -60, 120, -120, 180, -180]) {
+        if (stop) return;
+        let q: FrameQuery | null = null;
+        if (ui.at == null && moveDim.current === 't') {
+          const t = ui.t + d;
+          if (t >= meta.T0 && t <= meta.T1) q = query({ t });
+        } else {
+          const a = (ui.at ?? ui.t) + d;
+          if (a >= tl.w0 && a <= tl.w1) q = query({ at: a === ui.t ? null : a });
+        }
+        if (q) await getFrame(q).catch(() => undefined);
+      }
+    }, IDLE_MS);
+    return () => { stop = true; window.clearTimeout(tm); };
+  }, [user, frame, loading, playing, key]);
 
   const showToast = useCallback((msg: string | null, undo: Record<string, unknown> | null = null) => {
     if (!msg) return;
@@ -86,15 +152,25 @@ export default function App() {
     toastTm.current = window.setTimeout(() => setToast(null), 10000);
   }, []);
 
-  // Play: one hour every 0.9 s
+  // Play: one hour every 2 s, and only once the screen for the current hour is shown (it never skips an hour)
   useEffect(() => {
-    if (!playing || !meta) return;
-    const id = window.setInterval(() => setUi(u => {
-      if (u.t >= meta.T1) { setPlaying(false); return u; }
-      return { ...u, t: Math.min(meta.T1, u.t + 60), at: null };
-    }), 900);
-    return () => window.clearInterval(id);
-  }, [playing, meta]);
+    if (!playing || !meta || loading || !frame || frame.t !== ui.t) return;
+    if (ui.t >= meta.T1) { setPlaying(false); return; }
+    getFrame(query({ t: Math.min(meta.T1, ui.t + 60), at: null })).catch(() => undefined);   // load the next hour meanwhile
+    const id = window.setTimeout(() => { moveDim.current = 't'; setUi(u => ({ ...u, t: Math.min(meta.T1, u.t + 60), at: null })); }, PLAY_MS);
+    return () => window.clearTimeout(id);
+  }, [playing, meta, loading, frame, ui.t]);
+
+  // Swap in a new screen with a short fade (not when only an action refreshed the same screen)
+  const viewEl = useRef<HTMLDivElement>(null);
+  const shown = useRef('');
+  useEffect(() => {
+    if (!frame) return;
+    const id = `${frame.t}|${frame.at}|${frame.view}|${frame.role}`;
+    if (shown.current && shown.current !== id && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      viewEl.current?.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+    shown.current = id;
+  }, [frame]);
 
   const act = useCallback(async (name: string, body: Record<string, unknown>): Promise<string | void> => {
     try {
@@ -141,7 +217,7 @@ export default function App() {
 
   if (!user) return <Login last={lastRole()} onLogin={u => { saveUser(u); setUser(u); setToast(null); set({ role: u.role, view: 'priorities', at: null }); }} />;
   const logout = () => { saveUser(null); setUser(null); setDlg(null); setToast(null); };
-  const retry = () => { setErr(''); api.meta().then(setMeta).catch(e => setErr(String(e.message || e))); setRev(x => x + 1); };
+  const retry = () => { setErr(''); api.meta().then(setMeta).catch((e: Error) => setErr(String(e.message || e))); setRev(x => x + 1); };
   if (err && !frame) return (
     <main className="offline"><div className="offline-box">
       <Scene n="not-found" />
@@ -154,9 +230,12 @@ export default function App() {
   );
   if (!app || !meta || !frame) return <WakeUp />;
 
-  const mode = frame.mode, now = frame.t, vt = frame.at == null ? now : frame.at;
-  const setAt = (t: number | null) => set({ at: t == null || t === ui.t ? null : t });
-  const step = (dm: number) => set({ t: Math.min(meta.T1, Math.max(meta.T0, ui.t + dm)), at: null });
+  // The clock label and banner follow the clock at once; the screen below follows when it has loaded.
+  const mode: Mode = ui.at == null ? 'now' : ui.at < ui.t ? 'past' : 'next';
+  const now = ui.t, vt = dragT ?? (ui.at ?? ui.t);
+  const setAt = (t: number | null) => { moveDim.current = 'at'; set({ at: t == null || t === ui.t ? null : t }); };
+  const setT = (t: number) => { moveDim.current = 't'; set({ t: Math.min(meta.T1, Math.max(meta.T0, t)), at: null }); };
+  const step = (dm: number) => setT(ui.t + dm);
   const isDark = ui.theme === 'dark';
   const View = SCREENS[frame.view] || Shift;
   const navItem = ([k, n]: [string, string]) => (
@@ -177,34 +256,55 @@ export default function App() {
           <div className="clock">
             <div className="now"><small>Simulated now</small>{when(now)}</div>
             <button type="button" aria-label="Simulated now one hour back" onClick={() => step(-60)}>−1 h</button>
-            <input type="range" min={meta.T0} max={meta.T1} step={60} value={ui.t} aria-label="Simulated now (replay of DSV data)" onChange={e => set({ t: +e.target.value, at: null })} />
+            <input type="range" min={meta.T0} max={meta.T1} step={60} value={ui.t} aria-label="Simulated now (replay of DSV data)" onChange={e => setT(+e.target.value)} />
             <button type="button" aria-label="Simulated now one hour forward" onClick={() => step(60)}>+1 h</button>
             <button type="button" onClick={() => setPlaying(p => !p)}>{playing ? 'Pause' : 'Play'}</button>
-            <div className="days">{meta.days.map(([d, l]) => <button key={d} type="button" className={dayOf(ui.t) === d ? 'on' : ''} onClick={() => set({ t: Math.min(meta.T1, Math.max(meta.T0, d * 1440 + 540)), at: null })}>{l}</button>)}</div>
+            <div className="days">{meta.days.map(([d, l]) => <button key={d} type="button" className={dayOf(ui.t) === d ? 'on' : ''} onClick={() => setT(d * 1440 + 540)}>{l}</button>)}</div>
           </div>
         </div>
         <button type="button" className="proto-tab" aria-expanded="false" hidden={!ui.protoHidden} onClick={() => set({ protoHidden: false })}>Prototype controls <Icon n="chevron-down" size={16} /></button>
       </section>
 
-      <header className="top">
+      {/* UX fix 6: slim header (app, role, clock, Replay the week, ?); the timeline opens below it */}
+      <header className={`top${ui.tlOpen ? ' open' : ''}`}>
         <div className="top-row">
-          <div className="brand"><img className="mark" src={MARK} width={32} height={32} alt="" /><div className="brand-txt"><b>Dymos</b><span>{meta.roles[frame.role].name} · Singapore · <button type="button" className="tl-btn" onClick={logout}>Log out</button></span></div></div>
+          <div className="brand"><img className="mark" src={MARK} width={32} height={32} alt="" />
+            <div className="brand-txt"><b>Dymos</b><span className="brand-role">{meta.roles[ui.role]?.name ?? meta.roles[frame.role].name}</span></div>
+            <button type="button" className="tl-btn sm" onClick={logout}>Log out</button></div>
           <div className="tl-head">
-            <span className={`tl-mode ${mode}`}>{mode === 'past' ? 'Past · read only' : mode === 'next' ? 'Projection' : 'Now'}</span>
-            <span className="tl-time num">{when(vt)}{vt < frame.timeline.w0 ? ' (earlier)' : ''}</span>
-            {mode !== 'now' && <button type="button" className="tl-btn" onClick={() => setAt(null)}>Back to now</button>}
-            <button type="button" className="tl-btn" onClick={() => setDlg({ kind: 'earlier' })}>Earlier…</button>
-            <button type="button" className="tl-btn" aria-haspopup="dialog" onClick={() => setDlg({ kind: 'range' })}>Range…</button>
+            {mode !== 'now' && <span className={`tl-mode ${mode}`}>{mode === 'past' ? 'Looking back' : 'Projection'}</span>}
+            <span className="tl-time num" aria-live="polite">{when(vt)}</span>
+            <button type="button" className="tl-btn" aria-expanded={ui.tlOpen} aria-controls="tl-panel" onClick={() => set({ tlOpen: !ui.tlOpen })}>
+              <Icon n="replay" size={16} /> Replay the week</button>
+            <button type="button" className="tl-btn help-btn" aria-expanded={help} aria-controls="help-panel" aria-label="Help: replay and keys" onClick={() => setHelp(h => !h)}>?</button>
           </div>
         </div>
-        <Timeline tl={frame.timeline} at={frame.at} mode={mode} onSet={setAt} />
-        <p className="tl-say" aria-live="polite">
-          <span>{mode === 'past' ? `Showing the warehouse as it was at ${when(vt)}. Actions are off; each card shows what happened next.`
-            : mode === 'next' ? `Projection for ${when(vt)}, from plans known now and this week’s pace. Act on it in Now.`
-              : 'Live. Drag left to look back, right to see a projection. Keys: ← → hour, Page Up / Down landmark, N now.'}</span>
-          <span>Past · real data &nbsp;|&nbsp; <span style={{ color: 'var(--gold)' }}>Next · projection</span></span>
-        </p>
+        {ui.tlOpen && (
+          <div className="tl-panel" id="tl-panel">
+            <div className="tl-tools">
+              <span className="tl-legend">Past · real data &nbsp;|&nbsp; <span style={{ color: 'var(--gold)' }}>Next · projection</span>{vt < frame.timeline.w0 ? ' · before this range' : ''}</span>
+              <button type="button" className="tl-btn" onClick={() => setDlg({ kind: 'earlier' })}>Earlier…</button>
+              <button type="button" className="tl-btn" aria-haspopup="dialog" onClick={() => setDlg({ kind: 'range' })}>Range…</button>
+              <button type="button" className="tl-btn done" onClick={() => set({ tlOpen: false })}>Done</button>
+            </div>
+            <div title={KEYS_HINT}><Timeline tl={frame.timeline} at={ui.at} mode={mode} onSet={setAt} onDrag={setDragT} /></div>
+          </div>
+        )}
+        {help && (
+          <div className="help-panel" id="help-panel" role="region" aria-label="Help">
+            <h2>Replay the week</h2>
+            <p>Dymos replays one real week of DSV data. Open <b>Replay the week</b> and drag the timeline: left of now is the past (real data, actions off), right of now is a projection from this week’s pace.</p>
+            <p><b>Keys on the timeline:</b> ← → one hour (Shift: 6 hours) · Page Up / Page Down: next landmark · Home / End · N: back to now.</p>
+            <button type="button" className="btn sm" onClick={() => setHelp(false)}>Close</button>
+          </div>
+        )}
+        <div className={`loadbar${loading ? ' on' : ''}`} aria-hidden="true" />
       </header>
+      {mode === 'past' && <div className="replay-banner" role="status"><div><b>You are looking back at {when(vt)}.</b> Actions are off; cards show what happened next.
+        <button type="button" className="btn sm" onClick={() => setAt(null)}>Back to now</button></div></div>}
+      {mode === 'next' && <div className="replay-banner next" role="status"><div><b>Projection for {when(vt)} from this week’s pace, not real data.</b>{' '}
+        {meta.projViews.includes(ui.view) ? 'Projected figures are dashed.' : 'This screen has no projection and still shows now.'}
+        <button type="button" className="btn sm" onClick={() => setAt(null)}>Back to now</button></div></div>}
 
       <div className="shell">
         <nav className="side" aria-label="Screens">
@@ -224,11 +324,7 @@ export default function App() {
         </nav>
         <main id="main">
           <div className="mobile-nav" aria-label="Screens">{meta.views.map(v => <Fragment key={v[0]}>{navItem(v)}</Fragment>)}</div>
-          <div id="view">
-            {mode === 'past' && <div className="mode-banner past" role="status"><b>Past · {when(frame.at)}</b><span>Read only. This is what the twin showed then; cards show what happened next.</span><button type="button" className="btn sm" onClick={() => setAt(null)}>Back to now</button></div>}
-            {mode === 'next' && <div className="mode-banner next" role="status"><b>Projection · {when(frame.at)}</b>
-              <span>{meta.projViews.includes(frame.view) ? 'Projected figures are dashed. Everything else on this screen still shows now.' : 'No projection for this screen; it shows now.'} Projections use plans known at {dayOf(now) === dayOf(frame.at!) ? hhmm(now) : when(now)} and this week’s pace.</span>
-              <button type="button" className="btn sm" onClick={() => setAt(null)}>Back to now</button></div>}
+          <div id="view" ref={viewEl} aria-busy={loading} data-vt={frame.at ?? frame.t}>
             <View />
           </div>
         </main>
