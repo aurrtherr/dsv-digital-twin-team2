@@ -32,6 +32,20 @@ export default function Trends() {
         <section className="panel"><h2>Forwarders with the most late orders</h2><p className="sec-sub">Orders planned 17–23 Aug. A ranking, not a cause (MGR-02).</p>
           <HBarsView h={d.fwdBars} /><p className="muted small" style={{ margin: '8px 0 0' }}>Bar = late orders; % = share of that forwarder’s orders that left late.</p></section>
       </div>
+      <section className="panel" style={{ marginTop: 20 }}><h2>Stage timing</h2>
+        <p className="sec-sub">How long Milkrun cartons take at each stage, from dock to handover. {d.stages.n} linked cartons received and ordered by {d.stages.at}; follows the replay time.</p>
+        {d.stages.chart.rows.length ? (
+          <>
+            <div className="legend" style={{ marginBottom: 6 }}><span><i style={{ background: 'var(--bar-2)' }} />Median</span><span><i style={{ background: 'var(--bar)' }} />P90 (9 in 10 were done within this)</span></div>
+            <SvgBars spec={d.stages.chart} />
+            <div className="tbl-wrap"><table><thead><tr><th>Stage</th><th className="r">Completed</th><th className="r">Median</th><th className="r">P90</th><th className="r">Completed over P90</th><th className="r">Still waiting</th><th className="r">Waiting over P90</th><th className="r">Excluded</th></tr></thead>
+              <tbody>{d.stages.rows.map((r: any) => (
+                <tr key={r.lab}><td>{r.lab}</td><td className="r num">{r.done}</td><td className="r num"><b>{r.median}</b></td><td className="r num"><b>{r.p90}</b></td><td className="r num">{r.doneOver}</td><td className="r num">{r.open}</td><td className="r num">{r.openOver}</td><td className="r num">{r.excluded}</td></tr>
+              ))}</tbody></table></div>
+          </>
+        ) : <div className="empty">No linked Milkrun carton has been received and ordered yet.</div>}
+        <p className="muted small" style={{ margin: '10px 0 0' }}>Milkrun only: inbound LPN = outbound Carton ID. Inbound times include +8 h. Median and P90 use completed stages only, so handover stages can look shorter while slower cartons are still waiting. n/a: a carton is included only once it is received and has an order, so it cannot be waiting at that stage. Excluded: missing start time or times out of sequence. About one in ten completed cartons is over the P90 by definition.</p>
+      </section>
       <div className="grid2" style={{ marginTop: 20 }}>
         <section className="panel"><h2>Workload per day</h2><p className="sec-sub">Outbound peaks early in the week at about twice inbound. The replay day is outlined.</p>
           <div className="legend" style={{ marginBottom: 6 }}><span><i style={{ background: 'var(--bar-2)' }} />Inbound lines received</span><span><i style={{ background: 'var(--bar)' }} />Outbound order lines handed over</span></div>
