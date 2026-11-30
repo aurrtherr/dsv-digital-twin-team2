@@ -5,7 +5,7 @@ import type { Card, Frame, Meta } from './types';
 export interface UiState {
   t: number; at: number | null; role: string; view: string; theme: string | null;
   tlPast: string; tlNext: string; protoHidden: boolean; navOpen: Record<string, boolean>; othersOpen: boolean;
-  obBy: string; obSel: string | null; obCap: number; arSel: string | null; traceQ: string; trWk: boolean; wi: number;
+  obBy: string; obSel: string | null; obCap: number; arSel: string | null; traceQ: string; trWk: boolean; wi: number; acH: number;
 }
 
 export interface App {

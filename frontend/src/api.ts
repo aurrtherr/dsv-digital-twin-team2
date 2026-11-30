@@ -20,7 +20,7 @@ const qs = (o: Record<string, unknown>) =>
 
 export interface FrameQuery {
   t: number; at: number | null; role: string; view: string;
-  obBy?: string; obSel?: string | null; obCap?: number; arSel?: string | null; traceQ?: string; trWk?: boolean; wi?: number;
+  obBy?: string; obSel?: string | null; obCap?: number; arSel?: string | null; traceQ?: string; trWk?: boolean; wi?: number; acH?: number;
   tlPast?: string; tlNext?: string;
 }
 

@@ -41,8 +41,8 @@ def meta() -> dict:
 @app.get("/api/frame")
 def frame(t: int, role: str = "out", view: str = "shift", at: Optional[int] = None,
           obBy: Optional[str] = None, obSel: Optional[str] = None, obCap: Optional[int] = None, arSel: Optional[str] = None,
-          traceQ: Optional[str] = None, trWk: bool = False, wi: int = 20, tlPast: Optional[str] = None, tlNext: Optional[str] = None) -> dict:
-    params = {"obBy": obBy, "obSel": obSel, "obCap": obCap, "arSel": arSel, "traceQ": traceQ, "trWk": trWk, "wi": wi,
+          traceQ: Optional[str] = None, trWk: bool = False, wi: int = 20, acH: Optional[int] = None, tlPast: Optional[str] = None, tlNext: Optional[str] = None) -> dict:
+    params = {"obBy": obBy, "obSel": obSel, "obCap": obCap, "arSel": arSel, "traceQ": traceQ, "trWk": trWk, "wi": wi, "acH": acH,
               "tlPast": tlPast, "tlNext": tlNext}
     return svc.frame(t, at, role, view, params)
 
