@@ -197,3 +197,27 @@ def test_task_routes_in_both_servers():
     import inspect
     src = inspect.getsource(dev_server._post)
     assert '"task-edit"' in src and '"task-cancel"' in src
+
+
+def test_task_status_five_words_from_backend(store, monkeypatch):
+    """UX fix 4b: the backend works out each task's status, word and icon; the page only shows them."""
+    x = _approved_out01(store, monkeypatch)                                     # data-checked, due 12:00
+    svc.tick(FRI_0900, "out", x["id"], "transport")                             # every part ticked, data not there yet
+    svc.new_task(FRI_0900, "in", "Nothing ticked yet", ["in", "out"], None)
+    todo_id = store.tasks[-1]["id"]
+    svc.new_task(FRI_0900, "in", "One of two parts ticked", ["in", "out"], None)
+    prog_id = store.tasks[-1]["id"]
+    svc.tick(FRI_0900, "in", prog_id, "in")
+    svc.new_task(FRI_0900, "in", "Every part ticked", ["in"], None)
+    done_id = store.tasks[-1]["id"]
+    svc.tick(FRI_0900, "in", done_id, "in")
+    svc.new_task(FRI_0900, "in", "Past its due time", ["in"], FRI_0900 + 30)
+    over_id = store.tasks[-1]["id"]
+    d = svc.frame(FRI_0900 + 60, None, "in", "tasks", {})["data"]
+    want = {todo_id: ("todo", "To do", "pending"), prog_id: ("progress", "In progress", "low-confidence"),
+            x["id"]: ("waitdata", "Waiting for data", "record"), done_id: ("done", "Done", "ok"),
+            over_id: ("over", "Overdue", "action")}
+    for i, (st, word, icon) in want.items():
+        assert d["rows"][i]["status"] == {"st": st, "word": word, "icon": icon}, word
+    by_status = next(tb for tb in d["tabs"] if tb["k"] == "open")["grouped"]["status"]
+    assert [g for g, _ in by_status] == ["Overdue", "To do", "In progress", "Waiting for data"]
