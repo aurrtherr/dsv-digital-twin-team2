@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 // Charts. The backend sends the numbers; this file only turns them into SVG.
-import type { BarsSpec, DayChart, DockChart, GoalBar, OnTimeChart, ProjChart, WeekBars } from '../types';
+import type { BarsSpec, BulletSpec, DayChart, DockChart, FlowChart as FlowSpec, GoalBar, OnTimeChart, ProjChart, WeekBars } from '../types';
 import { fmt, hhmm, when } from '../format';
 
 const colOf = (st: string) => (st === 'act' ? 'var(--late)' : st === 'watch' ? 'var(--due)' : st === 'ok' ? 'var(--ok)' : 'var(--accent)');
@@ -197,21 +197,56 @@ export function SvgBars({ spec }: { spec: BarsSpec }) {
 
 /** Bullet graph (Few): bar = value now, tick = target, diamond = projection, band = projection range.
  *  Positions come from the backend as 0–100 along the scale. */
-export function BulletGraph({ g }: { g: GoalBar }) {
+export function BulletGraph({ g, compact, st, label }: { g: GoalBar | BulletSpec; compact?: boolean; st?: string; label?: string }) {
   const at = (v: number) => `${v.toFixed(1)}%`;
+  const full = !compact && 'nowText' in g ? (g as GoalBar) : null;
   return (
-    <div className="bullet" role="img" aria-label={g.sentence}>
+    <div className={`bullet${compact ? ' compact' : ''}${st ? ` st-${st}` : ''}`} role="img" aria-label={label ?? (full ? full.sentence : '')}>
       <div className="bullet-track">
         {g.lo != null && g.hi != null && <span className="bullet-band" style={{ left: at(g.lo), width: at(Math.max(0, g.hi - g.lo)) }} />}
         {g.now != null && <span className="bullet-now" style={{ width: at(g.now) }} />}
         {g.target != null && <span className="bullet-target" style={{ left: at(g.target) }} />}
         {g.proj != null && <span className="bullet-proj" style={{ left: at(g.proj) }} />}
       </div>
-      <div className="bullet-key">
-        <span><i className="k-now" aria-hidden="true" /><b className="num">{g.nowText}</b> {g.nowWhat}</span>
-        <span><i className="k-target" aria-hidden="true" />Target <b className="num">{g.targetText}</b> {g.targetWhat}</span>
-        <span><i className="k-proj" aria-hidden="true" />Projected <b className="num">{g.projText}</b> {g.projWhat}</span>
-      </div>
+      {full && (
+        <div className="bullet-key">
+          <span><i className="k-now" aria-hidden="true" /><b className="num">{full.nowText}</b> {full.nowWhat}</span>
+          <span><i className="k-target" aria-hidden="true" />Target <b className="num">{full.targetText}</b> {full.targetWhat}</span>
+          <span><i className="k-proj" aria-hidden="true" />Projected <b className="num">{full.projText}</b> {full.projWhat}</span>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Dashboard main chart (UX fix 5): actual so far (solid), usual (dashed), projection (dotted), optional target line.
+ *  kind "time": x = minutes, lines through the day. kind "days": x = day, actual per day as dots joined by a line. */
+export function FlowChart({ c, height = 220 }: { c: FlowSpec; height?: number }) {
+  const W = 640, H = height, L = 44, R = 12, T = 10, B = 24;
+  const ys = [...c.actual, ...c.usual, ...c.proj].map(p => p[1]).concat(c.target != null ? [c.target] : []);
+  const raw = Math.max(1, ...ys) * 1.1, mag = 10 ** Math.floor(Math.log10(raw)), top = c.pct ? 100 : Math.ceil(raw / (mag / 2)) * (mag / 2);   // a round top value
+  const bot = c.pct ? Math.max(0, Math.min(...ys, c.target ?? 100) - 10) : 0;
+  const lo = c.pct ? Math.floor(bot / 10) * 10 : 0;
+  const x = (v: number) => L + ((v - c.x0) / (c.x1 - c.x0)) * (W - L - R);
+  const y = (v: number) => T + (H - T - B) * (1 - (v - lo) / (top - lo || 1));
+  const path = (pts: [number, number][]) => pts.map(([a, b], i) => `${i ? 'L' : 'M'}${x(a).toFixed(1)} ${y(b).toFixed(1)}`).join(' ');
+  const grid = [lo, lo + (top - lo) / 2, top];
+  const f = (v: number) => (c.pct ? `${Math.round(v)}%` : fmt(Math.round(v)));
+  const lastA = c.actual[c.actual.length - 1];
+  const projPts: [number, number][] = c.kind === 'days' && lastA && c.proj.length ? [lastA, ...c.proj] : c.proj;
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={c.aria} className="flow">
+      {grid.map(g => <g key={g}><line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="var(--line)" /><text x={L - 6} y={y(g) + 4} fontSize="12" textAnchor="end" fill="var(--muted)">{f(g)}</text></g>)}
+      {c.target != null && <><line x1={L} x2={W - R} y1={y(c.target)} y2={y(c.target)} stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="10 4" />
+        <text x={W - R} y={y(c.target) - 5} fontSize="12" textAnchor="end" fill="var(--ink)">{c.targetLab}</text></>}
+      {c.usual.length > 1 && <path d={path(c.usual)} fill="none" stroke="var(--muted)" strokeWidth="2.5" strokeDasharray="7 5" />}
+      {projPts.length > 1 && <path d={path(projPts)} fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeDasharray="1.5 4" strokeLinecap="round" />}
+      {c.actual.length > 1 && <path d={path(c.actual)} fill="none" stroke="var(--primary)" strokeWidth="2.5" />}
+      {c.kind === 'days' && c.actual.map(([a, b]) => <circle key={a} cx={x(a)} cy={y(b)} r="4" fill="var(--primary)" />)}
+      {c.kind === 'days' && c.proj.map(([a, b]) => <circle key={a} cx={x(a)} cy={y(b)} r="4" fill="var(--surface)" stroke="var(--primary)" strokeWidth="2" />)}
+      {c.kind === 'time' && <line x1={x(c.now)} x2={x(c.now)} y1={T} y2={H - B} stroke="var(--ink)" strokeDasharray="2 3" opacity=".6" />}
+      {c.ticks.map(([a, l], k) => <text key={k} x={x(a)} y={H - 6} fontSize="12" fill="var(--muted)"
+        textAnchor={c.kind === 'days' ? 'middle' : k === 0 ? 'start' : k === c.ticks.length - 1 ? 'end' : 'middle'}>{l}</text>)}
+    </svg>
   );
 }

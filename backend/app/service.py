@@ -15,12 +15,12 @@ from .state import CFG_DEF, CFG_META, get_store, new_id
 from .screens import (TL_NEXT, TL_PAST, VIEWS, asn_detail, lookup, order_detail, timeline, tl_window, whatif)
 
 NAV_GROUPS = [
-    ["home", "Home", ["priorities", "shift", "tasks"]],   # Packing priorities is folded into Priorities (UX fix 2)
+    ["home", "Home", ["dashboard", "priorities", "tasks"]],   # UX fix 5: Dashboard replaces the Operations overview tiles (shift stays reachable by link only)
     ["floor", "Floor", ["outbound", "inbound", "trace", "activity"]],
     ["analyse", "Analyse", ["trends", "whatif"]],
     ["setup", "Data & rules", ["checks", "rules", "settings"]],
 ]
-VIEW_NAMES = [["priorities", "Priorities"], ["shift", "Operations overview"], ["outbound", "Outbound"], ["inbound", "Inbound"],
+VIEW_NAMES = [["dashboard", "Dashboard"], ["priorities", "Priorities"], ["outbound", "Outbound"], ["inbound", "Inbound"],
               ["trace", "Milkrun trace"], ["trends", "Trends"], ["whatif", "What-if"], ["checks", "Data checks"], ["rules", "Rules"],
               ["settings", "Settings"], ["tasks", "Tasks"], ["activity", "Recent activity"]]
 PROJ_VIEWS = ["priorities", "shift", "atrisk", "outbound", "inbound", "trends"]

@@ -107,3 +107,21 @@ export interface AsnDetail {
   i: number; asn: string; ref: string | null; type: string; hv: boolean; got: boolean; bad: number; docked: string; received: string;
   lines: { line: number; sku: string; pack: string; exp: string; rcv: string; match: boolean | null; zone: string }[];
 }
+
+// ---------- Dashboard (UX fix 5); all numbers, words and statuses come from backend/app/screens/dashboard.py
+export interface BulletSpec { now: number | null; target: number | null; proj: number | null; lo: number | null; hi: number | null; refKind?: string }
+export interface DashTile { lab: string; valText: string; st: Status; word: string; cmp: string; def: string; bullet: BulletSpec; go: string | null; aria: string }
+export interface FlowChart {
+  kind: 'time' | 'days'; title: string; unit: string; pct: boolean; x0: number; x1: number; now: number;
+  actual: [number, number][]; usual: [number, number][]; proj: [number, number][]; target: number | null; targetLab: string | null;
+  labs: { actual: string; usual: string; proj: string }; ticks: [number, string][]; nowText: string; usualText: string; projText: string; aria: string; go: string;
+}
+export interface StuckBars {
+  title: string; unit: string; rows: { nm: string; n: number; nText: string; frac: number; over: boolean; st: Status | null }[];
+  limitFrac: number | null; limitLab: string; nOver: number; empty: string; go: string; aria: string;
+}
+export interface PipeStage { lab: string; n: number | null; nText: string; cmp: string; bullet: BulletSpec | null; st: Status; word: string; def: string; go: string | null }
+export interface Dashboard {
+  title: string; at: string; tiles: DashTile[]; chart: FlowChart; stuck: StuckBars; pipe: PipeStage[];
+  need: { n: number; items: { rule: string; title: string; word: string; sev: string; affects: string; when?: string }[] };
+}
