@@ -12,14 +12,9 @@ export default function Tasks() {
   const [by, setBy] = useState('none');
   const [sel, setSel] = useState<string | null>(null);
   const cur = d.tabs.find((x: any) => x.k === tab) || d.tabs[0];
-  const rows = cur.ids.map((id: string) => d.rows[id]);
-  const groups: [string, any[]][] = [];
-  if (by === 'none') groups.push(['', rows]);
-  else {
-    const order: string[] = d.groupOrder[by] || [];
-    for (const r of rows) { const k = r.groups[by]; let g = groups.find(x => x[0] === k); if (!g) groups.push(g = [k, []]); g[1].push(r); }
-    groups.sort((a, b) => (order.indexOf(a[0]) + 99 * +(order.indexOf(a[0]) < 0)) - (order.indexOf(b[0]) + 99 * +(order.indexOf(b[0]) < 0)));
-  }
+  // Groups and their order come from the backend (screens/tasks.py); this file only lays them out.
+  const groups: [string, any[]][] = (cur.grouped[by] || []).map(([g, ids]: [string, string[]]) => [g, ids.map(id => d.rows[id])]);
+  const empty = cur.ids.length === 0;
   const open = sel ? d.rows[sel] : null;
   return (
     <div className={open ? 'tasks-with-panel' : undefined}>
@@ -34,7 +29,7 @@ export default function Tasks() {
             <label className="small muted tgroup">Group by <select value={by} onChange={e => setBy(e.target.value)}>
               {d.groupBy.map(([k, l]: [string, string]) => <option key={k} value={k}>{l}</option>)}</select></label>
           </div>
-          {rows.length === 0 ? <Empty>Nothing to do. Tasks appear here when you approve a priority or add one.</Empty> : (
+          {empty ? <Empty>Nothing to do. Tasks appear here when you approve a priority or add one.</Empty> : (
             <div role="tabpanel" className="trows">
               {groups.map(([g, rs]) => (
                 <Fragment key={g || 'all'}>
@@ -46,7 +41,7 @@ export default function Tasks() {
                       <span className="small">{r.team}</span>
                       <span className="small num">{r.dueText}</span>
                       <TaskStatus s={r.status} />
-                      <span className="tr-prog"><span className="small">{r.progress.text}</span><span className="tp-bar"><i style={{ width: `${(100 * r.progress.frac).toFixed(1)}%` }} /></span></span>
+                      <span className="tr-prog"><span className="small">{r.progress.text}</span><span className="tp-bar"><i style={{ width: r.progress.pct }} /></span></span>
                     </button>
                   ))}
                 </Fragment>

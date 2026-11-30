@@ -33,12 +33,20 @@ def activity(ctx: Ctx, t: int) -> list:
 
 # ---------------------------------------------------------------- Tasks page (UX fix 4)
 STATUS = {"todo": "To do", "progress": "In progress", "waitdata": "Waiting for data", "done": "Done", "over": "Overdue"}
+# Icon shown with each status word (brand status icons; "record" is the plain record icon)
+STATUS_ICON = {"todo": "pending", "progress": "low-confidence", "waitdata": "record", "done": "ok", "over": "action"}
 VERB = {"shipped": "handed over", "packed": "packed", "received": "received", "linked": "linked to an order"}
 UNIT = {"orders": ("order", "orders"), "asns": ("delivery", "deliveries"), "cartons": ("carton", "cartons"),
         "days": ("day", "days"), "fwds": ("forwarder", "forwarders")}
 
 
 def status5(ctx: Ctx, x: dict, t: int) -> str:
+    """Task status on the Tasks page. Rules, in order:
+    Done: the twin sees it resolved in the data (manual task: every part ticked).
+    Overdue: not done and past its due time.
+    Waiting for data: every part is ticked but the data does not show the result yet (data-checked tasks only).
+    In progress: some parts are ticked, or the data shows part of the result.
+    To do: nothing ticked and nothing seen in the data yet."""
     s = task_status(ctx, x, t)
     if s["st"] == "done":
         return "done"
@@ -107,10 +115,12 @@ def task_row(ctx: Ctx, x: dict, t: int) -> dict:
     tv = task_view(ctx, x, t)
     can_edit = ctx.can_act() and (x["by"] == ctx.role or can_tick_any(x, ctx.role))
     link = x.get("link")
+    prog = _progress(ctx, x, t)
+    prog["pct"] = f"{100 * prog['frac']:.1f}%"
     return {"id": x["id"], "title": x["action"], "sub": x["title"], "source": "Added by hand" if x["rule"] == "TASK" else x["rule"],
             "isRule": x["rule"] != "TASK", "team": team_names(x["assign"]), "assign": x["assign"],
             "due": x.get("due"), "dueText": f"Due {when(x['due'])}" if x.get("due") is not None else "No due time",
-            "status": {"st": st, "word": STATUS[st]}, "progress": _progress(ctx, x, t),
+            "status": {"st": st, "word": STATUS[st], "icon": STATUS_ICON[st]}, "progress": prog,
             "groups": {"status": STATUS[st], "due": _due_group(ctx, x, t), "team": team_names(x["assign"])},
             "why": x.get("why"), "doer": x.get("doer"), "done": x.get("done"), "note": x.get("note") or "",
             "link": {"kind": link["kind"], "i": link["i"], "label": link["label"]} if link else None,
@@ -125,6 +135,19 @@ def v_tasks(ctx: Ctx, snap: Snap, p: dict) -> dict:
     live.sort(key=lambda x: (rank[status5(ctx, x, t)], x.get("due") if x.get("due") is not None else 10 ** 9, -x["created"]))
     rows = {x["id"]: task_row(ctx, x, t) for x in live}
     is_done = lambda x: rows[x["id"]]["status"]["st"] == "done"
+    order = {"status": [STATUS[k] for k in ("over", "todo", "progress", "waitdata", "done")],
+             "due": ["Overdue", "Due today", "Due later", "No due time"]}
+
+    def grouped(ids: list[str]) -> dict:
+        """For each Group by choice: [[group name, ids], …] in display order (team groups in first-seen order)."""
+        out = {"none": [["", ids]] if ids else []}
+        for by in ("status", "due", "team"):
+            g: dict[str, list[str]] = {}
+            for i in ids:
+                g.setdefault(rows[i]["groups"][by], []).append(i)
+            known = order.get(by, [])
+            out[by] = sorted(([k, v] for k, v in g.items()), key=lambda kv: known.index(kv[0]) if kv[0] in known else len(known))
+        return out
     tabs = [
         ["mine", "Mine", [x["id"] for x in live if todo(ctx, x, role, t)]],
         ["assigned", "I assigned", [x["id"] for x in live if x["by"] == role and not is_done(x)]],
@@ -135,10 +158,8 @@ def v_tasks(ctx: Ctx, snap: Snap, p: dict) -> dict:
     dis = list(reversed([x for x in ctx.store.dismissed if x["created"] <= t]))
     act = activity(ctx, t)
     return {"title": f"Tasks · {ROLES[role]['name']}", "canAct": ctx.can_act(), "hh": hhmm(t), "nAll": len(live),
-            "tabs": [{"k": k, "lab": lab, "n": len(ids), "ids": ids} for k, lab, ids in tabs], "rows": rows,
+            "tabs": [{"k": k, "lab": lab, "n": len(ids), "ids": ids, "grouped": grouped(ids)} for k, lab, ids in tabs], "rows": rows,
             "groupBy": [["none", "No grouping"], ["status", "Status"], ["due", "Due time"], ["team", "Team"]],
-            "groupOrder": {"status": [STATUS[k] for k in ("over", "todo", "progress", "waitdata", "done")],
-                           "due": ["Overdue", "Due today", "Due later", "No due time"]},
             "props": [prop_view(ctx, q, t) for q in props], "showProps": bool(props),
             "activity": act[:80], "nActivity": len(act),
             "dismissed": [{"rule": x["rule"], "head": f"{when(x['created'])} by {ROLES[x['by']]['short']}", "title": x["title"], "reason": x["reason"]} for x in dis]}

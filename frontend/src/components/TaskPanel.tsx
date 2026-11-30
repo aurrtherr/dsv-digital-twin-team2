@@ -3,13 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../ctx';
 import { when } from '../format';
-import { CheckMenu, Icon, StatusIcon } from './common';
+import { CheckMenu, Icon, StatusIcon, type StatusName } from './common';
 import { dueOptions } from './Dialogs';
 
-/** Task status: icon, word and colour together (To do, In progress, Waiting for data, Done, Overdue). */
-export function TaskStatus({ s }: { s: { st: string; word: string } }) {
-  const icon = s.st === 'done' ? <StatusIcon s="ok" /> : s.st === 'over' ? <StatusIcon s="action" /> : s.st === 'progress' ? <StatusIcon s="low-confidence" />
-    : s.st === 'waitdata' ? <Icon n="record" size={16} /> : <StatusIcon s="pending" />;
+/** Task status: icon, word and colour together. The status, word and icon come from the backend (screens/tasks.py). */
+export function TaskStatus({ s }: { s: { st: string; word: string; icon: string } }) {
+  const icon = s.icon === 'record' ? <Icon n="record" size={16} /> : <StatusIcon s={s.icon as StatusName} />;
   return <span className={`tst tst-${s.st}`}>{icon} {s.word}</span>;
 }
 
@@ -39,7 +38,7 @@ export function TaskPanel({ row, onClose }: { row: any; onClose: () => void }) {
         <span>{row.dueText}</span>
         <span>{row.team}</span>
       </div>
-      <div className="tp-prog"><span className="tp-bar"><i style={{ width: `${(100 * row.progress.frac).toFixed(1)}%` }} /></span><span className="small">{row.progress.text}</span></div>
+      <div className="tp-prog"><span className="tp-bar"><i style={{ width: row.progress.pct }} /></span><span className="small">{row.progress.text}</span></div>
       {(row.why || row.doer || row.note || row.link) && (
         <dl className="kv tp-text">
           {row.why && <><dt>Why</dt><dd>{row.why}</dd></>}
