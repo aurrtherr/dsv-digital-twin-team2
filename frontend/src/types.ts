@@ -71,6 +71,8 @@ export interface GoalBar {
   lab: string; unit: string; better: 'up' | 'down'; st: 'ok' | 'watch' | 'act' | 'info'; word: string; sentence: string; note: string;
   now: number | null; target: number | null; proj: number | null; lo: number | null; hi: number | null;
   nowText: string; targetText: string; projText: string; scaleText: [string, string];
+  statusText: string;   // "On track: heading for 76% by midnight (target 70%)" (UX fix 2b)
+  nowWhat: string; targetWhat: string; projWhat: string;   // words after each value, e.g. "handed over so far"
 }
 export interface OtherRow { rule: string; sevCls: string; sevLab: string; title: string; ownerShort: string; ownerName: string }
 export interface PageCards { title: string; n: number; sub: string; mine: Card[]; rest: OtherRow[] }
