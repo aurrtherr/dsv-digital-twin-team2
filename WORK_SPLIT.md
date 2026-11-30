@@ -61,5 +61,6 @@ Status: *To do*, *Doing*, *Done*, *Waiting for DSV* (cannot finish until DSV ans
 | I18 | Run the app from a fresh clone (`npm install`, `uvicorn`) and fix any install or type errors | F16 | Not yet tested with a real install | | To do |
 | I19 | Put the demo online (frontend on GitHub Pages via `.github/workflows/pages.yml`, backend on Render via `render.yaml`) | F16 | Team decision; check data privacy with Prof. Xu | aurrtherr | Doing |
 | I20 | Match the screens to the Figma design: spacing, colours, wording | F15 | W10 Figma prototype | | To do |
+| I21 | Make the "This week's checks" table on Data checks follow the timeline | F9, F14 | Esther confirmed the table should change with the timeline (30 Nov) | alicia | Done |
 
 Add new rows at the bottom with the next number (I21, I22, …) and the feature they belong to.
