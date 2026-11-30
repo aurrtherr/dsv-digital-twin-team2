@@ -124,11 +124,15 @@ def test_priorities_goal_and_packing_per_role(store, monkeypatch):
         d = svc.frame(FRI_0900, None, role, "priorities", {})["data"]
         g = d["goal"]
         assert g["now"] is not None and g["target"] is not None and g["proj"] is not None, role
+        assert g["nowWhat"] and g["targetWhat"] and g["projWhat"], role   # every value says what it counts
         seen.add(g["lab"])
         assert (d["packing"] is not None) == (role in ("plan", "out")), role
         affected = [c["nIds"] for grp in d["groups"] for c in grp["cards"] if grp["k"] == "now"]
         assert affected == sorted(affected, reverse=True), role   # ranked by orders or deliveries affected
     assert len(seen) == 5
+    out = svc.frame(FRI_0900, None, "out", "priorities", {})["data"]["goal"]
+    assert (out["nowText"], out["nowWhat"]) == ("3%", "handed over so far")
+    assert "3% handed over so far" in out["sentence"] and "now 3%" not in out["sentence"]
     assert "atrisk" not in [v for g in svc.meta()["navGroups"] for v in g[2]]
 
 
@@ -221,3 +225,32 @@ def test_task_status_five_words_from_backend(store, monkeypatch):
         assert d["rows"][i]["status"] == {"st": st, "word": word, "icon": icon}, word
     by_status = next(tb for tb in d["tabs"] if tb["k"] == "open")["grouped"]["status"]
     assert [g for g, _ in by_status] == ["Overdue", "To do", "In progress", "Waiting for data"]
+
+
+def test_goal_status_three_states_and_lower_is_better():
+    """UX fix 2b: On track / At risk / Behind from the projection, the target and the at-risk margin (default 5 points)."""
+    from app.screens.priorities import goal_status
+    from app.state import CFG_DEF
+    m = CFG_DEF["atRisk"]
+    assert m == 5
+    assert goal_status(76, 70, "up", m, "by 18:00")["text"] == "On track: heading for 76% by 18:00 (target 70%)"
+    assert goal_status(68, 70, "up", m, "by 18:00")["text"] == "At risk: heading for 68%, 2 points short of 70%"
+    assert goal_status(61, 70, "up", m, "by 18:00")["text"] == "Behind: heading for 61%, 9 points short of 70%"
+    assert [goal_status(p, 70, "up", m, "")["st"] for p in (70, 65, 64.4)] == ["ok", "watch", "act"]   # margin edge, rounded
+    issues = ("open issue", "open issues")
+    s = goal_status(36, 0, "down", m, "by 18:00", issues)
+    assert (s["st"], s["text"]) == ("act", "Behind: heading for 36 open issues by 18:00 (target 0)")
+    assert goal_status(4, 0, "down", m, "by 18:00", issues)["st"] == "watch"   # count goal: 5 items when 10% of target is smaller
+    assert goal_status(0, 0, "down", m, "by 18:00", issues)["text"] == "On track: heading for 0 open issues by 18:00 (target 0)"
+    assert goal_status(108, 100, "down", m, "", issues)["st"] == "watch" and goal_status(111, 100, "down", m, "", issues)["st"] == "act"  # 10% of 100
+
+
+def test_at_risk_margin_is_a_manager_limit(store, monkeypatch):
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    with pytest.raises(svc.ActionError):
+        svc.save_cfg(FRI_0900, "out", {"atRisk": 10})
+    svc.save_cfg(FRI_0900, "mgr", {"atRisk": 10})
+    g = svc.frame(FRI_0900, None, "out", "priorities", {})["data"]["goal"]
+    assert g["statusText"].split(":")[0] in ("On track", "At risk", "Behind")
+    rows = {r["k"]: r for r in svc.frame(FRI_0900, None, "mgr", "settings", {})["data"]["rows"]}
+    assert rows["atRisk"]["value"] == 10 and rows["atRisk"]["def"] == 5 and rows["atRisk"]["changed"]

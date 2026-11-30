@@ -27,45 +27,70 @@ def _pct(x: float | None) -> str:
     return "–" if x is None else f"{to_fixed(x, 0)}%"
 
 
-def _bar(lab: str, now, target, proj, unit: str, better: str, now_text: str, target_text: str, proj_text: str,
-         sentence: str, note: str, mx: float = 100, lo=None, hi=None) -> dict:
-    """Bullet graph spec. Positions are 0–100 along the scale so the frontend only lays them out."""
-    pos = lambda v: None if v is None else max(0.0, min(100.0, 100 * v / mx)) if mx else 0.0
+def goal_status(proj, target, better: str, margin_setting: float, by: str, count: tuple[str, str] | None = None) -> dict:
+    """Status of a goal from its projection (UX fix 2b).
+    On track: the projection meets the target. At risk: it misses by no more than the margin. Behind: it misses by more.
+    Margin: the at-risk setting in points for % goals; for count goals 10% of the target or the setting in items,
+    whichever is larger. count = (one, many) unit words for count goals (None for % goals).
+    The status is judged on the rounded projection, so the sentence and the status always agree."""
     if proj is None:
-        st = "info"
-    elif better == "up":
-        st = "ok" if proj >= target else "watch" if proj >= target - 10 else "act"
+        return {"st": "info", "word": "No projection yet", "text": "No projection yet"}
+    pr, tg = round(proj), target
+    miss = (tg - pr) if better == "up" else (pr - tg)
+    margin = margin_setting if count is None else max(0.1 * tg, margin_setting)
+    st = "ok" if miss <= 0 else "watch" if miss <= margin else "act"
+    word = {"ok": "On track", "watch": "At risk", "act": "Behind"}[st]
+    when = f" {by}" if by else ""
+    if count is not None:
+        text = f"{word}: heading for {fmt(pr)} {count[0] if pr == 1 else count[1]}{when} (target {fmt(tg)})"
+    elif st == "ok":
+        text = f"{word}: heading for {pr}%{when} (target {js_num(tg)}%)"
     else:
-        st = "ok" if proj <= target else "watch"
-    word = {"ok": "On course", "watch": "Watch", "act": "Off course", "info": "No projection yet"}[st]
-    return {"lab": lab, "unit": unit, "better": better, "st": st, "word": word, "sentence": sentence, "note": note,
+        text = f"{word}: heading for {pr}%, {miss} point{'s' if miss != 1 else ''} short of {js_num(tg)}%"
+    return {"st": st, "word": word, "text": text}
+
+
+def _bar(lab: str, now, target, proj, unit: str, better: str, now_text: str, target_text: str, proj_text: str,
+         sentence: str, note: str, mx: float = 100, lo=None, hi=None, what: tuple[str, str, str] = ("", "", ""),
+         margin: float = 5, by: str = "", count: tuple[str, str] | None = None) -> dict:
+    """Bullet graph spec. Positions are 0–100 along the scale so the frontend only lays them out.
+    what = the words after each value (now, target, projection), so "3%" reads "3% handed over so far".
+    by = when the projection is for ("by 18:00"); the status sentence is added to the end of sentence."""
+    pos = lambda v: None if v is None else max(0.0, min(100.0, 100 * v / mx)) if mx else 0.0
+    gs = goal_status(proj, target, better, margin, by, count)
+    st, word = gs["st"], gs["word"]
+    return {"lab": lab, "unit": unit, "better": better, "st": st, "word": word, "statusText": gs["text"],
+            "sentence": f"{sentence} · {gs['text']}", "note": note,
             "now": pos(now), "target": pos(target), "proj": pos(proj), "lo": pos(lo), "hi": pos(hi),
-            "nowText": now_text, "targetText": target_text, "projText": proj_text, "scaleText": [f"0{unit}", f"{js_num(mx)}{unit}"]}
+            "nowText": now_text, "targetText": target_text, "projText": proj_text,
+            "nowWhat": what[0], "targetWhat": what[1], "projWhat": what[2], "scaleText": [f"0{unit}", f"{js_num(mx)}{unit}"]}
 
 
 def goal_bar(ctx: Ctx, snap: Snap) -> dict:
     D, cfg, role, t, day = ctx.D, ctx.cfg, ctx.role, snap.t, snap.day
     cut_t, mid_t = day * 1440 + cfg["cut"] * 60, (day + 1) * 1440
     target_ot = cfg["ontime"]
+    m = cfg["atRisk"]     # at-risk margin (Settings)
     if role == "out":
+        w = ("handed over so far", "on time", "on time by midnight")
         o = project(ctx, snap, mid_t)["ontime"]
         if not o:
             return _bar(GOALS[role], None, target_ot, None, "%", "up", "–", _pct(target_ot), "–",
                         f"Hand over {js_num(target_ot)}% of today’s orders on their planned day",
-                        "Fewer than 100 orders are planned for today, so there is no on-time share to track.")
+                        "Fewer than 100 orders are planned for today, so there is no on-time share to track.", what=w, margin=m)
         now = 100 * o["shipped"] / o["N"]
         pj = o["mid"]
         return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), _pct(target_ot), _pct(pj),
-                    f"Hand over {js_num(target_ot)}% of today’s orders on their planned day · now {_pct(now)} · on course for {_pct(pj)} by midnight",
+                    f"Hand over {js_num(target_ot)}% of today’s orders on their planned day · {_pct(now)} handed over so far",
                     f"{fmt(o['shipped'])} of {fmt(o['N'])} orders planned today have left. The projection uses this week’s pace at this hour"
                     + (f" (range {_pct(o['mn'])}–{_pct(o['mx'])})." if o["mn"] is not None else "."),
-                    lo=o["mn"], hi=o["mx"])
+                    lo=o["mn"], hi=o["mx"], what=w, margin=m, by="by midnight")
     if role == "plan":
         due, npk = len(snap.due), len(snap.notPacked)
         now = 100 * (due - npk) / due if due else 100.0
         chk = day * 1440 + 720
         if t >= chk:
-            pj, when_txt = now, "the 12:00 check has passed"
+            pj, when_txt = now, "at the 12:00 check"
         else:
             rs = []      # on earlier days: not packed at 12:00 ÷ not packed at this hour (same idea as engine.ratio_est)
             for d in range(16, day):
@@ -80,10 +105,11 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
                 pj = None
             when_txt = "by 12:00"
         return _bar(GOALS[role], now, 100, pj, "%", "up", _pct(now), "100%", _pct(pj),
-                    f"Pack every order due today before the 12:00 check · now {_pct(now)} packed · on course for {_pct(pj)} {when_txt}",
+                    f"Pack every order due today before the 12:00 check · {_pct(now)} packed so far",
                     f"{fmt(due - npk)} of {fmt(due)} orders due today are packed; {fmt(npk)} still to pack. "
                     + ("The projection uses how packing went between this hour and 12:00 on earlier days this week." if pj is not None and t < chk
-                       else "No earlier day to judge the pace yet." if pj is None else ""))
+                       else "No earlier day to judge the pace yet." if pj is None else ""),
+                    what=("packed so far", "packed", f"packed {when_txt}"), margin=m, by=when_txt)
     if role == "in":
         T = cut_t if t < cut_t else mid_t
         rec = [i for i in range(len(D.asns)) if D.a_has_dock[i] and D.a_has_gr[i] and int(D.a_gr[i]) // 1440 == day
@@ -95,9 +121,10 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
         pj = 100 * (ok + safe) / (len(rec) + len(act)) if rec or act else None
         at = hhmm(T) if T < mid_t else "midnight"
         return _bar(GOALS[role], now, 90, pj, "%", "up", _pct(now), "90%", _pct(pj),
-                    f"Receive 90% of deliveries within their usual time · today {_pct(now)} · on course for {_pct(pj)} by {at}",
+                    f"Receive 90% of deliveries within their usual time · {_pct(now)} within usual time so far today",
                     f"{ok} of {len(rec)} deliveries received today were within their usual time. Of the {len(act)} now at the dock, "
-                    f"{len(act) - safe} will be over it by {at} unless received first. Usual time = 90% of that type finish within it.")
+                    f"{len(act) - safe} will be over it by {at} unless received first. Usual time = 90% of that type finish within it.",
+                    what=("within usual time so far today", "within usual time", f"within usual time by {at}"), margin=m, by=f"by {at}")
     if role == "mgr":
         n = ok = 0
         for y in WEEK:
@@ -111,8 +138,9 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
         else:
             pj = now
         return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), _pct(target_ot), _pct(pj),
-                    f"This week’s on-time share against the {js_num(target_ot)}% target · so far {_pct(now)} · on course for {_pct(pj)} with today",
-                    f"{fmt(ok)} of {fmt(n)} orders planned on earlier weekdays left on their planned day. Today is added from its projection.")
+                    f"This week’s on-time share against the {js_num(target_ot)}% target · {_pct(now)} on time so far this week",
+                    f"{fmt(ok)} of {fmt(n)} orders planned on earlier weekdays left on their planned day. Today is added from its projection.",
+                    what=("on time so far this week", "on time this week", "on time this week with today"), margin=m, by="this week")
     # data owner: suspect records not yet labelled (a task covers them once it is approved)
     K = kpi_fns(ctx)
     early = [i for i in snap.open if D.o_has_plan[i] and D.o_planned[i] < day_of(int(D.o_created[i]))]
@@ -120,11 +148,13 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
     open_n = (len(set(snap.noPlan) - ctx.covered("DQ-02", t)) + len(set(early) - ctx.covered("DQ-01", t))
               + len(set(stuck) - ctx.covered("DQ-03", t)))
     tot = K["noPlan"](snap) + K["early"](snap) + K["stuck"](snap)
+    dq_by = f"by {hhmm(cut_t)}" if t < cut_t else "by midnight"
     mx = max(10, tot) * 1.25
     return _bar(GOALS[role], open_n, 0, open_n, "", "down", fmt(open_n), "0", fmt(open_n),
-                f"Label every record with a data issue · {fmt(open_n)} open · {fmt(open_n)} at {js_num(cfg['cut'])}:00 if none are labelled",
+                f"Label every record with a data issue · {fmt(open_n)} not yet labelled",
                 f"{fmt(tot)} records look wrong now; {fmt(tot - open_n)} are already in a labelling task. Records only clear when they are labelled.",
-                mx=mx)
+                mx=mx, what=("not yet labelled", "not labelled", f"not labelled {dq_by} if none are labelled"),
+                margin=m, by=dq_by, count=("open issue", "open issues"))
 
 
 def _my_rules(role: str) -> list[list[str]]:

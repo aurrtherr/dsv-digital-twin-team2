@@ -127,7 +127,7 @@ The Dashboard is for seeing, Priorities for deciding, Tasks for doing and checki
 **Change.**
 
 1. Add a page "Priorities" and open it by default after login and after a role switch.
-2. At the top, a goal bar: the role's goal for today as a bullet graph \[2\] with the current value, the target and the projection to the cut-off. Example for the outbound supervisor: "Hand over 70% of today's orders on their planned day · now \[current\] · on course for \[projection\] by 18:00".
+2. At the top, a goal bar: the role's goal for today as a bullet graph \[2\] with the current value, the target and the projection to the cut-off. Example for the outbound supervisor: "Hand over 70% of today's orders on their planned day · now \[current\]", then a status in words with the projection: "✓ On track: heading for 76% by 18:00 (target 70%)", "● At risk: heading for 68%, 2 points short of 70%" or "▲ Behind: heading for 61%, 9 points short of 70%". At risk = within 5 points of the target (a setting the operations manager can change).
 3. Under it, three groups of short cards (Fix 3), ranked by orders or deliveries affected: **Act now**, **Coming up today** (with the time it becomes a problem), **Waiting on others** (proposals). A collapsed line closes the list: "On track: 4 checks need nothing from you".
 4. Each card has one main action. Approving moves it to Tasks and shows "Added to Tasks · Undo". This answers P1's naming point: the page lists what to act on, and only approved work is called a task.
 5. Fold today's Packing priorities into this page for the planner (as their main list) and the outbound supervisor (under Coming up). Remove Packing priorities from the sidebar.

@@ -208,9 +208,9 @@ export function BulletGraph({ g }: { g: GoalBar }) {
         {g.proj != null && <span className="bullet-proj" style={{ left: at(g.proj) }} />}
       </div>
       <div className="bullet-key">
-        <span><i className="k-now" aria-hidden="true" />Now <b className="num">{g.nowText}</b></span>
-        <span><i className="k-target" aria-hidden="true" />Target <b className="num">{g.targetText}</b></span>
-        <span><i className="k-proj" aria-hidden="true" />Projected <b className="num">{g.projText}</b></span>
+        <span><i className="k-now" aria-hidden="true" /><b className="num">{g.nowText}</b> {g.nowWhat}</span>
+        <span><i className="k-target" aria-hidden="true" />Target <b className="num">{g.targetText}</b> {g.targetWhat}</span>
+        <span><i className="k-proj" aria-hidden="true" />Projected <b className="num">{g.projText}</b> {g.projWhat}</span>
       </div>
     </div>
   );

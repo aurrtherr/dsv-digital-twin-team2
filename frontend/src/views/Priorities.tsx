@@ -13,7 +13,7 @@ function Goal({ g }: { g: GoalBar }) {
     <section className="panel goal" aria-label="Today’s goal">
       <div className="goal-head">
         <h2>{g.lab}</h2>
-        <span className={`stat ${g.st === 'info' ? 'info' : g.st}`}>{g.st !== 'info' && <StatusIcon s={ST_ICON[g.st]} />} {g.word}</span>
+        <span className={`stat ${g.st === 'info' ? 'info' : g.st}`}>{g.st !== 'info' && <StatusIcon s={ST_ICON[g.st]} />} {g.statusText}</span>
       </div>
       <BulletGraph g={g} />
       <p className="muted small goal-note">{g.note}</p>
