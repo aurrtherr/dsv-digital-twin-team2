@@ -3,8 +3,51 @@
 from __future__ import annotations
 
 from ..engine import Ctx, group_by, Snap, task_status
-from ..fmt import fmt, hhmm
+from ..fmt import fmt, hhmm, pct, to_fixed
 from .common import hbars, order_table, page_cards, page_kpis, proj_panel, R
+
+
+# I7: forwarder × country matrix of overdue orders (open and past their planned day)
+MX_FWD, MX_CTRY = 10, 8
+
+
+def overdue_matrix(D, past, sel_k: str | None) -> dict | None:
+    """Top forwarders by top countries; the rest go into "Other" so every total adds up to all overdue orders.
+
+    A cell's key is the lane key used by the group table ("country|forwarder"), so a click opens that lane."""
+    if not len(past):
+        return None
+    cells = {k: len(v) for k, v in group_by(past, lambda i: (int(D.o_fwd[i]), int(D.o_country[i])))}
+    f_all = [(f, len(v)) for f, v in group_by(past, lambda i: int(D.o_fwd[i]))]
+    c_all = [(c, len(v)) for c, v in group_by(past, lambda i: int(D.o_country[i]))]
+    fs, cs = [f for f, _ in f_all[:MX_FWD]], [c for c, _ in c_all[:MX_CTRY]]
+    f_rest, c_rest = [f for f, _ in f_all[MX_FWD:]], [c for c, _ in c_all[MX_CTRY:]]
+    mx, total = max(cells.values()), len(past)
+
+    def row(lab, group, link):
+        n_of = lambda ccs: sum(cells.get((f, c), 0) for f in group for c in ccs)
+        out = []
+        for c in cs:
+            n = n_of([c])
+            k = f"{c}|{group[0]}" if link and n else None
+            # square root, so one very large lane does not wash out the others
+            out.append({"k": k, "text": fmt(n) if n else None, "shade": round(45 * (n / mx) ** 0.5, 1) if k else 0,
+                        "sel": k is not None and k == sel_k,
+                        "tip": f"{lab} · {D.countries[c]}: {fmt(n)} overdue, {to_fixed(pct(n, total), 1)}% of all overdue" if n else ""})
+        o = n_of(c_rest)
+        return {"lab": lab, "cells": out, "other": fmt(o) if o else None, "total": fmt(n_of(cs) + o)}
+
+    rows = [row(D.fwds[f], [f], True) for f in fs]
+    if f_rest:
+        rows.append(row(f"Other ({len(f_rest)})", f_rest, False))
+    (top_f, top_c), top_n = max(cells.items(), key=lambda kv: kv[1])
+    shown = sum(cells.get((f, c), 0) for f in fs for c in cs)
+    return {"cols": [D.countries[c] for c in cs], "otherCol": f"Other ({len(c_rest)})" if c_rest else None, "rows": rows,
+            "colTotals": [fmt(n) for _, n in c_all[:MX_CTRY]], "otherTotal": fmt(sum(n for _, n in c_all[MX_CTRY:])), "total": fmt(total),
+            "sub": R((f"{D.countries[top_c]} · {D.fwds[top_f]}", True),
+                     f" is the largest cell: {fmt(top_n)} of {fmt(total)} overdue orders ({to_fixed(pct(top_n, total), 1)}%)."),
+            "note": f"The named forwarders and countries cover {fmt(shown)} of {fmt(total)} overdue orders; the rest are in Other, so every total adds up. "
+                    "Stronger red = more orders. A count, not a late rate: a busy lane can be large without being worse."}
 
 
 def v_outbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
@@ -48,6 +91,7 @@ def v_outbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
         "groupsNote": f"Top {len(top)} of {fmt(len(rows))} groups. “Not packed” = due today with cartons still to pack.",
         "sel": {"lab": sel["lab"], "open": fmt(sel["open"]), "table": order_table(ctx, sel["ids"], t, cap, "cf" if by == "lane" else "f" if by == "fwd" else "c"),
                 "moreBtn": ("more" if min(60, len(sel["ids"])) - cap > 0 else "fewer") if len(sel["ids"]) > cap else None} if sel else None,
+        "matrix": overdue_matrix(D, snap.past, sel["k"] if sel else None),
         "cards": page_cards(ctx, snap, lambda c: c["rule"].startswith("OUT"), "Outbound cards"),
         "foot": f"{fmt(len(snap.noPlan))} open orders with no planned date are left out of past-due and due-today counts (DQ-02).",
     }
