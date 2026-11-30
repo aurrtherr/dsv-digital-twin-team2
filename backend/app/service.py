@@ -16,13 +16,13 @@ from .screens import (TL_NEXT, TL_PAST, VIEWS, asn_detail, lookup, order_detail,
 
 NAV_GROUPS = [
     ["home", "Home", ["shift", "atrisk", "tasks"]],
-    ["floor", "Floor", ["outbound", "inbound", "trace"]],
+    ["floor", "Floor", ["outbound", "inbound", "trace", "activity"]],
     ["analyse", "Analyse", ["trends", "whatif"]],
     ["setup", "Data & rules", ["checks", "rules", "settings"]],
 ]
 VIEW_NAMES = [["shift", "Operations overview"], ["atrisk", "Packing priorities"], ["outbound", "Outbound"], ["inbound", "Inbound"],
               ["trace", "Milkrun trace"], ["trends", "Trends"], ["whatif", "What-if"], ["checks", "Data checks"], ["rules", "Rules"],
-              ["settings", "Settings"], ["tasks", "Tasks"]]
+              ["settings", "Settings"], ["tasks", "Tasks"], ["activity", "Recent activity"]]
 PROJ_VIEWS = ["shift", "atrisk", "outbound", "inbound", "trends"]
 
 

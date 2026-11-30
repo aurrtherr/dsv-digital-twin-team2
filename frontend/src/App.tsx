@@ -19,17 +19,18 @@ import Rules from './views/Rules';
 import AtRisk from './views/AtRisk';
 import Settings from './views/Settings';
 import Tasks from './views/Tasks';
+import Activity from './views/Activity';
 
 const SCREENS: Record<string, () => ReactElement> = {
   shift: Shift, outbound: Outbound, inbound: Inbound, trace: Trace, trends: Trends, whatif: WhatIf,
-  checks: Checks, rules: Rules, atrisk: AtRisk, settings: Settings, tasks: Tasks,
+  checks: Checks, rules: Rules, atrisk: AtRisk, settings: Settings, tasks: Tasks, activity: Activity,
 };
 
 // UI preferences stay in this browser. Tasks, decisions and limits live on the backend.
 const KEY = 'whtwin.ui.v1';
 const DEFAULT_UI: UiState = {
   t: 20 * 1440 + 540, at: null, role: 'out', view: 'shift', theme: null, tlPast: 'yday', tlNext: 'mid', protoHidden: false,
-  navOpen: {}, othersOpen: false, obBy: 'lane', obSel: null, obCap: 15, arSel: null, traceQ: '0000031762', trWk: false, wi: 20,
+  navOpen: {}, othersOpen: false, obBy: 'lane', obSel: null, obCap: 15, arSel: null, traceQ: '0000031762', trWk: false, wi: 20, acH: 3,
 };
 const loadUi = (): UiState => { try { return { ...DEFAULT_UI, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return DEFAULT_UI; } };
 // Demo log-in: who is signed in on this browser (see backend/app/demo_users.py).
@@ -62,11 +63,11 @@ export default function App() {
   useEffect(() => {
     const ac = new AbortController();
     api.frame({ t: ui.t, at: ui.at, role: ui.role, view: ui.view, obBy: ui.obBy, obSel: ui.obSel, obCap: ui.obCap, arSel: ui.arSel,
-      traceQ: ui.traceQ, trWk: ui.trWk, wi: ui.wi, tlPast: ui.tlPast, tlNext: ui.tlNext }, ac.signal)
+      traceQ: ui.traceQ, trWk: ui.trWk, wi: ui.wi, acH: ui.acH, tlPast: ui.tlPast, tlNext: ui.tlNext }, ac.signal)
       .then(f => { setFrame(f); setErr(''); })
       .catch(e => { if (e.name !== 'AbortError') setErr(String(e.message || e)); });
     return () => ac.abort();
-  }, [ui.t, ui.at, ui.role, ui.view, ui.obBy, ui.obSel, ui.obCap, ui.arSel, ui.traceQ, ui.trWk, ui.tlPast, ui.tlNext, rev, ui.view === 'whatif' ? 0 : ui.wi]);
+  }, [ui.t, ui.at, ui.role, ui.view, ui.obBy, ui.obSel, ui.obCap, ui.arSel, ui.traceQ, ui.trWk, ui.acH, ui.tlPast, ui.tlNext, rev, ui.view === 'whatif' ? 0 : ui.wi]);
 
   const showToast = useCallback((msg: string | null, undo: Record<string, unknown> | null = null) => {
     if (!msg) return;

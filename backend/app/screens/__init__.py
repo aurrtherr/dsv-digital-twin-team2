@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Callable
 
 from ..engine import Ctx, Snap
+from .activity import v_activity
 from .atrisk import v_atrisk
 from .checks import v_checks
 from .details import asn_detail, lookup, order_detail
@@ -33,7 +34,7 @@ from .whatif import v_whatif, whatif
 
 VIEWS: dict[str, Callable[[Ctx, Snap, dict], dict]] = {
     "shift": v_shift, "atrisk": v_atrisk, "outbound": v_outbound, "inbound": v_inbound, "trace": v_trace, "trends": v_trends,
-    "whatif": v_whatif, "checks": v_checks, "rules": v_rules, "settings": v_settings, "tasks": v_tasks,
+    "whatif": v_whatif, "checks": v_checks, "rules": v_rules, "settings": v_settings, "tasks": v_tasks, "activity": v_activity,
 }
 
 __all__ = ["VIEWS", "RULES", "TL_NEXT", "TL_PAST", "asn_detail", "lookup", "order_detail", "timeline", "tl_window", "whatif"]
