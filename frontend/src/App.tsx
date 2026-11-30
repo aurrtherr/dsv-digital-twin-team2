@@ -9,7 +9,7 @@ import { WakeUp } from './components/WakeUp';
 import { Icon, Scene } from './components/common';
 // Header is navy (--header) in both themes, so it always uses the white mark (brand rule).
 const MARK = new URL('./assets/brand/logo/dymos-mark-white.svg', import.meta.url).href;
-// LOGIN-OFF (turned off while developing; search LOGIN-OFF to turn back on): import { Login, type User } from './components/Login';
+import { Login, type User } from './components/Login';
 import { ApproveDialog, AsnDialog, DismissDialog, EarlierDialog, NewTaskDialog, OrderDialog, RangeDialog } from './components/Dialogs';
 import Shift from './views/Shift';
 import Outbound from './views/Outbound';
@@ -36,10 +36,12 @@ const DEFAULT_UI: UiState = {
   navOpen: {}, othersOpen: false, obBy: 'lane', obSel: null, obCap: 15, arSel: null, traceQ: '0000031762', trWk: false, wi: 20, acH: 3,
 };
 const loadUi = (): UiState => { try { return { ...DEFAULT_UI, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return DEFAULT_UI; } };
-// Demo log-in: who is signed in on this browser (see backend/app/demo_users.py).
-// LOGIN-OFF: const USER_KEY = 'whtwin.user.v1';
-// LOGIN-OFF: const loadUser = (): User | null => { try { return JSON.parse(localStorage.getItem(USER_KEY) || 'null'); } catch { return null; } };
-// LOGIN-OFF: const saveUser = (u: User | null) => { try { if (u) localStorage.setItem(USER_KEY, JSON.stringify(u)); else localStorage.removeItem(USER_KEY); } catch { /* storage off */ } };
+// Prototype log-in: the role chosen on this browser (no sign-in; see components/Login.tsx).
+const USER_KEY = 'whtwin.user.v1';
+const LAST_KEY = 'whtwin.lastRole.v1';   // shown as "Last used" on the role page
+const loadUser = (): User | null => { try { return JSON.parse(localStorage.getItem(USER_KEY) || 'null'); } catch { return null; } };
+const saveUser = (u: User | null) => { try { if (u) { localStorage.setItem(USER_KEY, JSON.stringify(u)); localStorage.setItem(LAST_KEY, u.role); } else localStorage.removeItem(USER_KEY); } catch { /* storage off */ } };
+const lastRole = (): string | undefined => { try { return localStorage.getItem(LAST_KEY) || undefined; } catch { return undefined; } };
 
 type Dlg =
   | { kind: 'approve'; c: Card } | { kind: 'dismiss'; c: Card } | { kind: 'task' } | { kind: 'earlier' } | { kind: 'range' }
@@ -50,7 +52,9 @@ export default function App() {
   const [frame, setFrame] = useState<Frame | null>(null);
   const [err, setErr] = useState<string>('');
   const [ui, setUi] = useState<UiState>(loadUi);
-  // LOGIN-OFF: const [user, setUser] = useState<User | null>(loadUser);
+  const [user, setUser] = useState<User | null>(loadUser);
+  // The role always follows the role picked on the log-in page
+  useEffect(() => { if (user && ui.role !== user.role) setUi(u => ({ ...u, role: user.role })); }, [user, ui.role]);
   const [rev, setRev] = useState(0); // bump to refetch after an action
   const [dlg, setDlg] = useState<Dlg>(null);
   const [toast, setToast] = useState<{ msg: string; undo: Record<string, unknown> | null } | null>(null);
@@ -131,8 +135,8 @@ export default function App() {
     };
   }, [meta, frame, ui, set, act, showToast]);
 
-  // LOGIN-OFF: if (!user) return <Login onLogin={u => { saveUser(u); setUser(u); setToast(null); set({ role: u.role, view: 'shift', at: null }); }} />;
-  // LOGIN-OFF: const logout = () => { saveUser(null); setUser(null); setDlg(null); setToast(null); };
+  if (!user) return <Login last={lastRole()} onLogin={u => { saveUser(u); setUser(u); setToast(null); set({ role: u.role, view: 'shift', at: null }); }} />;
+  const logout = () => { saveUser(null); setUser(null); setDlg(null); setToast(null); };
   const retry = () => { setErr(''); api.meta().then(setMeta).catch(e => setErr(String(e.message || e))); setRev(x => x + 1); };
   if (err && !frame) return (
     <main className="offline"><div className="offline-box">
@@ -162,9 +166,6 @@ export default function App() {
       <section className="proto" id="proto" aria-label="Prototype controls">
         <div className="proto-in" hidden={ui.protoHidden}>
           <div className="proto-row"><span className="proto-lab">Prototype controls <span className="muted">· not part of the product</span></span>
-            <div className="roles" role="group" aria-label="View the twin as">
-              {Object.entries(meta.roles).map(([k, r]) => <button key={k} type="button" aria-pressed={ui.role === k} onClick={() => { setToast(null); set({ role: k }); }}>{r.name}</button>)}
-            </div>
             <button className="theme-btn" type="button" aria-pressed={isDark} onClick={() => set({ theme: isDark ? 'light' : 'dark' })}>{isDark ? 'Light mode' : 'Dark mode'}</button>
             <button className="theme-btn" type="button" aria-expanded="true" onClick={() => set({ protoHidden: true })}>Hide</button>
           </div>
@@ -182,9 +183,7 @@ export default function App() {
 
       <header className="top">
         <div className="top-row">
-          {/* LOGIN-OFF: when turning login back on, delete the next line and uncomment the one after it.
-          <div className="brand"><img className="mark" src={MARK} width={32} height={32} alt="" /><div className="brand-txt"><b>Dymos</b><span>{user.name} · {meta.roles[frame.role].name} · Singapore · <button type="button" className="tl-btn" onClick={logout}>Log out</button></span></div></div> */}
-          <div className="brand"><img className="mark" src={MARK} width={32} height={32} alt="" /><div className="brand-txt"><b>Dymos</b><span>{meta.roles[frame.role].name} · Singapore</span></div></div>
+          <div className="brand"><img className="mark" src={MARK} width={32} height={32} alt="" /><div className="brand-txt"><b>Dymos</b><span>{meta.roles[frame.role].name} · Singapore · <button type="button" className="tl-btn" onClick={logout}>Log out</button></span></div></div>
           <div className="tl-head">
             <span className={`tl-mode ${mode}`}>{mode === 'past' ? 'Past · read only' : mode === 'next' ? 'Projection' : 'Now'}</span>
             <span className="tl-time num">{when(vt)}{vt < frame.timeline.w0 ? ' (earlier)' : ''}</span>
@@ -216,7 +215,7 @@ export default function App() {
             );
           })}
           <div className="side-note">Tasks and decisions are saved on the twin backend.<br />
-            <button type="button" onClick={() => { if (confirm('Reset the demo? This deletes all tasks, decisions and limit changes on the backend.')) api.act('reset', {}).then(() => { set({ t: DEFAULT_UI.t, at: null, role: 'out', view: 'shift' }); setRev(x => x + 1); }); }}>Reset demo</button></div>
+            <button type="button" onClick={() => { if (confirm('Reset the demo? This deletes all tasks, decisions and limit changes on the backend.')) api.act('reset', {}).then(() => { set({ t: DEFAULT_UI.t, at: null, view: 'shift' }); setRev(x => x + 1); }); }}>Reset demo</button></div>
         </nav>
         <main id="main">
           <div className="mobile-nav" aria-label="Screens">{meta.views.map(v => <Fragment key={v[0]}>{navItem(v)}</Fragment>)}</div>
