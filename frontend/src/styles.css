@@ -382,3 +382,19 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
 .pack{margin-top:12px}
 .pk-track{flex:1;height:10px;background:var(--due-soft);border-radius:5px;display:block;overflow:hidden}
 .pk-track span{display:block;height:10px;background:var(--ok)}
+
+/* Short cards (UX fix 3): four lines when collapsed; "Details" opens the rest */
+.card{padding:10px 16px}
+.card-title{display:flex;align-items:center;gap:8px;margin:0;font-size:var(--fs-base);font-weight:600;line-height:1.3}
+.card-title span,.card-reason,.card .act,.card-meta{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .card-reason{margin:2px 0 0;color:var(--muted);font-size:var(--fs-sm);line-height:1.3}
+.card .act{margin-top:2px;line-height:1.3}
+.card-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:4px}
+.card-meta{flex:1 1 0;font-size:var(--fs-sm);color:var(--muted)}
+.card-foot .btns{margin-top:0;flex:0 0 auto;flex-wrap:nowrap}
+.card-foot .btns .btn{white-space:nowrap}
+.card.open .card-foot{flex-wrap:wrap}
+.card.open .card-title span,.card.open .card-reason,.card.open .act,.card.open .card-meta{white-space:normal}
+.card-more{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.card-more .chips{gap:6px}
+@media (max-width:800px){.card-foot{flex-wrap:wrap}.card-foot .btns{flex-wrap:wrap}}
