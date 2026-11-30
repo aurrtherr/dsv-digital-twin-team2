@@ -47,6 +47,44 @@ def _v(x):
         return float(x)
     return x
 
+def _contents_check(ib: pd.DataFrame, ob: pd.DataFrame, order_keys: list) -> tuple[list, dict]:
+    """DQ-04: for each fully traced Milkrun order, compare what was received (inbound) with what was
+    shipped (outbound), per SKU + Vendor Lot. Same logic as review notebook §7.1, on the whole extract.
+    Inbound Qty Rcvd is summed per source row; outbound Qty Shipped is counted once per order line."""
+    num = lambda s: pd.to_numeric(s, errors="coerce")
+    mi = ib[(ib["Shipment Type"] == "Milkrun to ABC") & (ib["LPN"] != "")]
+    mo = ob[(ob["DN Type"] == "Milkrun from ABC") & (ob["Order Key"] != "")]
+    owners = ob[ob["Carton ID"] != ""].groupby("Carton ID")["Order Key"].nunique()
+    in_by_lpn = {k: g for k, g in mi.groupby("LPN")}
+    oi = {k: i for i, k in enumerate(order_keys)}
+    bad, n_ok = [], 0
+    for order, rows in mo.groupby("Order Key"):
+        cartons = set(rows["Carton ID"]) - {""}
+        if not cartons or (rows["Carton ID"] == "").any() or any(c not in in_by_lpn for c in cartons):
+            continue  # partially linked: not assessed
+        inc = pd.concat([in_by_lpn[c] for c in sorted(cartons)])
+        qi, qo = num(inc["Qty Rcvd"]), num(rows["Qty Shipped"])
+        if (any(owners.get(c, 0) != 1 for c in cartons) or (inc["GR Date & Time"] == "").any()
+                or (inc["WMS ASN#"] == "").any() or inc.groupby("LPN")["WMS ASN#"].nunique().gt(1).any()
+                or (rows["Orderdate Date & Time"] == "").any()
+                or (rows["Cargo Release Handover to Forwarder Date & Time"] == "").any()
+                or (inc[["SKU", "Vendor Lot"]] == "").any().any()
+                or (rows[["SKU", "Vendor Lot", "Order Line Number"]] == "").any().any()
+                or qi.isna().any() or qo.isna().any() or (qi < 0).any() or (qo < 0).any()):
+            continue  # cannot assess
+        lg = rows.groupby("Order Line Number")
+        if lg["SKU"].nunique().gt(1).any() or lg["Vendor Lot"].nunique().gt(1).any() or lg["Qty Shipped"].nunique().gt(1).any():
+            continue  # conflicting facts within an order line: cannot assess
+        a = inc.assign(q=qi).groupby(["SKU", "Vendor Lot"])["q"].sum()
+        lines = rows.drop_duplicates("Order Line Number")
+        b = lines.assign(q=num(lines["Qty Shipped"])).groupby(["SKU", "Vendor Lot"])["q"].sum()
+        cmp = pd.concat([a.rename("rcv"), b.rename("shp")], axis=1).fillna(0)
+        diff = cmp[~np.isclose(cmp["rcv"], cmp["shp"], rtol=0, atol=1e-9)]
+        if diff.empty:
+            n_ok += 1
+        else:
+            bad.append([oi[order], [[sku, lot, _v(r["rcv"]), _v(r["shp"])] for (sku, lot), r in diff.iterrows()]])
+    return bad, {"contents_checked": n_ok + len(bad), "contents_mismatch": len(bad)}
 
 def build(ib: pd.DataFrame, ob: pd.DataFrame) -> tuple[dict, dict]:
     # ---------------- outbound ----------------
@@ -139,6 +177,8 @@ def build(ib: pd.DataFrame, ob: pd.DataFrame) -> tuple[dict, dict]:
         "urgent_y_rows": int((ob["Urgent Flag"] == "Y").sum()),
         "outbound_rows": int(len(ob)),
     }
+    cm, cm_counts = _contents_check(ib, ob, order_keys)   # DQ-04
+    dq.update(cm_counts)
 
     data = {"base": "2026-08-01T00:00:00", "countries": countries, "fwds": fwds, "dns": dns, "types": types,
             "orders": orders, "orderKeys": order_keys, "asns": asns, "usual": usual, "cartons": cartons,
@@ -181,7 +221,7 @@ def build(ib: pd.DataFrame, ob: pd.DataFrame) -> tuple[dict, dict]:
             OC.append(cs)
         OL[i] = [x for l in ls for x in l]
     AL = [[x for l in ls for x in l] for ls in AL]
-    extra = {"OC": OC, "skus": list(skus), "zones": list(zones), "OL": OL, "AL": AL, "HV": HV}
+    extra = {"OC": OC, "skus": list(skus), "zones": list(zones), "OL": OL, "AL": AL, "HV": HV, "CM": cm}
     return data, extra
 
 
