@@ -86,6 +86,22 @@ def _contents_check(ib: pd.DataFrame, ob: pd.DataFrame, order_keys: list) -> tup
             bad.append([oi[order], [[sku, lot, _v(r["rcv"]), _v(r["shp"])] for (sku, lot), r in diff.iterrows()]])
     return bad, {"contents_checked": n_ok + len(bad), "contents_mismatch": len(bad)}
 
+def _dq_times(ib: pd.DataFrame, ob: pd.DataFrame, od: pd.DataFrame) -> dict:
+    """I21: when each data-quality record first appears (minutes), so Data checks can count up to any moment.
+    Outbound rows appear when their order is created; inbound rows when they are received (GR, +8 h)."""
+    mins = lambda s: sorted(int(x) for x in s.dropna())
+    xx = ob["Carton Dimension"].str.upper().str.replace(" ", "") == "XX"
+    sc = ob.groupby(["Carton ID", "Order Key"])["_created"].min().dropna()
+    shared = [int(g.sort_values().iloc[1]) for _, g in sc.groupby(level=0) if len(g) > 1]
+    return {
+        "early": mins(od.loc[od["planned"] < od["created_day"], "created"]),
+        "identical": mins(ob.loc[ob.duplicated(), "_created"]),
+        "no_dock": mins(ib.loc[ib["Dock in Date & Time"] == "", "_gr"]),
+        "no_zone": mins(ib.loc[ib["Putaway Zone"] == "", "_gr"]),
+        "placeholder": mins(ob.loc[xx, "_created"]),
+        "shared": sorted(shared),
+    }
+
 def build(ib: pd.DataFrame, ob: pd.DataFrame) -> tuple[dict, dict]:
     # ---------------- outbound ----------------
     ob = ob.copy()
@@ -181,6 +197,8 @@ def build(ib: pd.DataFrame, ob: pd.DataFrame) -> tuple[dict, dict]:
     dq.update(cm_counts)
 
     data = {"base": "2026-08-01T00:00:00", "countries": countries, "fwds": fwds, "dns": dns, "types": types,
+            "dqT": _dq_times(ib, ob, od),   # I21: lets Data checks count up to the timeline's time
+            "oUrgent": ob.assign(u=ob["Urgent Flag"] == "Y").groupby("Order Key")["u"].sum().reindex(order_keys).fillna(0).astype(int).tolist(),
             "orders": orders, "orderKeys": order_keys, "asns": asns, "usual": usual, "cartons": cartons,
             "dq": dq, "lateByDay": lateByDay, "inLinesDay": inLinesDay, "outLinesDay": outLinesDay}
 

@@ -73,6 +73,10 @@ class Dataset:
         self.milk_ids = {c[0] for c in C}
         # DQ-04: Milkrun orders whose received and shipped contents differ, {order index: [[SKU, lot, received, shipped], ...]}
         self.cm = {int(i): rows for i, rows in X.get("CM", [])}
+                # I21: when each data-quality record first appears, so Data checks can count up to the timeline's time
+        self.dq_t = {k: np.array(v, dtype=np.int64) for k, v in D.get("dqT", {}).items()}
+        self.o_urgent = np.array(D.get("oUrgent", [0] * len(O)), dtype=np.int64)
+        self.o_rows = np.array([len(L) // 4 for L in X["OL"]], dtype=np.int64)
 
     # convenient labels
     def lane(self, i: int) -> str:
