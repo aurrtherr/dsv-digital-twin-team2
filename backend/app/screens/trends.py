@@ -4,9 +4,58 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..dataset import NULL
 from ..engine import Ctx, Snap
-from ..fmt import day_label, day_n, fmt, js_num, pct, to_fixed
+from ..fmt import day_label, day_n, fmt, js_num, pct, to_fixed, when
 from .common import accuracy, avg, bars_spec, hbars, page_cards, R, STAT
+
+
+# I4: stage timing for exactly linked Milkrun cartons (review notebook §3.1)
+STAGES = [["Dock → receipt", "c_dock", "c_gr"], ["Receipt → order", "c_gr", "c_created"],
+          ["Order → handover", "c_created", "c_hand"], ["Dock → handover", "c_dock", "c_hand"]]
+
+
+def stage_timing(D, t: int) -> list[dict]:
+    """Median and P90 (minutes) per stage, using only events at or before t.
+
+    Population: inbound LPN = outbound Carton ID, already received and ordered by t. Only completed stages
+    count towards the median and P90; a stage still open is compared with the P90 using its wait so far."""
+    seen = D.c_has_gr & (D.c_gr <= t) & (D.c_created != NULL) & (D.c_created <= t)
+    out = []
+    for lab, a, b in STAGES:
+        s, e = getattr(D, a)[seen], getattr(D, b)[seen]
+        started = (s != NULL) & (s <= t)
+        ended = (e != NULL) & (e <= t)
+        valid = started & ended & (e >= s)   # a negative sequence is excluded, never counted as zero
+        dur, wait = (e - s)[valid], (t - s)[started & ~ended]
+        p90 = float(np.percentile(dur, 90)) if len(dur) else None
+        out.append({"lab": lab, "cartons": len(s), "done": len(dur), "open": len(wait),
+                    "excluded": len(s) - len(dur) - len(wait),
+                    "median": float(np.median(dur)) if len(dur) else None, "p90": p90,
+                    "doneOver": int((dur > p90).sum()) if p90 is not None else 0,
+                    "openOver": int((wait > p90).sum()) if p90 is not None else 0,
+                    # cartons enter the population once received and ordered, so these stages can never be open
+                    "canWait": b == "c_hand"})
+    return out
+
+
+def stage_view(D, t: int) -> dict:
+    st = stage_timing(D, t)
+    h = lambda m: "–" if m is None else to_fixed(m / 60, 1) + " h"
+    top = max([x["p90"] / 60 for x in st if x["p90"] is not None] + [1]) * 1.12
+    step = next((g for g in (1, 2, 5, 10, 20, 50, 100) if top / g <= 6), 200)
+    rows = [{"label": x["lab"], "vals": [x["median"] / 60, x["p90"] / 60], "colors": ["var(--bar-2)", "var(--bar)"],
+             "tips": ["median " + h(x["median"]), "P90 " + h(x["p90"])]}
+            for x in st if x["p90"] is not None]
+    return {
+        "at": when(t), "n": fmt(st[0]["cartons"]),
+        "chart": bars_spec(rows, "Median and P90 hours by stage", top, [g for g in range(0, int(top) + 1, step)], lambda g: f"{g} h"),
+        "rows": [{"lab": x["lab"], "done": fmt(x["done"]), "median": h(x["median"]), "p90": h(x["p90"]),
+                  "doneOver": fmt(x["doneOver"]) if x["p90"] is not None else "–",
+                  "open": fmt(x["open"]) if x["canWait"] else "n/a",
+                  "openOver": "n/a" if not x["canWait"] else fmt(x["openOver"]) if x["p90"] is not None else "–",
+                  "excluded": fmt(x["excluded"])} for x in st],
+    }
 
 
 def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
@@ -49,7 +98,7 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
     stat = lambda lab, val, foot, st: {"lab": lab, "val": val, "foot": foot, "st": st, "icon": STAT[st][0], "word": STAT[st][1]}
     max_wl = max(wl) if wl else 0
     sub = R((f"{len(miss)} of {len(sm)} weekdays missed the {js_num(cfg['ontime'])}% on-time target", True),
-            (f", worst {day_label(int(worst[8:]) - 1)}" if worst else "") + f". {len(flag)} forwarders account for {to_fixed(pct(flag_late, late), 0)}% of late orders. Week-level views; they don’t follow the replay time.")
+            (f", worst {day_label(int(worst[8:]) - 1)}" if worst else "") + f". {len(flag)} forwarders account for {to_fixed(pct(flag_late, late), 0)}% of late orders. Week-level views; they don’t follow the replay time, except Stage timing.")
     return {
         "sub": sub, "wkend": wkend,
         "stats": [stat("On time this week", to_fixed(on_wk, 1) + "%", f"Weekdays, {fmt(tot)} orders. Target {js_num(cfg['ontime'])}%.",
@@ -59,6 +108,7 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
                   stat("Busiest day", dn(peak) if peak else "–", f"{fmt(max_wl)} lines, {to_fixed(max_wl / wavg, 2)}× the weekday average" if peak else "",
                        "watch" if max_wl > cfg["load"] * wavg else "ok")],
         "accuracy": accuracy(ctx),
+        "stages": stage_view(D, snap.t),
         "lateChart": bars_spec(rows, "Late rate by planned day", 110, [0, 25, 50, 75, 100], lambda g: f"{g}%", tgt,
                                f"Target: at most {js_num(tgt)}% late · week average {to_fixed(avg_l, 1)}%"),
         "lateNote": "Red = missed the target, green = met it." + (" Grey = weekend days with under 100 orders; their rates swing." if wkend else " Weekends hidden: under 100 orders a day."),
