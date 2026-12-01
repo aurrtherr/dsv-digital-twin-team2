@@ -356,7 +356,7 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
     return {
         "purpose": "Look back over the week, find what keeps going wrong and why, and decide what to change.",
         "filters": {"from": f["from"], "to": f["to"], "wk": f["wk"], "flow": f["flow"], "fwd": f["fwd"], "ctry": f["ctry"], "late": f["late"],
-                    "days": [[d, day_label(d)] for d in range(FIRST, LAST + 1)], "today": day,
+                    "days": [[d, day_label(d), day_n(d)] for d in range(FIRST, LAST + 1)], "today": day,
                     "shown": (f"{day_n(days[0])} – {day_n(days[-1])}" if days else "no days") + (" · today so far is partial" if days and days[-1] >= day else "")
                              + (" · later days are hidden until the replay reaches them" if f["to"] > day else ""),
                     "flows": [[k, v] for k, v in FLOWS.items()], "lates": [[k, v[0]] for k, v in LATE_DEFS.items()],
