@@ -560,3 +560,27 @@ def test_projections_use_the_forecast_engine(store, monkeypatch):
     p = project(ctx, snapshot(FRI_0900), 20 * 1440 + 18 * 60)
     assert p["due"]["mid"] == round(forecast("due", FRI_0900, 20 * 1440 + 18 * 60)["value"])
     assert p["ontime"]["mid"] == forecast("ontime", FRI_0900, 21 * 1440)["value"]
+
+
+# ---------------------------------------------------------------- UX fix 14b: projections shown the same way
+def test_projections_shown_one_way(store, monkeypatch):
+    """Same measure, same number on Dashboard and Priorities; every projection has a range and a method; after the
+    12:00 check the planner sees its result; no 'will' or 'AI' in any projection text."""
+    import json
+    import re
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    for t in (FRI_0900, 20 * 1440 + 14 * 60, 17 * 1440 + 10 * 60):
+        for r in ("out", "in", "plan", "mgr", "dq"):
+            dash = svc.frame(t, None, r, "dashboard", {})["data"]
+            goal = svc.frame(t, None, r, "priorities", {})["data"]["goal"]
+            pj = dash["chart"]["pj"]
+            assert pj and pj["method"] and goal["projMethod"]
+            assert pj["label"].startswith(("Projected", "Result"))
+            if not pj.get("done"):
+                assert re.match(r"about .+ \(.+–.+\)$", pj["text"]), pj
+            if r in ("plan", "dq"):          # the same measure on both screens
+                assert pj["text"] == goal["projText"], (r, t, pj["text"], goal["projText"])
+            txt = json.dumps([dash, goal], ensure_ascii=False)
+            assert not re.search(r"\b(will|AI)\b", " ".join(re.findall(r'"(?:text|label|method|projText|projMethod|why)": "([^"]*)"', txt)))
+    plan = svc.frame(20 * 1440 + 14 * 60, None, "plan", "dashboard", {})["data"]["chart"]["pj"]
+    assert plan["done"] and plan["text"].startswith("12:00 check: ") and "orders short" in plan["text"]

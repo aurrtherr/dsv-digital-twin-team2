@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Card, OtherRow, PageCards, PropView, TaskView } from '../types';
 import { useApp } from '../ctx';
 import { Status, StatusIcon, Tag } from './common';
+import { Proj } from './Proj';
 
 // UX fix 3: a collapsed card is four lines (status icon + title, one line of reason, the recommended action, then the
 // meta line with the buttons). "Details" opens the full text and every other fact.
@@ -31,6 +32,7 @@ export function RuleCard({ c }: { c: Card }) {
     <article data-rule={c.rule} className={`card st-${c.state} ${c.early ? 'early' : ''} ${c.mine ? '' : 'other'} ${open ? 'open' : ''}`}>
       <h3 className="card-title" title={c.title}><StatusIcon s={c.state === 'act' ? 'action' : 'warn'} /><span>{c.title}</span></h3>
       <p className="card-reason">{open ? c.why : c.reason}</p>
+      {c.proj && <p className="card-proj"><Proj p={c.proj} /></p>}
       <div className="act"><b>Recommended:</b> {c.action}</div>
       <div className="card-foot">
         <span className="card-meta"><span className="card-meta-txt"><span className={`st-${c.state} st-word`}>{c.statusWord}</span>{c.affects ? ` · ${c.affects}` : ''} · We’ll confirm when: {c.confirm}</span>

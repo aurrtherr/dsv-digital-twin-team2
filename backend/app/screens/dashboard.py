@@ -21,7 +21,7 @@ import numpy as np
 from ..engine import Ctx, DQ_WAIT, group_by, kpi_fns, on_time, project, prop_status, ROLES, Snap, snapshot, WEEK
 from ..fmt import day_n, day_of, dkey, fmt, hhmm, js_num, js_round, to_fixed, when
 from .common import avg, kpi_card, ratio_text, role_kpis, tip_cmp, tipd, trow
-from ..forecast import forecast, history_days, text as ftext, value_at
+from ..forecast import forecast, history_days, shown, text as ftext, value_at
 
 from .common import STATE_WORD as ST_WORD   # UX fix 8: Act now / Coming up / OK / Info
 
@@ -79,7 +79,8 @@ def _over_status(v: float, base: float | None, ctx: Ctx) -> str:
 
 
 def _flow(ctx: Ctx, snap: Snap, fn, T: int, title: str, unit: str, labs: tuple[str, str, str], go: str,
-          pct: bool = False, target: float | None = None, target_lab: str | None = None, key: str | None = None) -> dict:
+          pct: bool = False, target: float | None = None, target_lab: str | None = None, key: str | None = None,
+          measure: str = "", result: str | None = None) -> dict:
     """Main chart through today: actual so far (solid), usual for each hour (dashed), projection to T (dotted).
     key: the forecast.py measure. Usual and projection both come from forecast.py (UX fix 14a): the other days of the
     same kind, never today."""
@@ -112,17 +113,20 @@ def _flow(ctx: Ctx, snap: Snap, fn, T: int, title: str, unit: str, labs: tuple[s
             proj.append([u2, fc["value"]])
             band.append([u2, fc["low"], fc["high"]])
         fT = forecast(key, t, T)
+    elif key:
+        fT = forecast(key, t, T)          # the target time has passed: the result, not a projection (UX fix 14b)
     f = (lambda v: f"{to_fixed(v, 0)}%") if pct else (lambda v: fmt(js_round(v)))
     end = proj[-1][1] if proj else None
     # hover detail per hour (UX fix 5d): each series at that hour; after Now the projection is marked "projected"
     A, U, P = {u: v for u, v in actual if u % 60 == 0}, dict(usual), {u: v for u, v in proj if u > t}
+    B = {u: (lo, hi) for u, lo, hi in band if u > t}
     hover = []
     for u in sorted(set(A) | set(U) | set(P)):
         rows, v = [], None
         if u in A:
             v = A[u]; rows.append(trow(labs[0], f(v), "var(--primary)"))
         elif u in P:
-            v = P[u]; rows.append(trow(labs[2], f(v), "var(--primary)", proj=True))
+            v = P[u]; rows.append(trow(labs[2], f"about {f(v)} ({f(B[u][0])}–{f(B[u][1])})" if u in B else f(v), "var(--primary)", proj=True))
         if u in U:
             rows.append(trow(labs[1], f(U[u]), "var(--muted)"))
         if target is not None:
@@ -136,7 +140,8 @@ def _flow(ctx: Ctx, snap: Snap, fn, T: int, title: str, unit: str, labs: tuple[s
             "ticks": [[t0, hhmm(t0)], [t, "Now" if ctx.mode != "past" else hhmm(t)], [t1, _at(snap, t1)]],
             "nowText": f(v_now), "usualText": f(b_now) if b_now is not None else "–",
             "projText": ftext(fT) if fT else (f(end) if end is not None else "–"), "band": band,
-            "projMethod": fT["method"] if fT else None, "aria": aria, "go": go, "hover": hover}
+            "projMethod": fT["method"] if fT else None, "aria": aria, "go": go, "hover": hover,
+            "pj": ({**shown(fT, measure), **({"label": "Result", "text": result} if result and fT.get("done") else {})} if fT and fT["value"] is not None else None)}
 
 
 def _at(snap: Snap, T: int) -> str:
@@ -237,6 +242,29 @@ def zone_stage(D, snap: Snap) -> dict:
                    "Non-AS = HBS + SEQ. Usual = this week’s other weekdays at the same hour."}
 
 
+# ---------------------------------------------------------------- heading over a limit (UX fix 14b)
+def _crossing(key: str, t: int, T: int, limit: float, below: bool) -> int | None:
+    """The first whole hour after t at which the projected path of `key` crosses `limit` (below=True: falls under it)."""
+    u = (t // 60 + 1) * 60
+    while u <= T:
+        v = forecast(key, t, u)["value"]
+        if v is not None and ((v < limit) if below else (v >= limit)):
+            return u
+        u += 60
+    return None
+
+
+def check_12(D, day: int) -> str:
+    """The 12:00 packing check, once it has passed: the result, not a projection (UX fix 14b)."""
+    s = snapshot(day * 1440 + 720)
+    due, npk = len(s.due), len(s.notPacked)
+    return f"12:00 check: {to_fixed(100 * (due - npk) / due if due else 100, 0)}% packed, {fmt(npk)} order{'s' if npk != 1 else ''} short"
+
+
+def _heading(text: str, rule: str, card: str) -> dict:
+    return {"text": text, "rule": rule, "card": card, "go": "priorities"}
+
+
 # ---------------------------------------------------------------- per role
 def _received_between(D, a: int, b: int) -> list[int]:
     return [i for i in range(len(D.asns)) if D.a_has_gr[i] and a < int(D.a_gr[i]) <= b]
@@ -248,6 +276,7 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
     cut_t, mid_t, chk_t = day * 1440 + cfg["cut"] * 60, (day + 1) * 1440, day * 1440 + 720
     day0 = day * 1440
     lane = lambda i: D.lane(i)
+    heading: list[dict] = []
     handed = lambda s: int(((D.o_hand > s.day * 1440) & (D.o_hand <= s.t)).sum())
     packed_today = lambda s: int(((D.o_has_ready) & (D.o_ready > s.day * 1440) & (D.o_ready <= s.t)).sum())
     created_today = lambda s: int(((D.o_created > s.day * 1440) & (D.o_created <= s.t)).sum())
@@ -260,7 +289,19 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
     if role == "out":
         tiles = [_from_kpi(ctx, k, snap) for k in role_kpis(ctx, snap)]
         chart = _flow(ctx, snap, handed, cut_t, "Orders handed over today", "orders",
-                      ("Handed over so far", "Usual by this hour", f"Projection to {hhmm(cut_t)}"), "outbound", key="handed")
+                      ("Handed over so far", "Usual by this hour", f"Projected handed over by {hhmm(cut_t)}"), "outbound", key="handed",
+                      measure=f"handed over by {hhmm(cut_t)}")
+        # OUT-04 heading: a forwarder's overdue orders plus its due-today orders projected to be still open at midnight
+        fd = forecast("due", t, mid_t)
+        if fd["value"] is not None and snap.due:
+            keep = fd["value"] / len(snap.due)
+            over = {k: len(v) for k, v in group_by(snap.past, lambda i: int(D.o_fwd[i]))}
+            for k, ids in group_by(snap.due, lambda i: int(D.o_fwd[i])):
+                was, pj = over.get(k, 0), over.get(k, 0) + len(ids) * keep
+                if was < cfg["fwd"] <= pj:
+                    heading.append(_heading(f"{D.fwds[k]} is projected to cross the {js_num(cfg['fwd'])}-order forwarder limit at midnight "
+                                            f"(now {fmt(was)} overdue; about {fmt(round(pj))} with today’s open orders)", "OUT-03",
+                                            "Orders due today must leave before the cut-off"))
         g = group_by(snap.past, lambda i: f"{D.o_country[i]}|{D.o_fwd[i]}")
         stuck = _bars([(lane(ids[0]), len(ids), fmt(len(ids))) for _, ids in g], cfg["fwd"],
                       f"Limit {js_num(cfg['fwd'])} (OUT-04)", "Overdue by country and forwarder", "orders", "outbound",
@@ -283,9 +324,16 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                       "Waiting for the outbound supervisor" if waiting else "None waiting",
                       "Your proposals the outbound supervisor has not decided yet.", _bullet(len(waiting), 0, max(3, len(waiting)), "target"), "tasks")
         tiles += [left, props]
-        chart = _flow(ctx, snap, K["packedDue"], max(chk_t, t + 60), "Share of today’s orders packed", "%",
-                      ("Packed so far", "Usual by this hour", "Projection to 12:00" if t < chk_t else "Projection"), "priorities",
-                      pct=True, target=100, target_lab="12:00 check: all packed", key="packed")
+        chart = _flow(ctx, snap, K["packedDue"], chk_t, "Share of today’s orders packed", "%",
+                      ("Packed so far", "Usual by this hour", "Projected packed at the 12:00 check"), "priorities",
+                      pct=True, target=100, target_lab="12:00 check: all packed", key="packed",
+                      measure="packed at the 12:00 check", result=check_12(D, day) if t >= chk_t else None)
+        fp = forecast("packed", t, chk_t)
+        if t < chk_t and fp["value"] is not None and fp["value"] < 99.5:
+            short = forecast("due", t, chk_t)["value"]
+            heading.append(_heading(f"Projected about {to_fixed(fp['value'], 0)}% packed at the 12:00 check"
+                                    + (f", about {fmt(round(short * (100 - fp['value']) / 100))} orders short" if short else ""),
+                                    "OUT-06", "Orders due today are not fully packed"))
         g = group_by(snap.notPacked, lambda i: f"{D.o_country[i]}|{D.o_fwd[i]}")
         stuck = _bars([(lane(ids[0]), len(ids), fmt(len(ids))) for _, ids in g], cfg["fwd"],
                       f"Limit {js_num(cfg['fwd'])} unpacked", "Unpacked by country and forwarder", "orders", "priorities", worse="soon",
@@ -325,7 +373,12 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                                     f"{ratio_text(med / med_wk)}× week median" if med is not None and med_wk else None)))
         T_in = cut_t if t < cut_t else (day + 1) * 1440          # the same horizon as the inbound goal bar on Priorities
         chart = _flow(ctx, snap, K["dock"], T_in, "Deliveries at the dock", "deliveries",
-                      ("At the dock now", "Usual at each hour", f"Projection to {_at(snap, T_in)}"), "inbound", key="dock")
+                      ("At the dock now", "Usual at each hour", f"Projected at the dock at {_at(snap, T_in)}"), "inbound", key="dock",
+                      measure=f"at the dock at {_at(snap, T_in)}")
+        u = _crossing("inusual", t, T_in, 90, below=True)
+        if u is not None and (value_at("inusual", t) or 100) >= 90:
+            heading.append(_heading(f"Share of today’s receipts within their usual time is projected to fall under the 90% goal around {hhmm(u)}",
+                                    "IN-01", "Deliveries passing their usual time"))
         by_type: dict[str, list[float]] = {}
         for i in snap.dock:
             by_type.setdefault(D.types[D.a_type[i]], []).append((t - int(D.a_dock[i])) / ctx.usual_min(i) if ctx.usual_min(i) else 0)
@@ -346,6 +399,9 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                 days.append(y)
         wk = 100 * ok / n if n else None
         o = project(ctx, snap, mid_t)["ontime"]
+        if o and o.get("mid") is not None and o["mid"] < cfg["ontime"]:
+            heading.append(_heading(f"Today’s on time is projected to stay under the {js_num(cfg['ontime'])}% target by midnight "
+                                    f"(about {to_fixed(o['mid'], 0)}%)", "MGR-01", "Today’s on-time could end under target"))
         k_on = {"lab": "On time this week", "val": wk or 0, "pct": True, "mode": "target", "target": cfg["ontime"],
                 "def": f"Orders planned on this week’s earlier weekdays that left on their planned day. Target {js_num(cfg['ontime'])}%."}
         on_tile = _from_kpi(ctx, k_on, snap, "trends") if wk is not None else _tile("On time this week", 0, "–", "info", "No full weekday yet", k_on["def"], _bullet(0, cfg["ontime"], 100, "target"), "trends")
@@ -355,20 +411,22 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
         fl = forecast("lines", t, mid_t)
         today = fl["value"] if fl["value"] is not None else day_lines(D, dkey(day))
         need = _need(today, prod)
+        n_lo, n_hi = (_need(fl["low"], prod), _need(fl["high"], prod)) if fl["value"] is not None else (need, need)
         tiles.append(_tile("People needed today", need, str(need), "ok" if need <= STAFF else "soon" if need <= STAFF + 2 else "act",
-                           f"{'+' if need > STAFF else ''}{need - STAFF} vs {STAFF} on shift" if need != STAFF else f"Same as the {STAFF} on shift",
+                           f"Projected about {need} ({n_lo}–{n_hi}) · " + (f"{'+' if need > STAFF else ''}{need - STAFF} vs {STAFF} on shift" if need != STAFF else f"same as the {STAFF} on shift"),
                            f"Today’s inbound + outbound lines, projected to midnight ({ftext(fl)}), ÷ {fmt(round(prod))} lines per person "
-                           f"(this week’s average on {'all 7 days' if pdays == 7 else 'weekdays'}, as in the What-if).",
+                           f"(this week’s average on {'all 7 days' if pdays == 7 else 'weekdays'}, as in the What-if). " + fl["method"],
                            _bullet(need, STAFF, max(need, STAFF) * 1.25, "target"), "whatif", ref=STAFF, ref_name=f"the {STAFF} on shift"))
         actual = [[y, on_time(y)] for y in days]
         proj = [[day, o["mid"]]] if o and o.get("mid") is not None else []
         chart = {"kind": "days", "title": "On-time share by planned day", "unit": "%", "pct": True,
                  "x0": WEEK[0] - 0.5, "x1": WEEK[-1] + 0.5, "now": day, "actual": actual, "usual": [], "proj": proj,
                  "target": cfg["ontime"], "targetLab": f"Target {js_num(cfg['ontime'])}%",
-                 "labs": {"actual": "On time, by planned day", "usual": "", "proj": "Today, projected to midnight"},
+                 "labs": {"actual": "On time, by planned day", "usual": "", "proj": "Projected on time by midnight (today)"},
                  "ticks": [[y, day_n(y)] for y in WEEK],
                  "nowText": f"{to_fixed(wk, 0)}%" if wk is not None else "–", "usualText": f"{js_num(cfg['ontime'])}%",
-                 "projText": f"{to_fixed(o['mid'], 0)}%" if proj else "–", "go": "trends",
+                 "projText": ftext(o["f"]) if proj else "–", "go": "trends",
+                 "pj": shown(o["f"], "on time by midnight (today)") if proj else None, "band": [],
                  "aria": "On-time share by planned day: " + ", ".join(f"{day_n(y)} {to_fixed(v, 0)}%" for y, v in actual)
                          + (f"; today projected {to_fixed(o['mid'], 0)}%" if proj else "") + f"; target {js_num(cfg['ontime'])}%",
                  # hover detail per day (UX fix 5d)
@@ -409,7 +467,7 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
         T_dq = cut_t if t < cut_t else (day + 1) * 1440          # the same horizon as the data owner's goal bar on Priorities
         chart = _flow(ctx, snap, issues, T_dq, "Open data issues", "records",
                       ("Open now", "Usual at each hour", f"Projection to {_at(snap, T_dq)}"), "checks",
-                      target=0, target_lab="Target 0", key="issues")
+                      target=0, target_lab="Target 0", key="issues", measure=f"open data issues at {_at(snap, T_dq)}")
         cm = sum(1 for i in D.cm if D.o_hand[i] <= t)
         early = K["early"](snap)
         stuck = _bars([("DQ-02 · No planned date", len(snap.noPlan), fmt(len(snap.noPlan))),
@@ -420,7 +478,7 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
         found = open_n + sum(len(x["ids"]) for x in lab_tasks)
         pipe = [_stage("Found", found, None, "Records that looked wrong at some point today or are open now.", "checks"),
                 _stage("Labelled", sum(len(x["ids"]) for x in lab_tasks), None, "Records put into a labelling task.", "tasks")]
-    return {"tiles": tiles[:4], "chart": chart, "stuck": stuck, "pipe": pipe}
+    return {"tiles": tiles[:4], "chart": chart, "stuck": stuck, "pipe": pipe, "heading": heading[:3]}
 
 
 def v_dashboard(ctx: Ctx, snap: Snap, p: dict) -> dict:

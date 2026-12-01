@@ -540,12 +540,14 @@ def upcoming(ctx: Ctx, snap: Snap) -> list[dict]:
         ids = [i for i in snap.due if i not in c]
         if ids:
             e = project(ctx, snap, cut_t)["due"]
-            why = (f"At this week’s pace about {fmt(e['mid'])} ({fmt(e['lo'])}–{fmt(e['hi'])}) will still be here at {js_num(cfg['cut'])}:00 and need escalation."
+            why = (f"Projected still open at {js_num(cfg['cut'])}:00: about {fmt(e['mid'])} ({fmt(e['lo'])}–{fmt(e['hi'])}). Those need escalation then."
                    if e and e["mid"] is not None else f"Up to {fmt(len(ids))} would need escalation at {js_num(cfg['cut'])}:00.")
+            pj = ({"label": f"Projected still open at {js_num(cfg['cut'])}:00", "text": f"about {fmt(e['mid'])} ({fmt(e['lo'])}–{fmt(e['hi'])})",
+                   "method": e["method"]} if e and e["mid"] is not None else None)
             cards.append(dict(tier="prevent", trig=cut_t, rule="OUT-03", sev="due", owner="out", kind="orders", check="shipped", assign=["transport"],
                               title=f"{fmt(len(ids))} orders due today must leave before {js_num(cfg['cut'])}:00", why=why,
                               action="Confirm today’s pickups now so these leave before the cut-off.", doer="Transport desk confirms pickups",
-                              ids=ids, done="Order handed over"))
+                              ids=ids, done="Order handed over", proj=pj))
     c = ctx.covered("IN-01", t)
     soon = sorted([{"i": i, "at": _num(int(D.a_dock[i]) + ctx.usual_min(i))} for i in snap.dock
                    if t < int(D.a_dock[i]) + ctx.usual_min(i) <= t + 180 and t - int(D.a_dock[i]) <= DQ_WAIT and i not in c],
@@ -571,10 +573,12 @@ def upcoming(ctx: Ctx, snap: Snap) -> list[dict]:
         p = project(ctx, snap, mid_t)["ontime"]
         if p and p["mid"] is not None and p["mn"] < cfg["ontime"]:
             cards.append(dict(tier="prevent", trig=mid_t, rule="MGR-01", sev="late", owner="mgr", kind="days", check="review", assign=["mgr", "out"],
-                              title=f"Today’s on-time could end near {to_fixed(p['mid'], 0)}% ({to_fixed(p['mn'], 0)}–{to_fixed(p['mx'], 0)}%)",
+                              title=f"Today’s on time is projected near {to_fixed(p['mid'], 0)}% ({to_fixed(p['mn'], 0)}–{to_fixed(p['mx'], 0)}%) by midnight",
                               why=f"Target {js_num(cfg['ontime'])}%. {fmt(p['shipped'])} of {fmt(p['N'])} orders planned today have left; {fmt(p['D'])} are still open.",
                               action="Ask the outbound supervisor to put today’s pickups first.", doer="Operations manager with the outbound supervisor",
-                              ids=[day], done="Today’s on-time figure"))
+                              ids=[day], done="Today’s on-time figure",
+                              proj={"label": "Projected on time by midnight", "text": f"about {to_fixed(p['mid'], 0)}% ({to_fixed(p['mn'], 0)}–{to_fixed(p['mx'], 0)}%)",
+                                    "method": p["method"]}))
     for c in cards:
         c["key"] = _key(c, "P|")
     return cards

@@ -49,6 +49,7 @@ export function ProjPanelView({ p }: { p: ProjPanel | null }) {
       ) : (
         <>
           <div className="chips" style={{ marginBottom: 10 }}>{(p.chips || []).map((c, i) => <span className="chip" key={i}><Rich r={c} /></span>)}</div>
+          {p.method && <p className="muted small" style={{ margin: '0 0 10px' }}>How: {p.method}</p>}
           {p.lanes && p.lanes.length > 0 && (
             <>
               <p className="sec-sub">Groups that join the overdue list at midnight if not picked up:</p>

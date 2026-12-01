@@ -162,3 +162,11 @@ def text(f: dict) -> str:
     if f.get("done"):
         return _fmt(k, f["value"])
     return f"about {_fmt(k, f['value'])} ({_fmt(k, f['low'])}–{_fmt(k, f['high'])})"
+
+
+def shown(f: dict, label: str) -> dict:
+    """The one way a projection is shown (UX fix 14b): 'Projected <label>', the range, and the method on hover.
+    Once the target time has passed it is the result instead."""
+    if f.get("done"):
+        return {"label": f"Result: {label}", "text": text(f), "method": f["method"], "done": True}
+    return {"label": f"Projected {label}", "text": text(f), "method": f["method"], "done": False}

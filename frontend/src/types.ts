@@ -72,7 +72,10 @@ export interface Card {
   reason: string; toText: string; statusWord: string;   // short card (UX fix 3)
   state: string;   // UX fix 8: act or soon
   confirm: string;   // UX fix 10: "the orders are handed over" (We’ll confirm when: …)
+  proj?: Projection | null;   // UX fix 14b
 }
+/** UX fix 14b: one way to show a projection: 'Projected <what>', 'about 1,927 (1,696–2,158)', the method on hover. */
+export interface Projection { label: string; text: string; method: string; done?: boolean }
 // Priorities goal bar: a bullet graph; positions are 0–100 along the scale, worked out in the backend
 export interface GoalBar {
   lab: string; unit: string; better: 'up' | 'down'; st: 'ok' | 'soon' | 'act' | 'info'; word: string; sentence: string; note: string;
@@ -80,6 +83,7 @@ export interface GoalBar {
   nowText: string; targetText: string; projText: string; scaleText: [string, string];
   statusText: string;   // "On track: heading for 76% by midnight (target 70%)" (UX fix 2b)
   nowWhat: string; targetWhat: string; projWhat: string;   // words after each value, e.g. "handed over so far"
+  projMethod?: string | null; projDone?: boolean;   // UX fix 14b: how the projection was made (hover); true = the target time has passed
 }
 export interface OtherRow { rule: string; sevCls: string; sevLab: string; title: string; ownerShort: string; ownerName: string }
 export interface PageCards { title: string; n: number; sub: string; mine: Card[]; rest: OtherRow[] }
@@ -95,7 +99,7 @@ export interface OrderTable {
   rows: { i: number; key: string; country: string; fwd: string; planned: string; state: string; packed: string | null; lines: number; cartons: number }[];
   hideC: boolean; hideF: boolean; total: number; cap: number; more: string | null;
 }
-export interface ProjPanel { at: string; kind: 'inbound' | 'orders'; rows?: { asn: string; type: string; docked: string; passes: string }[]; chips?: Rich[]; lanes?: [string, number][] }
+export interface ProjPanel { at: string; kind: 'inbound' | 'orders'; rows?: { asn: string; type: string; docked: string; passes: string }[]; chips?: Rich[]; lanes?: [string, number][]; method?: string | null }
 
 export interface Timeline { w0: number; w1: number; now: number; hs: [number, number][]; fs: [number, number][]; lms: [number, string][] }
 
@@ -123,6 +127,7 @@ export interface FlowChart {
   actual: [number, number][]; usual: [number, number][]; proj: [number, number][]; target: number | null; targetLab: string | null;
   labs: { actual: string; usual: string; proj: string }; ticks: [number, string][]; nowText: string; usualText: string; projText: string; aria: string; go: string;
   hover?: TipAt[];
+  pj?: Projection | null; band?: [number, number, number][];   // UX fix 14b: the projection and its range band
 }
 export interface StuckBars {
   title: string; unit: string; rows: { nm: string; n: number; nText: string; frac: number; over: boolean; st: Status | null; tip?: Tip }[];
@@ -133,4 +138,5 @@ export interface PipeStage { lab: string; n: number | null; nText: string; cmp: 
 export interface Dashboard {
   title: string; at: string; tiles: DashTile[]; chart: FlowChart; stuck: StuckBars; pipe: PipeStage[];
   need: { n: number; items: { rule: string; title: string; word: string; sev: string; affects: string; when?: string }[] };
+  heading?: { text: string; rule: string; card: string; go: string }[];   // UX fix 14b: measures heading over a limit
 }
