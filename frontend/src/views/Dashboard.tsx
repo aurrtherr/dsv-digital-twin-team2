@@ -2,6 +2,7 @@ import type { ButtonHTMLAttributes, HTMLAttributes } from 'react';
 import { useApp } from '../ctx';
 import { BulletGraph, FlowChart, useHoverTip } from '../components/charts';
 import { JOB, Status } from '../components/common';
+import { Proj } from '../components/Proj';
 import type { Dashboard as D, Tip } from '../types';
 
 // Home · Dashboard (UX fix 5): one screen per role for looking, not acting. KPI strip, main chart, where it is stuck,
@@ -50,9 +51,15 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
           <div className="dlegend">
             <span><i className="l-act" />{c.labs.actual} <b className="num">{c.nowText}</b></span>
             {c.labs.usual && <span><i className="l-usual" />{c.labs.usual} <b className="num">{c.usualText}</b></span>}
-            {c.proj.length > 0 && <span><i className="l-proj" />{c.labs.proj} <b className="num">{c.projText}</b></span>}
+            {c.pj ? <span onClick={e => e.stopPropagation()}><i className="l-proj" /><Proj p={c.pj} /></span>
+              : c.proj.length > 0 && <span><i className="l-proj" />{c.labs.proj} <b className="num">{c.projText}</b></span>}
           </div>
           <FlowChart c={c} height={chartH} fs={big ? 15 : 12} />
+          {!big && d.heading && d.heading.length > 0 && (   /* UX fix 14b: measures heading over a limit, with the card that acts on it */
+            <ul className="dheading" onClick={e => e.stopPropagation()}>
+              {d.heading.map((h, i) => <li key={i}>{h.text} · <button type="button" className="lnk" onClick={() => go(h.go)}>{h.rule}: {h.card} →</button></li>)}
+            </ul>
+          )}
         </section>
         <section className="panel dpanel dstuck">
           <div className="dp-head"><h2>Where it is stuck</h2><button type="button" className="lnk" onClick={() => go(s.go)}>Open detail</button></div>

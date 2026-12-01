@@ -123,7 +123,8 @@ def card_view(ctx: Ctx, c: dict, snap: Snap) -> dict:
             "early": early,
             # UX fix 3 (short cards): one line of reason, the team for the button, and the status word for the meta line
             "reason": one_line(c["why"]), "toText": team_names(c["assign"]), "statusWord": tier_tag[1] if tier_tag else sev[1],
-            "confirm": confirm_text(c["done"])}   # UX fix 10
+            "confirm": confirm_text(c["done"]),   # UX fix 10
+            "proj": c.get("proj")}                # UX fix 14b: a projection on the card (label, range, method on hover)
 
 
 def one_line(why: str) -> str:
@@ -403,7 +404,7 @@ def page_cards(ctx: Ctx, snap: Snap, test: Callable[[dict], bool], title: str) -
 # ================================================================ projections
 def rng(e: dict) -> dict:
     if e["mid"] is not None:
-        return {"main": fmt(e["mid"]), "sub": f"({fmt(e['lo'])}–{fmt(e['hi'])})"}
+        return {"main": f"about {fmt(e['mid'])}", "sub": f"({fmt(e['lo'])}–{fmt(e['hi'])})", "method": e.get("method")}
     return {"main": f"up to {fmt(e['worst'])}", "sub": None}
 
 
@@ -445,28 +446,28 @@ def proj_kpis(ctx: Ctx, snap: Snap, T: int) -> dict:
 
     def past_c():
         e = p["past"]
-        foot = (f"Likely value; the range comes from this week’s pace on {e['days']} earlier day{'s' if e['days'] > 1 else ''}. {fmt(e['worst'])} if nothing ships."
-                if e["mid"] is not None else "If nothing ships. No earlier days yet to judge the pace.")
+        foot = (f"Projected. {e['method']} {fmt(e['worst'])} if nothing ships."
+                if e["mid"] is not None else f"If nothing ships. {e.get('method') or ''}")
         st = "act" if e["mid"] is not None and e["mid"] > len(snap.past) else "soon"
         return card(f"Past planned day at {at}", rng(e), foot, st, proj_series(ctx, snap, T, "past"), [[(snap.day + 1) * 1440, "Midnight"]])
 
     def due_c():
         if not p["due"]:
             return None
-        return card(f"Due today, still open at {at}", rng(p["due"]), f"{fmt(p['due']['worst'])} are open now. Anything still open at midnight becomes late.",
+        return card(f"Due today, still open at {at}", rng(p["due"]), f"Projected. {fmt(p['due']['worst'])} are open now; anything still open at midnight becomes late. {p['due'].get('method') or ''}",
                     "soon", proj_series(ctx, snap, T, "due"), [[cut_t, f"Cut-off {js_num(cfg['cut'])}:00"]])
 
     def ot_c():
         o = p["ontime"]
         if not o:
             return None
-        val = ({"main": f"{to_fixed(o['mid'], 0)}%", "sub": f"({to_fixed(o['mn'], 0)}–{to_fixed(o['mx'], 0)}%)"} if o["mid"] is not None
+        val = ({"main": f"about {to_fixed(o['mid'], 0)}%", "sub": f"({to_fixed(o['mn'], 0)}–{to_fixed(o['mx'], 0)}%)"} if o["mid"] is not None
                else {"main": f"{to_fixed(o['lo'], 0)}–100%", "sub": None})
         done = 100 * o["shipped"] / o["N"]
         chart = {"type": "ontime", "done": done, "mid": o["mid"], "mn": o["mn"], "mx": o["mx"], "target": cfg["ontime"],
                  "doneText": to_fixed(done, 0), "midText": to_fixed(o["mid"], 0) if o["mid"] is not None else "?"}
         return card("On time today, by midnight", val,
-                    f"Target {js_num(cfg['ontime'])}%. {fmt(o['shipped'])} of {fmt(o['N'])} orders planned today have left so far; {fmt(o['D'])} are still open.",
+                    f"Projected. Target {js_num(cfg['ontime'])}%. {fmt(o['shipped'])} of {fmt(o['N'])} orders planned today have left so far; {fmt(o['D'])} are still open. {o.get('method') or ''}",
                     "act" if o["mid"] is not None and o["mid"] < cfg["ontime"] else "ok", chart)
 
     def np_c():
@@ -491,7 +492,7 @@ def proj_kpis(ctx: Ctx, snap: Snap, T: int) -> dict:
             "mgr": [ot_c, past_c, due_c], "dq": []}
     cards = [c for c in (f() for f in sets.get(role, [])) if c]
     known = hhmm(snap.t) if day_of(T) == snap.day else when(snap.t)
-    return {"cards": cards, "legend": f"Projections use only what is known at {known}: planned dates, what is open and packed, and how fast orders left at this hour on earlier days this week. The range comes from how different the earlier days were; see how accurate this has been on Trends."}
+    return {"cards": cards, "legend": f"Projections use what is known at {known} and the usual pattern of the other days of this week (never the projected day itself), and stop at midnight. The range is the 10th to 90th percentile of those days; see how good they have been on Trends."}
 
 
 def proj_panel(ctx: Ctx, snap: Snap, page: str):
@@ -503,11 +504,11 @@ def proj_panel(ctx: Ctx, snap: Snap, page: str):
     if page == "inbound":
         rows = [{"asn": D.asns[x["i"]][0], "type": D.types[D.a_type[x["i"]]], "docked": when(int(D.a_dock[x["i"]])), "passes": hhmm(x["at"])} for x in p["dockPass"]]
         return {"at": at, "kind": "inbound", "rows": rows}
-    chips = [R(f"Past planned day at {at}: ", (_rng_text(p["past"]), True))]
+    chips = [R(f"Projected past planned day at {at}: ", (_rng_text(p["past"]), True))]
     if p["due"]:
-        chips.append(R("Due today still open: ", (_rng_text(p["due"]), True)))
+        chips.append(R(f"Projected due today, still open at {at}: ", (_rng_text(p["due"]), True)))
     chips.append(R("Not packed now: ", (fmt(p["notPacked"]), True)))
-    return {"at": at, "kind": "orders", "chips": chips, "lanes": p["lanes"]}
+    return {"at": at, "kind": "orders", "chips": chips, "lanes": p["lanes"], "method": p["past"].get("method")}
 
 
 def _rng_text(e):

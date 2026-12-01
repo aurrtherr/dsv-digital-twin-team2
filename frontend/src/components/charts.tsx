@@ -412,7 +412,7 @@ export function BulletGraph({ g, compact, st, label }: { g: GoalBar | BulletSpec
   const full = !compact && 'nowText' in g ? (g as GoalBar) : null;
   // the goal bar's own hover box (UX fix 5d); compact bullets sit in a tile or step that has its box already
   const tp = useHoverTip(full ? { head: full.sentence, rows: [{ name: `Now ${full.nowWhat}`, val: full.nowText, col: 'var(--primary)' },
-    { name: `Target ${full.targetWhat}`, val: full.targetText, col: 'var(--ink)' }, { name: `Projected ${full.projWhat}`, val: full.projText, col: 'var(--due)', proj: true }] } : null);
+    { name: `Target ${full.targetWhat}`, val: full.targetText, col: 'var(--ink)' }, { name: `${full.projDone ? 'Result' : 'Projected'} ${full.projWhat}`, val: full.projText, col: 'var(--due)', proj: true }], note: full.projMethod ?? undefined } : null);
   return (
     <div {...(full ? { ...tp.props, tabIndex: 0 } : {})} className={`bullet${compact ? ' compact' : ''}${st ? ` st-${st}` : ''}`} role="img" aria-label={label ?? (full ? full.sentence : '')}>
       <div className="bullet-track">
@@ -425,7 +425,7 @@ export function BulletGraph({ g, compact, st, label }: { g: GoalBar | BulletSpec
         <div className="bullet-key">
           <span><i className="k-now" aria-hidden="true" /><b className="num">{full.nowText}</b> {full.nowWhat}</span>
           <span><i className="k-target" aria-hidden="true" />Target <b className="num">{full.targetText}</b> {full.targetWhat}</span>
-          <span><i className="k-proj" aria-hidden="true" />Projected <b className="num">{full.projText}</b> {full.projWhat}</span>
+          <span><i className="k-proj" aria-hidden="true" />{full.projDone ? 'Result' : 'Projected'} <b className="num">{full.projText}</b> {full.projWhat}</span>
         </div>
       )}
       {full && tp.box}
@@ -472,6 +472,9 @@ export function FlowChart({ c, height = 220, fs = 12 }: { c: FlowSpec; height?: 
       {c.kind === 'days' && c.actual.map(([a, b]) => <circle key={a} cx={x(a)} cy={y(b)} r="4" fill="var(--primary)" />)}
       {c.kind === 'days' && c.proj.map(([a, b]) => <circle key={a} cx={x(a)} cy={y(b)} r="4" fill="var(--surface)" stroke="var(--primary)" strokeWidth="2" />)}
       {c.kind === 'time' && <line x1={x(c.now)} x2={x(c.now)} y1={T} y2={H - B} stroke="var(--ink)" strokeDasharray="2 3" opacity=".6" />}
+      {c.band && c.band.length > 1 && (   /* UX fix 14b: the projected range (10th to 90th percentile of the other days) */
+        <path className="proj-band" d={`M${c.band.map(([u, lo]) => `${x(u).toFixed(1)} ${y(lo).toFixed(1)}`).join(' L')} L${c.band.slice().reverse().map(([u, , hi]) => `${x(u).toFixed(1)} ${y(hi).toFixed(1)}`).join(' L')} Z`} />
+      )}
       {c.ticks.map(([a, l], k) => (c.kind === 'time' && a !== c.now && Math.abs(x(a) - x(c.now)) < 40) ? null   // hide a tick label the Now marker would overlap (UX fix 5c)
         : <text key={k} x={x(a)} y={H - 6} fontSize={fs} fill="var(--muted)"
         textAnchor={c.kind === 'days' ? 'middle' : k === 0 ? 'start' : k === c.ticks.length - 1 ? 'end' : 'middle'}>{l}</text>)}

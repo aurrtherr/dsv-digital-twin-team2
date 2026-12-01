@@ -9,7 +9,7 @@ All values come from existing engine functions (project, snapshot, kpi_fns, cove
 """
 from __future__ import annotations
 
-from ..forecast import forecast
+from ..forecast import forecast, text as ftext
 from ..engine import all_cards, Ctx, DQ_WAIT, kpi_fns, project, ROLES, Snap, snapshot, WEEK
 from ..fmt import day_of, dkey, fmt, hhmm, js_num, to_fixed, when
 from .atrisk import v_atrisk
@@ -53,7 +53,8 @@ def goal_status(proj, target, better: str, margin_setting: float, by: str, count
 
 def _bar(lab: str, now, target, proj, unit: str, better: str, now_text: str, target_text: str, proj_text: str,
          sentence: str, note: str, mx: float = 100, lo=None, hi=None, what: tuple[str, str, str] = ("", "", ""),
-         margin: float = 5, by: str = "", count: tuple[str, str] | None = None) -> dict:
+         margin: float = 5, by: str = "", count: tuple[str, str] | None = None, method: str | None = None,
+         done: bool = False) -> dict:
     """Bullet graph spec. Positions are 0–100 along the scale so the frontend only lays them out.
     what = the words after each value (now, target, projection), so "3%" reads "3% handed over so far".
     by = when the projection is for ("by 18:00"); the status sentence is added to the end of sentence."""
@@ -64,7 +65,8 @@ def _bar(lab: str, now, target, proj, unit: str, better: str, now_text: str, tar
             "sentence": f"{sentence} · {gs['text']}", "note": note,
             "now": pos(now), "target": pos(target), "proj": pos(proj), "lo": pos(lo), "hi": pos(hi),
             "nowText": now_text, "targetText": target_text, "projText": proj_text,
-            "nowWhat": what[0], "targetWhat": what[1], "projWhat": what[2], "scaleText": [f"0{unit}", f"{js_num(mx)}{unit}"]}
+            "nowWhat": what[0], "targetWhat": what[1], "projWhat": what[2], "scaleText": [f"0{unit}", f"{js_num(mx)}{unit}"],
+            "projMethod": method, "projDone": done}
 
 
 def goal_bar(ctx: Ctx, snap: Snap) -> dict:
@@ -81,25 +83,26 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
                         "Fewer than 100 orders are planned for today, so there is no on-time share to track.", what=w, margin=m)
         now = 100 * o["shipped"] / o["N"]
         pj = o["mid"]
-        return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), _pct(target_ot), _pct(pj),
+        return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), _pct(target_ot), ftext(o["f"]),
                     f"Hand over {js_num(target_ot)}% of today’s orders on their planned day · {_pct(now)} handed over so far",
-                    f"{fmt(o['shipped'])} of {fmt(o['N'])} orders planned today have left. The projection uses this week’s pace at this hour"
-                    + (f" (range {_pct(o['mn'])}–{_pct(o['mx'])})." if o["mn"] is not None else "."),
-                    lo=o["mn"], hi=o["mx"], what=w, margin=m, by="by midnight")
+                    f"{fmt(o['shipped'])} of {fmt(o['N'])} orders planned today have left.",
+                    lo=o["mn"], hi=o["mx"], what=w, margin=m, by="by midnight", method=o["method"])
     if role == "plan":
         due, npk = len(snap.due), len(snap.notPacked)
         now = 100 * (due - npk) / due if due else 100.0
         chk = day * 1440 + 720
         fc = forecast("packed", t, chk)          # UX fix 14a: the same projection as the planner's Dashboard chart
-        if t >= chk:
-            pj, when_txt = now, "at the 12:00 check"
+        if t >= chk:                            # UX fix 14b: the check has passed, so its result, not a projection
+            from .dashboard import check_12
+            pj, when_txt, ptxt = fc["value"], "at the 12:00 check", check_12(D, day)
         else:
-            pj, when_txt = fc["value"], "by 12:00"
-        return _bar(GOALS[role], now, 100, pj, "%", "up", _pct(now), "100%", _pct(pj),
+            pj, when_txt, ptxt = fc["value"], "by 12:00", ftext(fc)
+        return _bar(GOALS[role], now, 100, pj, "%", "up", _pct(now), "100%", ptxt,
                     f"Pack every order due today before the 12:00 check · {_pct(now)} packed so far",
                     f"{fmt(due - npk)} of {fmt(due)} orders due today are packed; {fmt(npk)} still to pack. "
-                    + (fc["method"] if pj is not None and t < chk else "No other day to compare with yet." if pj is None else ""),
-                    what=("packed so far", "packed", f"packed {when_txt}"), margin=m, by=when_txt)
+                    + ("" if pj is not None else "No other day to compare with yet."),
+                    what=("packed so far", "packed", "" if t >= chk else f"packed {when_txt}"), margin=m, by=when_txt,
+                    lo=None if t >= chk else fc["low"], hi=None if t >= chk else fc["high"], method=fc["method"], done=t >= chk)
     if role == "in":
         T = cut_t if t < cut_t else mid_t
         rec = [i for i in range(len(D.asns)) if D.a_has_dock[i] and D.a_has_gr[i] and int(D.a_gr[i]) // 1440 == day
@@ -111,12 +114,12 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
         fc = forecast("inusual", t, T)           # UX fix 14a: projected from the other days, not a worst case
         pj = fc["value"]
         at = hhmm(T) if T < mid_t else "midnight"
-        return _bar(GOALS[role], now, 90, pj, "%", "up", _pct(now), "90%", _pct(pj),
+        return _bar(GOALS[role], now, 90, pj, "%", "up", _pct(now), "90%", ftext(fc),
                     f"Receive 90% of deliveries within their usual time · {_pct(now)} within usual time so far today",
                     f"{ok} of {len(rec)} deliveries received today were within their usual time. Of the {len(act)} now at the dock, "
-                    f"{len(act) - safe} pass their usual time by {at} if they are not received first. Usual time = 90% of that type finish within it. "
-                    + fc["method"],
-                    what=("within usual time so far today", "within usual time", f"within usual time by {at}"), margin=m, by=f"by {at}")
+                    f"{len(act) - safe} pass their usual time by {at} if they are not received first. Usual time = 90% of that type finish within it.",
+                    what=("within usual time so far today", "within usual time", f"within usual time by {at}"), margin=m, by=f"by {at}",
+                    lo=fc["low"], hi=fc["high"], method=fc["method"])
     if role == "mgr":
         n = ok = 0
         for y in WEEK:
@@ -125,14 +128,18 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
                 n, ok = n + r[0], ok + r[0] - r[1]
         now = 100 * ok / n if n else None
         o = project(ctx, snap, mid_t)["ontime"]
+        wk = lambda v: 100 * (ok + v / 100 * o["N"]) / (n + o["N"])
         if o and o["mid"] is not None:
-            pj = 100 * (ok + o["mid"] / 100 * o["N"]) / (n + o["N"])
+            pj, plo, phi = wk(o["mid"]), wk(o["mn"]), wk(o["mx"])
+            ptxt = f"about {_pct(pj)} ({_pct(plo)}–{_pct(phi)})"
+            meth = o["method"] + " Added to the earlier weekdays’ result."
         else:
-            pj = now
-        return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), _pct(target_ot), _pct(pj),
+            pj, plo, phi, ptxt, meth = now, None, None, _pct(now), None
+        return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), _pct(target_ot), ptxt,
                     f"This week’s on-time share against the {js_num(target_ot)}% target · {_pct(now)} on time so far this week",
                     f"{fmt(ok)} of {fmt(n)} orders planned on earlier weekdays left on their planned day. Today is added from its projection.",
-                    what=("on time so far this week", "on time this week", "on time this week with today"), margin=m, by="this week")
+                    what=("on time so far this week", "on time this week", "on time this week with today"), margin=m, by="this week",
+                    lo=plo, hi=phi, method=meth)
     # data owner: suspect records not yet labelled (a task covers them once it is approved)
     K = kpi_fns(ctx)
     early = [i for i in snap.open if D.o_has_plan[i] and D.o_planned[i] < day_of(int(D.o_created[i]))]
@@ -145,12 +152,11 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
     fc = forecast("issues", t, cut_t if t < cut_t else mid_t)
     pj = fc["value"] if fc["value"] is not None else tot
     mx = max(10, tot, pj) * 1.25
-    return _bar(GOALS[role], tot, 0, pj, "", "down", fmt(tot), "0", fmt(round(pj)),
+    return _bar(GOALS[role], tot, 0, pj, "", "down", fmt(tot), "0", ftext(fc) if fc["value"] is not None else fmt(round(pj)),
                 f"Label every record with a data issue · {fmt(tot)} open, {fmt(open_n)} not yet labelled",
-                f"{fmt(tot)} records look wrong now; {fmt(tot - open_n)} are already in a labelling task. Records only clear when they are labelled. "
-                + fc["method"],
+                f"{fmt(tot)} records look wrong now; {fmt(tot - open_n)} are already in a labelling task. Records only clear when they are labelled.",
                 mx=mx, lo=fc["low"], hi=fc["high"], what=("open now", "open", f"open {dq_by}"),
-                margin=m, by=dq_by, count=("open issue", "open issues"))
+                margin=m, by=dq_by, count=("open issue", "open issues"), method=fc["method"])
 
 
 def _my_rules(role: str) -> list[list[str]]:
