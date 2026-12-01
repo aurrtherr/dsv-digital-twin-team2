@@ -320,8 +320,18 @@ def role_kpis(ctx: Ctx, snap: Snap, pick: list[str] | None = None, view: str | N
     return [k for k in sets.get(ctx.role, sets["out"]) if k]
 
 
+def chart_worth(k: dict) -> bool:
+    """UX fix 9: a tile keeps its chart only where the shape over time changes a decision: open orders past their planned
+    day through the day, and the on-time share by day. Every other tile shows its number and comparison text."""
+    return k.get("key") == "past" or k.get("kind") == "ontime"
+
+
 def page_kpis(ctx: Ctx, snap: Snap, pick=None, view=None) -> list[dict]:
-    return [kpi_card(ctx, k, snap) for k in role_kpis(ctx, snap, pick, view)]
+    out = []
+    for k in role_kpis(ctx, snap, pick, view):
+        c = kpi_card(ctx, k, snap, big=chart_worth(k))
+        out.append(c)
+    return out
 
 
 def page_cards(ctx: Ctx, snap: Snap, test: Callable[[dict], bool], title: str) -> dict:

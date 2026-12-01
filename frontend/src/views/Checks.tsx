@@ -11,7 +11,6 @@ export default function Checks() {
   return (
     <>
       <div className="head"><div><h1>Data checks</h1><p className="sub"><Rich r={d.lead} /></p></div><span className="chip">Owner: <b>Data owner</b></span></div>
-      <KpiGrid ks={d.kpis} />
       <div className="grid2">
         <section className="panel"><h2>This week’s checks</h2><p className="sec-sub">Counts up to the time on the timeline; each note gives the week’s total. “Live” checks raise cards as the replay runs.</p>
           <div className="tbl-wrap"><table><thead><tr><th>Rule</th><th>Check</th><th className="r">Count</th><th>Unit</th><th>Note</th></tr></thead>
@@ -26,6 +25,7 @@ export default function Checks() {
         </section>
         <div className="stick" style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}><PageCardsView p={d.cards} /></div>
       </div>
+      <KpiGrid ks={d.kpis} />   {/* UX fix 9: below the lead table; numbers and comparisons, no tile charts */}
       {d.cm && d.cm.tot > 0 && (
         <section className="panel" style={{ marginTop: 20 }}>
           <h2>DQ-04 · Milkrun orders whose contents differ <span className="muted small">({d.cm.n} of {d.cm.tot} seen by {d.cm.at})</span></h2>

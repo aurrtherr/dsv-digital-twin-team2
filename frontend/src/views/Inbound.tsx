@@ -73,7 +73,6 @@ export default function Inbound() {
     <>
       <div className="head"><div><h1>Inbound</h1><p className="sub"><Rich r={d.lead} /> Open an ASN to compare expected and received per line.</p></div><div className="chips"><LookupForm /></div></div>
       <ProjPanelView p={d.proj} />
-      <KpiGrid ks={d.kpis} />
       <div className="grid2">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
           <section className="panel"><h2>Waiting at the dock <span className="muted small">({d.rows.length})</span></h2>
@@ -103,6 +102,7 @@ export default function Inbound() {
         </div>
         <div className="stick" style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}><PageCardsView p={d.cards} /></div>
       </div>
+      <KpiGrid ks={d.kpis} />   {/* UX fix 9: below the lead table; numbers and comparisons, no tile charts */}
       <p className="foot-note">{d.foot}</p>
     </>
   );

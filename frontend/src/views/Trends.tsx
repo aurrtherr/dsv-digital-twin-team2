@@ -14,7 +14,13 @@ export default function Trends() {
         <div key={i} className={`kpi st-${s.st}`}><div className="khead"><span className="lab">{s.lab}</span><Status s={s.st}>{s.word}</Status></div>
           <div className="krow"><span className="val">{s.val}</span></div><div className="def">{s.foot}</div></div>
       ))}</div>
-      <section className="panel" style={{ marginBottom: 20 }}><h2>How good were the projections?</h2>
+      <div className="grid2">
+        <section className="panel"><h2>Late rate by planned day</h2><SvgBars spec={d.lateChart} /><p className="muted small" style={{ margin: '6px 0 0' }}>{d.lateNote}</p></section>
+        <section className="panel"><h2>Forwarders with the most late orders</h2><p className="sec-sub">Orders planned 17–23 Aug. A ranking, not a cause (MGR-02).</p>
+          <HBarsView h={d.fwdBars} /><p className="muted small" style={{ margin: '8px 0 0' }}>Bar = late orders; % = share of that forwarder’s orders that left late.</p></section>
+      </div>
+      {/* UX fix 9: the day-by-day charts lead; the projection check follows them */}
+      <section className="panel" style={{ marginTop: 20 }}><h2>How good were the projections?</h2>
         <p className="sec-sub">Each weekday at 09:00 the twin projects how many orders will be past their planned day at midnight, using only what it knew at 09:00. Here is what then happened.
           {a.scored > 0 && <> <b>{a.hits} of {a.scored}</b> landed inside the projected range.</>}</p>
         {a.rows.length ? (
@@ -27,11 +33,6 @@ export default function Trends() {
         {a.lesson && <p style={{ margin: '10px 0 0', fontSize: 'var(--fs-sm)' }}><b>What this tells us:</b> one week of pace is not enough. Days differ a lot because pickups are lumpy: whole forwarder groups leave at once (313 HK orders with FORWARDER 013 in one go). The client’s pickup schedule would explain most of the gap; it is on our data request.</p>}
         <p className="muted small" style={{ margin: '10px 0 0' }}>Early actions taken on Coming up cards: <b>{a.early}</b>{a.early > 0 && <> · {a.avoided} cleared before the rule would have fired</>}. A simple pace-based projection (Stage 1.5); a forecasting model needs 4–8 weeks of data (Stage 2).</p>
       </section>
-      <div className="grid2">
-        <section className="panel"><h2>Late rate by planned day</h2><SvgBars spec={d.lateChart} /><p className="muted small" style={{ margin: '6px 0 0' }}>{d.lateNote}</p></section>
-        <section className="panel"><h2>Forwarders with the most late orders</h2><p className="sec-sub">Orders planned 17–23 Aug. A ranking, not a cause (MGR-02).</p>
-          <HBarsView h={d.fwdBars} /><p className="muted small" style={{ margin: '8px 0 0' }}>Bar = late orders; % = share of that forwarder’s orders that left late.</p></section>
-      </div>
       <section className="panel" style={{ marginTop: 20 }}><h2>Stage timing</h2>
         <p className="sec-sub">How long Milkrun cartons take at each stage, from dock to handover. {d.stages.n} linked cartons received and ordered by {d.stages.at}; follows the replay time.</p>
         {d.stages.chart.rows.length ? (
