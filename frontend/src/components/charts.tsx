@@ -333,8 +333,8 @@ export function DockStrip({ d }: { d: DockChart }) {
   );
 }
 
-// Grouped bar chart (Trends, What-if)
-export function SvgBars({ spec }: { spec: BarsSpec }) {
+// Grouped bar chart (Trends, What-if). onPick (UX fix 13): each day or group becomes a button that opens what is behind it.
+export function SvgBars({ spec, onPick, pickLabel }: { spec: BarsSpec; onPick?: (r: BarsSpec['rows'][number]) => void; pickLabel?: string }) {
   const W = 640, H = 240, L = 40, R = 10, T = 18, B = 42, n = spec.rows.length, bw = (W - L - R) / Math.max(n, 1);
   const max = spec.max;
   const y = (v: number) => T + (H - T - B) * (1 - v / max);
@@ -385,11 +385,14 @@ export function SvgBars({ spec }: { spec: BarsSpec }) {
                 return (
                   <g key={j}>
                     <rect x={x + 1} y={y(v)} width={gw - 2} height={Math.max(0, y(0) - y(v))} rx="3" fill={r.faint ? 'var(--bar-2)' : r.colors[j]} />
-                    {r.valLabels && <text x={x + gw / 2} y={inside ? y(v) + 17 : y(v) - 5} fontSize="12.5" fontWeight="600" textAnchor="middle" fill={inside && !r.faint ? '#fff' : 'var(--ink)'}>{r.valLabels[j]}</text>}
+                    {r.valLabels && <text x={x + gw / 2} y={inside ? y(v) + 17 : y(v) - 5} fontSize="12.5" fontWeight="600" textAnchor="middle" fill={inside && !r.faint ? 'var(--on-bar)' : 'var(--ink)'}>{r.valLabels[j]}</text>}
                   </g>
                 );
               })}
               {r.hl && <rect x={L + k * bw + bw * 0.08} y={T - 4} width={bw * 0.84} height={H - B - T + 8} rx="6" fill="none" stroke="var(--ink)" strokeDasharray="3 3" />}
+              {onPick && r.pick && <rect className="bar-hit" x={L + k * bw} y={T} width={bw} height={H - T} fill="transparent" role="button" tabIndex={0}
+                aria-label={`${r.label}: ${r.tips.join('; ')}. ${pickLabel ?? 'Open what is behind it'}`}
+                onClick={() => onPick(r)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(r); } }} />}
               <text x={L + k * bw + bw / 2} y={H - B + 16} fontSize="13" textAnchor="middle" fill="var(--muted)">{r.label}</text>
               {r.sub && <text x={L + k * bw + bw / 2} y={H - B + 31} fontSize="12" textAnchor="middle" fill="var(--muted)">{r.sub}</text>}
             </g>

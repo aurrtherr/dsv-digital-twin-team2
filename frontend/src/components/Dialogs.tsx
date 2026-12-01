@@ -121,8 +121,11 @@ export function DismissDialog({ c, onClose, onSubmit }: { c: Card; onClose: () =
   );
 }
 
-export function NewTaskDialog({ t, role, meta, onClose, onSubmit }: { t: number; role: string; meta: Meta; onClose: () => void; onSubmit: (b: { title: string; assign: string[]; due: number | null; note: string; link: string }) => Promise<string | void> }) {
-  const pre = role === 'plan' ? ['plan'] : role === 'mgr' ? ['mgr'] : role === 'dq' ? ['dq'] : [role, 'floor'];
+// init: a task started from somewhere else (Trends insight cards, UX fix 13) arrives filled in; the person can still edit it
+export type TaskInit = { title?: string; assign?: string[]; note?: string };
+
+export function NewTaskDialog({ t, role, meta, onClose, onSubmit, init }: { t: number; role: string; meta: Meta; onClose: () => void; onSubmit: (b: { title: string; assign: string[]; due: number | null; note: string; link: string }) => Promise<string | void>; init?: TaskInit }) {
+  const pre = init?.assign ?? (role === 'plan' ? ['plan'] : role === 'mgr' ? ['mgr'] : role === 'dq' ? ['dq'] : [role, 'floor']);
   return (
     <FormDialog title="New task" ok="Create task" onClose={onClose}
       onSubmit={fd => {
@@ -133,10 +136,10 @@ export function NewTaskDialog({ t, role, meta, onClose, onSubmit }: { t: number;
         return onSubmit({ title, assign, due: due ? +due : null, note: ((fd.get('note') as string) || '').trim(), link: ((fd.get('link') as string) || '').trim() });
       }}>
       <p className="muted small" style={{ margin: 0 }}>For work that no rule card covers, such as a recount or a call. It is tracked by people ticking their part; the twin has no data to check it.</p>
-      <label className="small muted">What needs doing<input className="field" name="title" maxLength={120} placeholder="e.g. Recount ASN 0000032060 at dock 3" /></label>
+      <label className="small muted">What needs doing<input className="field" name="title" maxLength={120} placeholder="e.g. Recount ASN 0000032060 at dock 3" defaultValue={init?.title} /></label>
       <WhoBoxes meta={meta} pre={pre} />
       <DueSelect t={t} />
-      <label className="small muted">Note (optional)<textarea name="note" rows={2} /></label>
+      <label className="small muted">Note (optional)<textarea name="note" rows={2} defaultValue={init?.note} /></label>
       <label className="small muted">Order or ASN number (optional)<input className="field" name="link" maxLength={40} placeholder="e.g. 0000032060" /></label>
     </FormDialog>
   );

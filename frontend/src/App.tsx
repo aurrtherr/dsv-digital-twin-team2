@@ -12,7 +12,7 @@ import { Icon, Scene, Term } from './components/common';
 // Header is navy (--header) in both themes, so it always uses the white mark (brand rule).
 const MARK = new URL('./assets/brand/logo/dymos-mark-white.svg', import.meta.url).href;
 import { Login, type User } from './components/Login';
-import { ApproveDialog, AsnDialog, DismissDialog, EarlierDialog, NewTaskDialog, OrderDialog, RangeDialog } from './components/Dialogs';
+import { ApproveDialog, AsnDialog, DismissDialog, EarlierDialog, NewTaskDialog, OrderDialog, RangeDialog, type TaskInit } from './components/Dialogs';
 import Shift from './views/Shift';
 import Priorities from './views/Priorities';
 import Dashboard from './views/Dashboard';
@@ -37,8 +37,8 @@ const SCREENS: Record<string, () => ReactElement> = {
 // UI preferences stay in this browser. Tasks, decisions and limits live on the backend.
 const KEY = 'whtwin.ui.v1';
 const DEFAULT_UI: UiState = {
-  t: 20 * 1440 + 540, at: null, role: 'out', view: 'priorities', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', tlOpen: false, protoHidden: false, idleOn: true, idleMin: 2, inZone: null,
-  navOpen: {}, othersOpen: false, obBy: 'lane', obSel: null, obCap: 15, arSel: null, traceQ: '0000031762', trWk: false, wi: 0, acH: 3,
+  t: 20 * 1440 + 540, at: null, role: 'out', view: 'priorities', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', tlOpen: false, protoHidden: false, idleOn: true, idleMin: 2, inZone: null, trF: '16-23|all|||A', trSel: null, trTabA: 'day', trTabB: 'waits',
+  navOpen: {}, othersOpen: false, obBy: 'lane', obSel: null, obCap: 15, arSel: null, traceQ: '0000031762', trWk: true, wi: 0, acH: 3,
 };
 // What-if opens at 0% unless this browser's user picked a value (UX fix 7): an older saved wi of 20 was only the default
 const loadUi = (): UiState => { try { const u = { ...DEFAULT_UI, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; return u.wiPicked ? u : { ...u, wi: 0 }; } catch { return DEFAULT_UI; } };
@@ -60,7 +60,7 @@ const PLAY_MS = 2000;          // Play: one hour every 2 s
 const KEYS_HINT = 'Drag or click to move the clock. Keys: ← → one hour (Shift: 6 hours), Page Up / Page Down landmark, Home / End, N back to now.';
 
 type Dlg =
-  | { kind: 'approve'; c: Card } | { kind: 'dismiss'; c: Card } | { kind: 'task' } | { kind: 'earlier' } | { kind: 'range' }
+  | { kind: 'approve'; c: Card } | { kind: 'dismiss'; c: Card } | { kind: 'task'; init?: TaskInit } | { kind: 'earlier' } | { kind: 'range' }
   | { kind: 'order'; o: OrderDetail } | { kind: 'asn'; a: AsnDetail } | null;
 
 export default function App() {
@@ -94,7 +94,8 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [pre, setPre] = useState<{ n: number; of: number }>({ n: 0, of: 0 });   // timeline hours cached so far
   const query = (p: Partial<FrameQuery> = {}): FrameQuery => ({ t: ui.t, at: ui.at, role: ui.role, view: ui.view, obBy: ui.obBy, obSel: ui.obSel,
-    obCap: ui.obCap, arSel: ui.arSel, traceQ: ui.traceQ, trWk: ui.trWk, wi: ui.wi, acH: ui.acH, tlPast: ui.tlPast, tlNext: ui.tlNext, inZone: ui.inZone, ...p });
+    obCap: ui.obCap, arSel: ui.arSel, traceQ: ui.traceQ, trWk: ui.trWk, wi: ui.wi, acH: ui.acH, tlPast: ui.tlPast, tlNext: ui.tlNext, inZone: ui.inZone,
+    trF: ui.trF, trSel: ui.trSel, ...p });
   const keyOf = (q: FrameQuery) => JSON.stringify({ ...q, wi: q.view === 'whatif' ? 0 : q.wi, rev });   // What-if fetches its own answer
   const cached = (q: FrameQuery): Frame | null => {
     const hit = cache.current.get(keyOf(q));
@@ -273,6 +274,7 @@ export default function App() {
       propose: (c: Card) => { act('propose', { key: c.key }).then(m => m && showToast(m)); },
       tick: (id: string, part: string, done: boolean) => { act('tick', { id, part, done }).then(m => m && showToast(m)); },
       newTask: () => setDlg({ kind: 'task' }),
+      newTaskWith: (init: TaskInit) => setDlg({ kind: 'task', init }),
       editTask: (id: string, b: Record<string, unknown>) => act('task-edit', { id, ...b }),
       cancelTask: (id: string) => act('task-cancel', { id }),
       seed: () => { act('seed', {}).then(m => m && showToast(m)); },
@@ -401,7 +403,7 @@ export default function App() {
 
       {dlg?.kind === 'approve' && <ApproveDialog c={dlg.c} t={ui.t} meta={meta} onClose={() => setDlg(null)} onSubmit={b => act('approve', { key: dlg.c.key, ...b })} />}
       {dlg?.kind === 'dismiss' && <DismissDialog c={dlg.c} onClose={() => setDlg(null)} onSubmit={(reason, details) => act('dismiss', { key: dlg.c.key, reason, details })} />}
-      {dlg?.kind === 'task' && <NewTaskDialog t={ui.t} role={ui.role} meta={meta} onClose={() => setDlg(null)} onSubmit={b => act('task', b)} />}
+      {dlg?.kind === 'task' && <NewTaskDialog t={ui.t} role={ui.role} meta={meta} init={dlg.init} onClose={() => setDlg(null)} onSubmit={b => act('task', b)} />}
       {dlg?.kind === 'earlier' && <EarlierDialog t={ui.t} at={frame.at} T0={meta.T0} onClose={() => setDlg(null)} onGo={v => setAt(v)} />}
       {dlg?.kind === 'range' && <RangeDialog meta={meta} tlPast={ui.tlPast} tlNext={ui.tlNext} onClose={() => setDlg(null)}
         onApply={(p, n) => { set({ tlPast: p, tlNext: n, at: null }); showToast('Timeline range updated'); }} />}

@@ -9,7 +9,9 @@ export interface UiState {
   obBy: string; obSel: string | null; obCap: number; arSel: string | null; traceQ: string; trWk: boolean; wi: number; wiPicked?: boolean; acH: number;
   // UX fix 5b: show the Dashboard when idle (per browser), after idleMin minutes
   idleOn: boolean; idleMin: number;
-  inZone: string | null;   // UX fix 5c: Inbound received list filtered to one putaway zone (from the Dashboard)
+  inZone: string | null;
+  // UX fix 13: Trends filters ("from-to|flow|fwd|ctry|late"), the bar opened below the sections, open tabs
+  trF: string; trSel: string | null; trTabA: string; trTabB: string;   // UX fix 5c: Inbound received list filtered to one putaway zone (from the Dashboard)
 }
 
 export interface App {
@@ -28,6 +30,7 @@ export interface App {
   propose: (c: Card) => void;
   tick: (id: string, part: string, done: boolean) => void;
   newTask: () => void;
+  newTaskWith: (init: { title?: string; assign?: string[]; note?: string }) => void;   // a task started filled in (Trends cards, UX fix 13)
   // Tasks page (UX fix 4): resolve to an error message, or nothing when it worked (the toast says what changed)
   editTask: (id: string, b: { due?: number | null; clearDue?: boolean; assign?: string[]; note?: string }) => Promise<string | void>;
   cancelTask: (id: string) => Promise<string | void>;

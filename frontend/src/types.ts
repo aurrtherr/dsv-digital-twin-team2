@@ -50,7 +50,7 @@ export interface ProjCard { lab: string; val: { main: string; sub: string | null
 export interface ProjKpis { cards: ProjCard[]; legend: string }
 
 export interface BarsRow { label: string; sub?: string; vals: number[]; faint?: boolean; hl?: boolean; colors: string[]; tips: string[]; valLabels?: string[];
-  head?: string; usual?: (string | null)[]; cmp?: (string | null)[] }
+  head?: string; usual?: (string | null)[]; cmp?: (string | null)[]; pick?: string }
 export interface BarsSpec { label: string; max: number; grid: [number, string][]; rows: BarsRow[]; ref: number | null; refLabel: string | null; names?: string[] | null; above?: boolean }
 
 export interface HBars { kind: 'hbars'; rows: { nm: string; n: number; nText: string; frac: number }[]; cls: string }
