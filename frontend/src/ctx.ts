@@ -7,6 +7,8 @@ export interface UiState {
   // tlOpen: Replay the week expanded (UX fix 6)
   tlPast: string; tlNext: string; tlOpen: boolean; protoHidden: boolean; navOpen: Record<string, boolean>; othersOpen: boolean;
   obBy: string; obSel: string | null; obCap: number; arSel: string | null; traceQ: string; trWk: boolean; wi: number; acH: number;
+  // UX fix 5b: show the Dashboard when idle (per browser), after idleMin minutes
+  idleOn: boolean; idleMin: number;
 }
 
 export interface App {
@@ -31,6 +33,7 @@ export interface App {
   seed: () => void;
   saveCfg: (values: Record<string, number | Record<string, string[]>>) => void;
   resetCfg: () => void;
+  displayNow?: () => void;   // UX fix 5b: start Display mode by hand (Dashboard button)
   canAct: boolean;
 }
 

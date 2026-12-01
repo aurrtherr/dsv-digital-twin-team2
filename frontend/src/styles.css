@@ -525,3 +525,22 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
 /* Header controls on navy: a light outline so each button reads as a button, not just text */
 .top .tl-btn{border:1px solid rgba(255,255,255,.55)}
 .top .tl-btn.done{border-color:var(--on-navy)}
+
+/* ---------- UX fix 5b: Display mode (the Dashboard as the idle screen) */
+.display{position:fixed;inset:0;z-index:60;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden}
+.dm-body{flex:1;min-height:0;overflow:hidden;padding:20px 28px 8px;max-width:1880px;width:100%;margin:0 auto}
+.dm-bar{display:flex;align-items:center;justify-content:center;gap:16px;padding:8px 16px 10px;font-size:var(--fs-sm);color:var(--muted);border-top:1px solid var(--line)}
+.dash-disp{margin-left:auto}
+.dash.big{gap:16px}
+.dash.big .dash-head h1{font-size:calc(30px * var(--fs-scale))}
+.dash.big .dt-lab,.dash.big .ps-lab{font-size:var(--fs-md)}
+.dash.big .dt-val{font-size:calc(46px * var(--fs-scale))}
+.dash.big .ps-n{font-size:calc(34px * var(--fs-scale))}
+.dash.big .dt-cmp,.dash.big .ps-cmp,.dash.big .dlegend{font-size:var(--fs-sm)}
+.dash.big .dp-head h2{font-size:var(--fs-lg)}
+.dash.big .sbars button{font-size:var(--fs-md)}
+.dash.big .dp-head .lnk{display:none}
+.dash.big .bullet.compact .bullet-track{height:18px}
+.dash.big .bullet.compact .bullet-now{top:4px;height:10px}
+.dash.big .pipe{gap:40px}
+.dash.big .pipe li + li::before{left:-29px;font-size:var(--fs-lg)}

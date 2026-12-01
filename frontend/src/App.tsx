@@ -6,6 +6,7 @@ import type { AsnDetail, Card, Frame, Meta, Mode, OrderDetail } from './types';
 import { dayOf, when } from './format';
 import { Timeline } from './components/Timeline';
 import { useNumberTween } from './components/tween';
+import { DisplayMode, IDLE_CHOICES, IDLE_MS_PER_MIN, useIdleDisplay } from './components/DisplayMode';
 import { WakeUp } from './components/WakeUp';
 import { Icon, Scene } from './components/common';
 // Header is navy (--header) in both themes, so it always uses the white mark (brand rule).
@@ -28,7 +29,7 @@ import Tasks from './views/Tasks';
 import Activity from './views/Activity';
 
 const SCREENS: Record<string, () => ReactElement> = {
-  dashboard: Dashboard, priorities: Priorities,
+  dashboard: () => <Dashboard />, priorities: Priorities,
   shift: Shift, outbound: Outbound, inbound: Inbound, trace: Trace, trends: Trends, whatif: WhatIf,
   checks: Checks, rules: Rules, atrisk: AtRisk, settings: Settings, tasks: Tasks, activity: Activity,
 };
@@ -36,7 +37,7 @@ const SCREENS: Record<string, () => ReactElement> = {
 // UI preferences stay in this browser. Tasks, decisions and limits live on the backend.
 const KEY = 'whtwin.ui.v1';
 const DEFAULT_UI: UiState = {
-  t: 20 * 1440 + 540, at: null, role: 'out', view: 'priorities', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', tlOpen: false, protoHidden: false,
+  t: 20 * 1440 + 540, at: null, role: 'out', view: 'priorities', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', tlOpen: false, protoHidden: false, idleOn: true, idleMin: 2,
   navOpen: {}, othersOpen: false, obBy: 'lane', obSel: null, obCap: 15, arSel: null, traceQ: '0000031762', trWk: false, wi: 20, acH: 3,
 };
 const loadUi = (): UiState => { try { return { ...DEFAULT_UI, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return DEFAULT_UI; } };
@@ -233,6 +234,20 @@ export default function App() {
     }
   }, [ui.t, ui.role, showToast]);
 
+  // ---- Display mode (UX fix 5b): the role's Dashboard after a set time with no input. The app stays mounted underneath.
+  const [display, setDisplay] = useState(false);
+  const [dash, setDash] = useState<Frame | null>(null);
+  const idleMin = IDLE_CHOICES.includes(ui.idleMin) ? ui.idleMin : 2;
+  const idle = useIdleDisplay({ enabled: !!(user && meta && frame) && ui.idleOn !== false, ms: idleMin * IDLE_MS_PER_MIN, active: display,
+    onStart: () => setDisplay(true), onStop: () => { setDisplay(false); setDash(null); } });   // next time starts from the current hour
+  useEffect(() => {   // keeps updating as the replay clock moves (and after any action)
+    if (!display) return;
+    let live = true;
+    getFrame(query({ view: 'dashboard' })).then(f => { if (live) setDash(f); }).catch(() => undefined)
+      .then(() => { if (live && playing && meta && ui.t < meta.T1) getFrame(query({ view: 'dashboard', t: ui.t + 60, at: null })).catch(() => undefined); });   // next hour ready
+    return () => { live = false; };
+  }, [display, ui.t, ui.at, ui.role, rev]);
+
   const app: AppT | null = useMemo(() => {
     if (!meta || !frame) return null;
     const canAct = frame.mode === 'now';
@@ -262,6 +277,7 @@ export default function App() {
       seed: () => { act('seed', {}).then(m => m && showToast(m)); },
       saveCfg: (values: Record<string, number | Record<string, string[]>>) => { act('cfg', { values }).then(m => m && showToast(m)); },
       resetCfg: () => { act('cfg-reset', {}).then(m => m && showToast(m)); },
+      displayNow: () => { idle.startNow(); document.documentElement.requestFullscreen?.().catch(() => undefined); },
     };
   }, [meta, frame, ui, set, act, showToast]);
 
@@ -390,6 +406,12 @@ export default function App() {
         onApply={(p, n) => { set({ tlPast: p, tlNext: n, at: null }); showToast('Timeline range updated'); }} />}
       {dlg?.kind === 'order' && <OrderDialog o={dlg.o} onClose={() => setDlg(null)} onTrace={c => app.trace(c)} />}
       {dlg?.kind === 'asn' && <AsnDialog a={dlg.a} onClose={() => setDlg(null)} />}
+
+      {display && dash && (
+        <DisplayMode time={when(ui.at ?? ui.t)}>
+          <AppCtx.Provider value={{ ...app, frame: dash, go: () => undefined }}><Dashboard big /></AppCtx.Provider>
+        </DisplayMode>
+      )}
 
       <div className="toast" role="status" aria-live="polite" hidden={!toast}>
         <span>{toast?.msg}</span>
