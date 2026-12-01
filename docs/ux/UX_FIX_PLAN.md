@@ -248,7 +248,7 @@ The Dashboard is for seeing, Priorities for deciding, Tasks for doing and checki
 
 1. When the clock moves, keep the current screen on show and fetch in the background; swap in the new screen with a short fade instead of a blank reload.
 2. Pre-load the next and previous 3 hours while the user is idle, and cache screens already seen (key: time + role + screen).
-3. While dragging, move only the clock label and the timeline marker; fetch once the drag stops (debounce about 250 ms).
+3. The screen moves with the slider while dragging (live scrubbing): every hour in the visible timeline is pre-loaded in the background, so each hour the thumb passes shows at once from the cache, with numbers and bars animating between hours. An hour not yet cached shows the nearest cached hour with a small loading mark, and stale requests are cancelled.
 4. Play mode steps every 2 s and waits for the next screen before moving on, so it never skips.
 5. On first load, show the existing loading screen with a progress estimate, and ping the server when the page opens so it is awake by the time the user clicks.
 
@@ -260,7 +260,8 @@ The Dashboard is for seeing, Priorities for deciding, Tasks for doing and checki
 - Replay is reachable in one click from every screen, and the expanded timeline works exactly as before (drag, keys, landmarks).
 - Whenever the clock is not at Now, the banner is visible.
 - In the re-test, at least 4 of 5 people complete Task 3 ("see yesterday at 18:00").
-- Dragging the slider moves the clock and marker with no visible jump; a cached hour shows in under 200 ms.
+- While dragging, the screen follows the slider: a cached hour shows in under 100 ms, and every hour in the visible timeline is cached within 30 s of opening the app.
+- Every header, banner and replay control (including Back to now) has a text contrast of at least 4.5:1 in both light and dark mode.
 - In the re-test, nobody describes the replay as jumping or slow (P2 did).
 - With the prototype controls hidden (they are not part of the product), at least 3 collapsed cards fit on the first screen of Priorities, under the goal bar, for every role at 1440 x 900. Moved here from Fix 3 on 1 Dec: the cards are short enough, but today's header leaves room for only 2.
 

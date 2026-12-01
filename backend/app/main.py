@@ -47,6 +47,19 @@ def frame(t: int, role: str = "out", view: str = "shift", at: Optional[int] = No
     return svc.frame(t, at, role, view, params)
 
 
+@app.get("/api/frames")
+def frames(t: int, ats: str, role: str = "out", view: str = "shift",
+           obBy: Optional[str] = None, obSel: Optional[str] = None, obCap: Optional[int] = None, arSel: Optional[str] = None,
+           traceQ: Optional[str] = None, trWk: bool = False, wi: int = 20, acH: Optional[int] = None, tlPast: Optional[str] = None, tlNext: Optional[str] = None) -> dict:
+    """Several hours of one screen at once (ats = comma-separated times, "now" for now), for pre-loading the timeline."""
+    params = {"obBy": obBy, "obSel": obSel, "obCap": obCap, "arSel": arSel, "traceQ": traceQ, "trWk": trWk, "wi": wi, "acH": acH,
+              "tlPast": tlPast, "tlNext": tlNext}
+    try:
+        return svc.frames(t, svc.parse_ats(ats), role, view, params)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 @app.get("/api/order/{i}")
 def order(i: int, t: int, role: str = "out", at: Optional[int] = None) -> dict:
     return _wrap(svc.get_order, i, t, at, role)

@@ -5,6 +5,7 @@ import { AppCtx, clampFont, type App as AppT, type UiState } from './ctx';
 import type { AsnDetail, Card, Frame, Meta, Mode, OrderDetail } from './types';
 import { dayOf, when } from './format';
 import { Timeline } from './components/Timeline';
+import { useNumberTween } from './components/tween';
 import { WakeUp } from './components/WakeUp';
 import { Icon, Scene } from './components/common';
 // Header is navy (--header) in both themes, so it always uses the white mark (brand rule).
@@ -49,9 +50,10 @@ const lastRole = (): string | undefined => { try { return localStorage.getItem(L
 // UX fix 6: ping the server as soon as the page opens (a sleeping free server starts waking before log-in).
 const WAKE: Promise<Meta> = api.meta();
 const CACHE_MS = 5 * 60_000;   // a seen screen stays fresh for 5 minutes (cleared at once after any action)
-const CACHE_MAX = 200;
-const DEBOUNCE_MS = 250;       // drag or held key: fetch once the clock has stopped this long
-const IDLE_MS = 400;           // pre-load nearby hours after this long without a move
+const CACHE_MAX = 400;
+const IDLE_MS = 300;           // start pre-loading this long after a screen shows
+const BATCH = 8;               // hours per /api/frames request when pre-loading the timeline
+const PRELOAD_PAR = 2;         // pre-load requests in flight at once
 const PLAY_MS = 2000;          // Play: one hour every 2 s
 const KEYS_HINT = 'Drag or click to move the clock. Keys: ← → one hour (Shift: 6 hours), Page Up / Page Down landmark, Home / End, N back to now.';
 
@@ -72,7 +74,6 @@ export default function App() {
   const [toast, setToast] = useState<{ msg: string; undo: Record<string, unknown> | null } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [help, setHelp] = useState(false);
-  const [dragT, setDragT] = useState<number | null>(null);   // timeline knob while dragging: only the label and marker move
   const toastTm = useRef<number | undefined>(undefined);
 
   const set = useCallback((p: Partial<UiState>) => setUi(u => ({ ...u, ...p })), []);
@@ -82,69 +83,116 @@ export default function App() {
   // The server was pinged when the page opened (WAKE below), so a sleeping free server is already waking.
   useEffect(() => { WAKE.then(setMeta).catch((e: Error) => setErr(String(e.message || e))); }, []);
 
-  // ---- Screens (UX fix 6): keep the current screen on show, cache screens already seen, pre-load nearby hours.
+  // ---- Screens (UX fix 6 / 6b): keep the current screen on show, cache every screen seen, pre-load the whole visible
+  // timeline (nearest hours first), and scrub live: while the clock moves, a cached hour shows at once.
   const cache = useRef(new Map<string, { f: Frame; at: number }>());    // key: time + role + screen (+ screen options, rev)
   const inflight = useRef(new Map<string, Promise<Frame>>());
   const cacheRev = useRef(rev);
-  const lastMove = useRef(0);
   const moveDim = useRef<'t' | 'at'>('t');      // which clock moved last: simulated now (t) or the timeline (at)
   const [loading, setLoading] = useState(false);
+  const [pre, setPre] = useState<{ n: number; of: number }>({ n: 0, of: 0 });   // timeline hours cached so far
   const query = (p: Partial<FrameQuery> = {}): FrameQuery => ({ t: ui.t, at: ui.at, role: ui.role, view: ui.view, obBy: ui.obBy, obSel: ui.obSel,
     obCap: ui.obCap, arSel: ui.arSel, traceQ: ui.traceQ, trWk: ui.trWk, wi: ui.wi, acH: ui.acH, tlPast: ui.tlPast, tlNext: ui.tlNext, ...p });
   const keyOf = (q: FrameQuery) => JSON.stringify({ ...q, wi: q.view === 'whatif' ? 0 : q.wi, rev });   // What-if fetches its own answer
-  const getFrame = (q: FrameQuery): Promise<Frame> => {
-    const k = keyOf(q);
-    const hit = cache.current.get(k);
-    if (hit && Date.now() - hit.at < CACHE_MS) return Promise.resolve(hit.f);
+  const cached = (q: FrameQuery): Frame | null => {
+    const hit = cache.current.get(keyOf(q));
+    return hit && Date.now() - hit.at < CACHE_MS ? hit.f : null;
+  };
+  const put = (q: FrameQuery, f: Frame) => {
+    cache.current.set(keyOf(q), { f, at: Date.now() });
+    if (cache.current.size > CACHE_MAX) cache.current.delete(cache.current.keys().next().value!);
+  };
+  const getFrame = (q: FrameQuery, signal?: AbortSignal): Promise<Frame> => {
+    const k = keyOf(q), hit = cached(q);
+    if (hit) return Promise.resolve(hit);
     let p = inflight.current.get(k);
     if (!p) {
-      p = api.frame(q).then(f => {
-        cache.current.set(k, { f, at: Date.now() });
-        if (cache.current.size > CACHE_MAX) cache.current.delete(cache.current.keys().next().value!);
-        return f;
-      }).finally(() => inflight.current.delete(k));
+      const mine: Promise<Frame> = api.frame(q, signal).then(f => { put(q, f); return f; })
+        .finally(() => { if (inflight.current.get(k) === mine) inflight.current.delete(k); });
+      p = mine;
       inflight.current.set(k, p);
+      // A cancelled request must not be reused by the next caller for the same hour
+      signal?.addEventListener('abort', () => { if (inflight.current.get(k) === mine) inflight.current.delete(k); });
     }
     return p;
+  };
+  // The hour nearest to q that is already cached, on the clock that is moving (shown while q loads)
+  const nearest = (q: FrameQuery): Frame | null => {
+    for (let k = 1; k <= 48; k++) for (const s of [-1, 1]) {
+      let f: Frame | null;
+      if (q.at != null || moveDim.current === 'at') { const a = (q.at ?? q.t) + s * 60 * k; f = cached({ ...q, at: a === q.t ? null : a }); }
+      else f = cached({ ...q, t: q.t + s * 60 * k });
+      if (f) return f;
+    }
+    return null;
   };
   const key = keyOf(query());
   useEffect(() => {
     if (cacheRev.current !== rev) { cache.current.clear(); cacheRev.current = rev; }   // an action changed the shared state
-    const since = Date.now() - lastMove.current;
-    lastMove.current = Date.now();
-    const hit = cache.current.get(key);
-    if (hit && Date.now() - hit.at < CACHE_MS) { setFrame(hit.f); setErr(''); setLoading(false); return; }
-    let live = true;
+    const q = query(), hit = cached(q);
+    if (hit) { setFrame(hit); setErr(''); setLoading(false); return; }
+    const near = nearest(q);
+    if (near) setFrame(near);            // keep the nearest cached hour on screen, with the loading mark
     setLoading(true);
-    // A quick run of moves (drag, held arrow key): wait until it stops for 250 ms, then fetch once
-    const tm = window.setTimeout(() => {
-      getFrame(query()).then(f => { if (live) { setFrame(f); setErr(''); setLoading(false); } })
-        .catch(e => { if (live) { setErr(String(e.message || e)); setLoading(false); } });
-    }, since < DEBOUNCE_MS ? DEBOUNCE_MS : 0);
-    return () => { live = false; window.clearTimeout(tm); };
+    const ac = new AbortController();    // cancelled as soon as the clock moves on: the request is no longer needed
+    getFrame(q, ac.signal).then(f => { if (!ac.signal.aborted) { setFrame(f); setErr(''); setLoading(false); } })
+      .catch(e => { if (!ac.signal.aborted && e.name !== 'AbortError') { setErr(String(e.message || e)); setLoading(false); } });
+    return () => ac.abort();
   }, [key]);
 
-  // While idle, pre-load the 3 hours before and after on the clock that moved last
+  // Pre-load every hour in the visible timeline, nearest to the current time first, several hours per request.
+  const tl = frame && frame.t === ui.t ? frame.timeline : null;
+  const baseKey = keyOf(query({ at: null }));
   useEffect(() => {
-    if (!user || !frame || !meta || loading || playing) return;
+    if (!user || !tl) return;
+    const ac = new AbortController();
+    const from = ui.at ?? ui.t, hours: number[] = [];
+    for (let h = Math.ceil(tl.w0 / 60) * 60; h <= tl.w1; h += 60) hours.push(h);
+    hours.sort((a, b) => Math.abs(a - from) - Math.abs(b - from));
+    const asQ = (h: number) => query({ at: h === ui.t ? null : h });
+    const todo = hours.filter(h => !cached(asQ(h)));
+    setPre({ n: hours.length - todo.length, of: hours.length });
+    const batches: number[][] = [];
+    for (let i = 0; i < todo.length; i += BATCH) batches.push(todo.slice(i, i + BATCH));
+    const worker = async () => {
+      for (let b = batches.shift(); b && !ac.signal.aborted; b = batches.shift()) {
+        try {
+          const r = await api.frames(query(), b.map(h => (h === ui.t ? null : h)), ac.signal);
+          r.frames.forEach((f, i) => put(asQ(b[i]), f));
+          setPre(p => ({ ...p, n: Math.min(p.of, p.n + b.length) }));
+        } catch { return; }
+      }
+    };
+    const tm = window.setTimeout(() => { for (let i = 0; i < PRELOAD_PAR; i++) worker(); }, IDLE_MS);
+    return () => { window.clearTimeout(tm); ac.abort(); };
+  }, [user, baseKey, tl?.w0, tl?.w1]);
+
+  // Simulated now (prototype controls, Play): keep the next and previous 3 hours ready too
+  useEffect(() => {
+    if (!user || !frame || !meta || loading) return;
     let stop = false;
     const tm = window.setTimeout(async () => {
-      const tl = frame.timeline;
       for (const d of [60, -60, 120, -120, 180, -180]) {
+        const t = ui.t + d;
         if (stop) return;
-        let q: FrameQuery | null = null;
-        if (ui.at == null && moveDim.current === 't') {
-          const t = ui.t + d;
-          if (t >= meta.T0 && t <= meta.T1) q = query({ t });
-        } else {
-          const a = (ui.at ?? ui.t) + d;
-          if (a >= tl.w0 && a <= tl.w1) q = query({ at: a === ui.t ? null : a });
-        }
-        if (q) await getFrame(q).catch(() => undefined);
+        if (t >= meta.T0 && t <= meta.T1) await getFrame(query({ t, at: null })).catch(() => undefined);
       }
-    }, IDLE_MS);
+    }, IDLE_MS * 3);
     return () => { stop = true; window.clearTimeout(tm); };
-  }, [user, frame, loading, playing, key]);
+  }, [user, frame, loading, key]);
+
+  // Dragging the timeline: move the clock at most once per animation frame; each hour comes from the cache
+  const scrub = useRef<{ t: number | null; raf: number }>({ t: null, raf: 0 });
+  const onScrub = (t: number | null) => {
+    if (t == null) return;
+    scrub.current.t = t;
+    if (!scrub.current.raf) scrub.current.raf = requestAnimationFrame(() => {
+      scrub.current.raf = 0;
+      const v = scrub.current.t!;
+      moveDim.current = 'at';
+      setUi(u => ({ ...u, at: v === u.t ? null : v }));
+    });
+  };
 
   const showToast = useCallback((msg: string | null, undo: Record<string, unknown> | null = null) => {
     if (!msg) return;
@@ -162,16 +210,17 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [playing, meta, loading, frame, ui.t]);
 
-  // Swap in a new screen with a short fade (not when only an action refreshed the same screen)
+  // A new screen (other view or role) fades in; moving the clock instead animates numbers and bars between hours.
   const viewEl = useRef<HTMLDivElement>(null);
   const shown = useRef('');
   useEffect(() => {
     if (!frame) return;
-    const id = `${frame.t}|${frame.at}|${frame.view}|${frame.role}`;
+    const id = `${frame.view}|${frame.role}`;
     if (shown.current && shown.current !== id && !matchMedia('(prefers-reduced-motion: reduce)').matches)
       viewEl.current?.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
     shown.current = id;
   }, [frame]);
+  useNumberTween(viewEl, !!(frame && user && meta));
 
   const act = useCallback(async (name: string, body: Record<string, unknown>): Promise<string | void> => {
     try {
@@ -233,7 +282,7 @@ export default function App() {
 
   // The clock label and banner follow the clock at once; the screen below follows when it has loaded.
   const mode: Mode = ui.at == null ? 'now' : ui.at < ui.t ? 'past' : 'next';
-  const now = ui.t, vt = dragT ?? (ui.at ?? ui.t);
+  const now = ui.t, vt = ui.at ?? ui.t;
   const setAt = (t: number | null) => { moveDim.current = 'at'; set({ at: t == null || t === ui.t ? null : t }); };
   const setT = (t: number) => { moveDim.current = 't'; set({ t: Math.min(meta.T1, Math.max(meta.T0, t)), at: null }); };
   const step = (dm: number) => setT(ui.t + dm);
@@ -277,6 +326,7 @@ export default function App() {
           <div className="tl-head">
             {mode !== 'now' && <span className={`tl-mode ${mode}`}>{mode === 'past' ? 'Looking back' : 'Projection'}</span>}
             <span className="tl-time num" aria-live="polite">{when(vt)}</span>
+            {loading && <span className="tl-loading" role="status" aria-label="Loading this hour" title="Loading this hour" />}
             <button type="button" className="tl-btn" aria-expanded={ui.tlOpen} aria-controls="tl-panel" onClick={() => set({ tlOpen: !ui.tlOpen })}>
               <Icon n="replay" size={16} /> Replay the week</button>
             <button type="button" className="tl-btn help-btn" aria-expanded={help} aria-controls="help-panel" aria-label="Help: replay and keys" onClick={() => setHelp(h => !h)}>?</button>
@@ -285,12 +335,13 @@ export default function App() {
         {ui.tlOpen && (
           <div className="tl-panel" id="tl-panel">
             <div className="tl-tools">
-              <span className="tl-legend">Past · real data &nbsp;|&nbsp; <span style={{ color: 'var(--gold)' }}>Next · projection</span>{vt < frame.timeline.w0 ? ' · before this range' : ''}</span>
+              <span className="tl-legend">Past · real data &nbsp;|&nbsp; <span style={{ color: 'var(--gold)' }}>Next · projection</span>{vt < frame.timeline.w0 ? ' · before this range' : ''}
+                <span className="tl-ready" data-cached={`${pre.n}/${pre.of}`}> · {pre.of && pre.n >= pre.of ? 'Every hour ready' : `Loading hours ${pre.n} of ${pre.of}`}</span></span>
               <button type="button" className="tl-btn" onClick={() => setDlg({ kind: 'earlier' })}>Earlier…</button>
               <button type="button" className="tl-btn" aria-haspopup="dialog" onClick={() => setDlg({ kind: 'range' })}>Range…</button>
               <button type="button" className="tl-btn done" onClick={() => set({ tlOpen: false })}>Done</button>
             </div>
-            <div title={KEYS_HINT}><Timeline tl={frame.timeline} at={ui.at} mode={mode} onSet={setAt} onDrag={setDragT} /></div>
+            <div title={KEYS_HINT}><Timeline tl={frame.timeline} at={ui.at} mode={mode} onSet={setAt} onDrag={onScrub} /></div>
           </div>
         )}
         {help && (

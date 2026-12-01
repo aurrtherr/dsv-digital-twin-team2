@@ -48,6 +48,22 @@ def meta() -> dict:
             "days": [[16 + k, day_label(16 + k).replace(" Aug", "")] for k in range(8)]}
 
 
+FRAMES_MAX = 24   # hours per /api/frames request
+
+
+def frames(t: int, ats: list[int | None], role: str, view: str, params: dict) -> dict:
+    """Several hours of one screen in one response (UX fix 6b: the timeline pre-loads every visible hour).
+    Each entry is exactly what /api/frame returns for that hour; at = None means now."""
+    if len(ats) > FRAMES_MAX:
+        raise ActionError(f"At most {FRAMES_MAX} hours per request.")
+    return {"frames": [frame(t, a, role, view, params) for a in ats]}
+
+
+def parse_ats(s: str | None) -> list[int | None]:
+    """'27720,now,27840' -> [27720, None, 27840]."""
+    return [None if x in ("", "now", "null") else int(x) for x in (s or "").split(",") if x.strip() != ""] if s else []
+
+
 def frame(t: int, at: int | None, role: str, view: str, params: dict) -> dict:
     ctx = make_ctx(t, at, role)
     if view not in VIEWS:
