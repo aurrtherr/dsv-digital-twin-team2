@@ -33,9 +33,12 @@ def test_cards_fri_0900(store):
 
 
 def test_whatif_plus20():
+    # UX fix 7: lines per person from weekdays (603), so 0% = today's 20 on a typical weekday (was 29 / 27–32 / 37 on 7 days)
     w = svc.get_whatif(20)
-    assert w["typical"]["n"] == 29 and w["typical"]["range"] == "range 27–32"
-    assert w["busiest"]["n"] == 37
+    assert w["typical"]["n"] == 24 and w["typical"]["range"] == "22–27"
+    assert w["busiest"] == {"day": "Tue", "n": 31}
+    assert w["sum"] == "Tue: 18,419 lines ÷ 603 per person = 31 people"
+    assert svc.get_whatif(0)["typical"]["n"] == 20
 
 
 def test_approve_then_card_is_covered(store, monkeypatch):
@@ -363,11 +366,53 @@ def test_no_client_name_in_page_head():
 
 
 def test_whatif_answer_first():
-    """UX fix 7: the answer as a headline, split into this week's own need and what the volume change adds."""
+    """UX fix 7: one sentence holds the answer; typed text, the slider and the preset button all give the same output."""
     w = svc.get_whatif(20)
-    assert w["headline"] == f"At +20% volume: {w['typical']['n']} people on a typical weekday ({w['typical']['n'] - 20} more than today’s 20)"
-    assert w["base"] == f"This week already needs {w['n0']} ({w['n0'] - 20} more than today’s 20)"
-    assert w["adds"] == f"+20% volume adds {w['typical']['n'] - w['n0']}"
-    z = svc.get_whatif(0)
-    assert z["typical"]["n"] == z["n0"] and z["headline"].startswith("At today’s volume:") and "nothing is added" in z["adds"]
-    assert w["headline"] in w["chart"]["label"]
+    assert w["answer"] == "If volume goes +20%, you need 24 people on a typical weekday: 4 more than today’s 20. Busiest day: Tue, 31."
+    assert w["answer"] == f"{w['before']} {w['pct']}{w['after']}"
+    assert svc.get_whatif("20") == w == svc.get_whatif("+20%") == svc.get_whatif(20, 0)   # typed, slider, +20% button
+    assert all(svc.get_whatif(v)["wi"] == -20 for v in ("-20", "−20", " -20 %")) and svc.get_whatif("-20")["pct"] == "-20"
+    assert svc.get_whatif("100")["wi"] == 60 and svc.get_whatif("-99")["wi"] == -30 and svc.get_whatif("abc", 35)["wi"] == 35
+    t = {r["day"][:3]: r for r in w["table"]}
+    assert t["Tue"]["people"] == w["busiest"]["n"] and t["Tue"]["linesX"] == "18,419"   # table, chart and sum agree
+    assert [r["vals"][1] for r in w["chart"]["rows"]] == [r["people"] for r in w["table"]]
+    assert [r["vals"][0] for r in w["chart"]["rows"]] == [r["people0"] for r in w["table"]]
+    assert w["cost"] == "≈ S$368 extra a day at S$92 per person-day (assumption)"
+    assert "fewer than" in svc.get_whatif(-20)["answer"]
+
+
+def test_whatif_settings(store, monkeypatch):
+    """UX fix 7: 'Base productivity on' and the cost per person-day are Settings values."""
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    with pytest.raises(svc.ActionError):
+        svc.save_cfg(FRI_0900, "mgr", {"prodDays": 6})
+    svc.save_cfg(FRI_0900, "mgr", {"prodDays": 7, "dayRate": 100})
+    w = svc.get_whatif(0)
+    assert w["typical"]["n"] == 24 and w["prodDays"] == 7          # all 7 days: 505 lines per person, as before the fix
+    assert w["cost"] == "≈ S$400 extra a day at S$100 per person-day (assumption)"
+
+
+def test_dashboard_people_matches_whatif(store, monkeypatch):
+    """UX fix 7: the manager Dashboard's 'People needed today' = the What-if at 0% for that day, in both Settings choices."""
+    from app.screens.dashboard import v_dashboard
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    for days in (5, 7):
+        if days == 7:
+            svc.save_cfg(FRI_0900, "mgr", {"prodDays": 7})
+        ctx = Ctx(store=store, t=FRI_0900, role="mgr")
+        tile = next(k for k in v_dashboard(ctx, snapshot(FRI_0900), {})["tiles"] if k["lab"] == "People needed today")
+        fri = next(r for r in svc.get_whatif(0)["table"] if r["day"].startswith("Fri"))
+        assert tile["valText"] == str(fri["people0"]) == ("19" if days == 5 else "22")
+
+
+def test_old_wage_becomes_day_rate(tmp_path):
+    """UX fix 7: a state.json from before keeps its monthly wage as a daily rate (÷ 23.83 working days), once."""
+    import json
+    from app.state import Store
+    p = tmp_path / "state.json"
+    p.write_text(json.dumps({"cfg": {"wage": 2600, "cut": 17}}))
+    s = Store(p)
+    assert s.cfg["dayRate"] == 109 and "wage" not in s.cfg and s.cfg["cut"] == 17
+    assert "wage" not in json.loads(p.read_text())["cfg"] and json.loads(p.read_text())["cfg"]["dayRate"] == 109
+    p.write_text(json.dumps({"cfg": {"wage": 2600, "dayRate": 80}}))
+    assert Store(p).cfg["dayRate"] == 80                      # a daily rate already set wins; the old key is dropped

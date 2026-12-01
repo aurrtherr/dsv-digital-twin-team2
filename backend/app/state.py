@@ -18,8 +18,28 @@ from pathlib import Path
 STATE_FILE = Path(os.environ.get("TWIN_STATE_FILE", Path(__file__).parent.parent / "state.json"))
 
 CFG_DEF = {"cut": 18, "created": 12, "fwd": 20, "ctry": 50, "milk": 120, "hvWait": 4,
-           "ontime": 70, "fwdLate": 90, "fwdMin": 30, "zone": 25, "load": 1.25, "wage": 2200,
+           "ontime": 70, "fwdLate": 90, "fwdMin": 30, "zone": 25, "load": 1.25, "dayRate": 92, "prodDays": 5,
            "atRisk": 5, "team": {}}   # who is in charge per rule, set on Settings: {rule: assign key}; empty = defaults (see teams.py)
+# The old "wage" setting (S$ a month) became "dayRate" (S$ per person-day, UX fix 7). The old cost worked a month out as
+# 52 weeks × 44 h ÷ 12 months ÷ 8 h a day = 23.83 working days, so the daily rate is the monthly wage ÷ that.
+OLD_WORK_DAYS_PER_MONTH = 52 * 44 / 12 / 8
+
+
+def migrate_cfg(cfg: dict) -> bool:
+    """Convert an old monthly wage to the daily rate once and drop the old key. True if cfg changed."""
+    if "wage" not in cfg:
+        return False
+    wage = cfg.pop("wage")
+    if "dayRate" not in cfg:
+        try:
+            cfg["dayRate"] = max(20, min(1000, round(float(wage) / OLD_WORK_DAYS_PER_MONTH)))
+        except (TypeError, ValueError):
+            pass
+    return True
+
+
+# Settings rows picked from a list instead of typed (UX fix 7): key -> [[value, label]]
+CFG_CHOICES = {"prodDays": [[5, "Weekdays (Mon–Fri)"], [7, "All 7 days (Mon–Sun)"]]}
 # key, label, unit, used by, min, max, step
 CFG_META = [
     ["cut", "Escalation cut-off on the planned day", "h (24 h clock)", "OUT-03", 12, 23, 1],
@@ -33,7 +53,8 @@ CFG_META = [
     ["fwdMin", "Minimum orders for that forwarder review", "orders", "MGR-02", 10, 200, 10],
     ["zone", "Share of receipts to SEQ / HBS zones", "%", "MGR-03", 10, 60, 5],
     ["load", "Workload vs the week average", "× average", "MGR-04 and KPIs", 1.05, 2, 0.05],
-    ["wage", "Basic monthly wage (placeholder)", "S$ / month", "Staffing what-if", 1000, 10000, 50],
+    ["dayRate", "Cost of one extra person for a day (assumption)", "S$ / person-day", "Staffing what-if", 20, 1000, 1],
+    ["prodDays", "Base productivity on", "", "Staffing what-if", 5, 7, 2],
     ["atRisk", "Goal bar: at risk when the projection misses the target by up to", "points (count goals: items, or 10% of the target if larger)", "Priorities goal bar", 1, 20, 1],
 ]
 
@@ -55,17 +76,22 @@ class Store:
         self.lock = threading.RLock()
         self.version = 0
         self.s = _empty()
+        migrated = False
         if path.exists():
             try:
                 with open(path) as f:
                     loaded = json.load(f)
                 self.s.update({k: loaded[k] for k in self.s if k in loaded})
-                self.s["cfg"] = {**CFG_DEF, **self.s.get("cfg", {})}
+                old = dict(self.s.get("cfg", {}))
+                migrated = migrate_cfg(old)
+                self.s["cfg"] = {**CFG_DEF, **old}
             except (OSError, ValueError):
                 pass
         for i, x in enumerate(self.s["tasks"]):
             x.setdefault("id", f"t{i}_{x.get('created')}")
             x.setdefault("parts", {})
+        if migrated:                      # write the converted daily rate back once, without the old key
+            self.save()
 
     def save(self) -> None:
         with self.lock:

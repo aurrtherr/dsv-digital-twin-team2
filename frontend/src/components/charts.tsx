@@ -176,7 +176,7 @@ export function SvgBars({ spec }: { spec: BarsSpec }) {
             <g key={k}>
               {r.vals.map((v, j) => {
                 const x = L + k * bw + bw * 0.15 + j * gw;
-                const inside = y(0) - y(v) > 24;
+                const inside = !spec.above && y(0) - y(v) > 24;   // above: every value label sits over its bar (What-if, readable on any bar colour)
                 return (
                   <g key={j}>
                     <rect x={x + 1} y={y(v)} width={gw - 2} height={Math.max(0, y(0) - y(v))} rx="3" fill={r.faint ? 'var(--bar-2)' : r.colors[j]}><title>{`${r.label}: ${r.tips[j]}`}</title></rect>
