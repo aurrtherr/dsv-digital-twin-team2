@@ -1,7 +1,8 @@
+import type { ButtonHTMLAttributes, HTMLAttributes } from 'react';
 import { useApp } from '../ctx';
-import { BulletGraph, FlowChart } from '../components/charts';
+import { BulletGraph, FlowChart, useHoverTip } from '../components/charts';
 import { JOB, Status } from '../components/common';
-import type { Dashboard as D } from '../types';
+import type { Dashboard as D, Tip } from '../types';
 
 // Home · Dashboard (UX fix 5): one screen per role for looking, not acting. KPI strip, main chart, where it is stuck,
 // pipeline, and the top 3 items from Priorities as links. Every element opens its detail. Layout only: the numbers,
@@ -9,6 +10,16 @@ import type { Dashboard as D } from '../types';
 // Colour rule: grey and navy by default; red / amber only for values outside their limit, always with an icon and a word.
 const COLOURED = (st: string) => st === 'act' || st === 'soon';   // colour only for values outside their limit (Fix 5)
 const State = ({ st, word }: { st: string; word: string }) => <Status s={st} bare>{word}</Status>;
+
+// Hover detail (UX fix 5d): a button or block with the shared hover box. The box adds detail; every printed label stays.
+function TipBtn({ tip, note, children, ...b }: ButtonHTMLAttributes<HTMLButtonElement> & { tip?: Tip; note?: string }) {
+  const t = useHoverTip(tip ? { ...tip, note: note ?? tip.note } : null);
+  return <button type="button" {...b} {...t.props}>{children}{t.box}</button>;
+}
+function TipDiv({ tip, skip, children, ...b }: HTMLAttributes<HTMLDivElement> & { tip?: Tip; skip?: string }) {
+  const t = useHoverTip(tip, skip);
+  return <div {...b} {...t.props}>{children}{t.box}</div>;
+}
 
 // big: the Display mode variant (UX fix 5b): larger numbers for reading from a few metres away, chart sized to the window
 export default function Dashboard({ big = false }: { big?: boolean }) {
@@ -24,12 +35,12 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
 
       <div className="dash-kpis">
         {d.tiles.map((k, i) => (
-          <button type="button" key={i} className={`dtile${COLOURED(k.st) ? ` st-${k.st}` : ''}`} onClick={() => k.go && go(k.go)} aria-label={k.aria} title={k.def}>
+          <TipBtn key={i} tip={k.tip} note={k.def} className={`dtile${COLOURED(k.st) ? ` st-${k.st}` : ''}`} onClick={() => k.go && go(k.go)} aria-label={k.aria}>
             <span className="dt-top"><span className="dt-lab">{k.lab}</span><State st={k.st} word={k.word} /></span>
             <span className="dt-val num">{k.valText}</span>
             <BulletGraph g={k.bullet} compact st={COLOURED(k.st) ? k.st : undefined} label={k.aria} />
             <span className="dt-cmp">{k.cmp}</span>
-          </button>
+          </TipBtn>
         ))}
       </div>
 
@@ -50,13 +61,13 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
             <ul className="sbars" aria-label={s.aria}>
               {s.rows.map((r, i) => (
                 <li key={i}>
-                  <button type="button" onClick={() => go(s.go)} className={r.over && r.st ? `st-${r.st}` : ''}>
-                    <span className="sb-nm" title={r.nm}>{r.nm}</span>
+                  <TipBtn tip={r.tip} onClick={() => go(s.go)} className={r.over && r.st ? `st-${r.st}` : ''}>
+                    <span className="sb-nm">{r.nm}</span>
                     <span className="sb-track"><span className="sb-fill" style={{ width: `${(100 * r.frac).toFixed(1)}%` }} />
                       {s.limitFrac != null && <span className="sb-lim" style={{ left: `${(100 * s.limitFrac).toFixed(1)}%` }} />}</span>
                     <span className="sb-n num">{r.nText}</span>
                     {r.over && r.st ? <State st={r.st} word={r.st === 'act' ? 'Act now' : 'Coming up'} /> : <span className="sb-ok" />}
-                  </button>
+                  </TipBtn>
                 </li>
               ))}
             </ul>
@@ -70,13 +81,14 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
           <ol className="pipe">
             {d.pipe.map((p, i) => p.kind === 'zones' ? (
               <li key={i} className="zli">
-                <div className="pstage zstage" title={p.def}>
+                <TipDiv className="pstage zstage" skip=".zbar, .zkey" tip={{ head: p.lab, rows: [{ name: 'Non-AS today', val: p.nText }], cmp: p.cmp, note: p.def }}>
                   <span className="ps-lab">{p.lab}</span>
                   {p.segs && p.segs.length > 0 ? <>
                     <span className="zbar" role="group" aria-label={`${p.lab}: ${p.segs.map(s => `${s.lab} ${s.pctText}`).join(', ')}`}>
                       {p.segs.map(s => (
-                        <button type="button" key={s.k} className={`zseg z-${s.k === '?' ? 'none' : s.k}`} style={{ width: `${Math.max(s.pct, 1.5)}%` }}
-                          onClick={() => toZone(s.k)} aria-label={`${s.lab} ${s.pctText}: open Inbound for this zone`} title={`${s.lab} ${s.pctText}`} />
+                        <TipBtn key={s.k} className={`zseg z-${s.k === '?' ? 'none' : s.k}`} style={{ width: `${Math.max(s.pct, 1.5)}%` }}
+                          tip={{ head: `Putaway zone ${s.lab}`, rows: [{ name: 'Share of quantity received today', val: s.pctText, col: null }], cmp: p.cmp }}
+                          onClick={() => toZone(s.k)} aria-label={`${s.lab} ${s.pctText}: open Inbound for this zone`} />
                       ))}
                     </span>
                     <span className="zkey">{p.segs.map(s => (
@@ -85,17 +97,17 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
                   </> : <span className="ps-n num">{p.nText}</span>}
                   <span className="ps-cmp">{p.cmp}</span>
                   {COLOURED(p.st) && <State st={p.st} word={p.word} />}
-                </div>
+                </TipDiv>
               </li>
             ) : (
               <li key={i}>
-                <button type="button" className="pstage" disabled={!p.go} onClick={() => p.go && go(p.go)} title={p.def}>
+                <TipBtn className="pstage" disabled={!p.go} onClick={() => p.go && go(p.go)} tip={p.tip} note={p.def}>
                   <span className="ps-lab">{p.lab}</span>
                   <span className="ps-n num">{p.nText}</span>
                   {p.bullet && <BulletGraph g={p.bullet} compact st={COLOURED(p.st) ? p.st : undefined} label={`${p.lab}: ${p.nText}. ${p.cmp}`} />}
                   <span className="ps-cmp">{p.cmp}</span>
                   {COLOURED(p.st) && <State st={p.st} word={p.word} />}
-                </button>
+                </TipBtn>
               </li>
             ))}
           </ol>

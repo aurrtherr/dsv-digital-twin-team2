@@ -416,3 +416,18 @@ def test_old_wage_becomes_day_rate(tmp_path):
     assert "wage" not in json.loads(p.read_text())["cfg"] and json.loads(p.read_text())["cfg"]["dayRate"] == 109
     p.write_text(json.dumps({"cfg": {"wage": 2600, "dayRate": 80}}))
     assert Store(p).cfg["dayRate"] == 80                      # a daily rate already set wins; the old key is dropped
+
+
+def test_hover_detail():
+    """UX fix 5d: hover boxes say the value, the usual or target and the difference; after Now is 'projected'."""
+    from app.screens.common import tip_cmp
+    assert tip_cmp(38, 31, "usual") == "+7 above usual"
+    assert tip_cmp(104, 100, "usual", ratio=True) == "+4 above usual (1.04×)"      # 2 decimals when it rounds to 1.0
+    assert tip_cmp(150, 100, "usual", ratio=True) == "+50 above usual (1.5×)"
+    assert tip_cmp(61.1, 70, "target", pct=True) == "−8.9 pts below target" and tip_cmp(5, None, "usual") is None
+    d = svc.frame(FRI_0900, None, "in", "dashboard", {})["data"]
+    c = d["chart"]
+    assert all(e["x"] % 60 == 0 for e in c["hover"])                                  # snapped to whole hours
+    after = [e for e in c["hover"] if e["x"] > c["now"]]
+    assert after and all(e["rows"][0]["proj"] for e in after) and not any(e["rows"][0]["proj"] for e in c["hover"] if e["x"] <= c["now"])
+    assert all(t["tip"]["rows"][0]["val"] == t["valText"] for t in d["tiles"] if t["tip"]["rows"][0]["name"] == "Now")
