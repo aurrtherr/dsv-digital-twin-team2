@@ -2,7 +2,7 @@ import type { OrderTable as T, ProjPanel } from '../types';
 import { useApp } from '../ctx';
 import { HBarsView, Rich, StatusIcon } from './common';
 
-const stateTag = (st: string) => (st === 'Past planned day' ? 'late' : st === 'Due today' ? 'wait' : '');
+const stateTag = (st: string) => (st === 'Past planned day' ? 'act' : st === 'Due today' ? 'soon' : 'info');
 
 export function OrderTable({ tb }: { tb: T }) {
   const { openOrder } = useApp();
@@ -15,7 +15,7 @@ export function OrderTable({ tb }: { tb: T }) {
             <tr key={o.i}>
               <td><button type="button" className="lnk num" onClick={() => openOrder(o.i)}>{o.key}</button></td>
               {!tb.hideC && <td>{o.country}</td>}{!tb.hideF && <td>{o.fwd}</td>}
-              <td>{o.planned}</td><td><span className={`tag ${stateTag(o.state)}`}>{o.state}</span></td>
+              <td>{o.planned}</td><td><span className={`tag st-${stateTag(o.state)}`}>{o.state}</span></td>
               <td>{o.packed ? <span className="ico-lab"><StatusIcon s="ok" /> {o.packed}</span> : <span className="muted">not yet</span>}</td>
               <td className="r num">{o.lines}</td><td className="r num">{o.cartons}</td>
             </tr>
@@ -40,7 +40,7 @@ export function ProjPanelView({ p }: { p: ProjPanel | null }) {
   if (!p) return null;
   return (
     <section className="panel" style={{ marginBottom: 20, border: '1.5px dashed var(--due)' }}>
-      <h2>Projection to {p.at} <span className="tag wait" style={{ marginLeft: 6 }}>Projection</span></h2>
+      <h2>Projection to {p.at} <span className="tag st-info" style={{ marginLeft: 6 }}>Projection</span></h2>
       {p.kind === 'inbound' ? (
         p.rows && p.rows.length ? (
           <div className="tbl-wrap"><table><thead><tr><th>ASN</th><th>Type</th><th>Docked</th><th>Passes usual time</th></tr></thead>

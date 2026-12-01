@@ -1,17 +1,17 @@
 import { useApp } from '../ctx';
 import { KpiGrid } from '../components/Kpi';
 import { PageCardsView } from '../components/Card';
-import { HBarsView, Rich } from '../components/common';
+import { HBarsView, Rich, Status } from '../components/common';
 import { LookupForm, ProjPanelView } from '../components/OrderTable';
 import { useState } from 'react';
 
 function AsnBtn({ i, asn, hv }: { i: number; asn: string; hv: boolean }) {
   const { openAsn } = useApp();
-  return <><button type="button" className="lnk num" onClick={() => openAsn(i)}>{asn}</button>{hv && <> <span className="tag late">High value</span></>}</>;
+  return <><button type="button" className="lnk num" onClick={() => openAsn(i)}>{asn}</button>{hv && <> <span className="tag st-info">High value</span></>}</>;
 }
 
 function Row({ r }: { r: any }) {
-  const tag = r.st === 'dq' ? <span className="tag wait" title="Sent to the data owner (DQ-03)">Data issue</span> : r.st === 'over' ? <span className="tag late">Over usual</span> : <span className="tag ok">Within</span>;
+  const tag = r.st === 'dq' ? <span title="Sent to the data owner (DQ-03)"><Status s="soon">Coming up · data issue</Status></span> : r.st === 'over' ? <Status s="act">Act now · over usual</Status> : <Status s="ok">OK · within usual</Status>;
   const fill = r.st === 'dq' ? 'repeating-linear-gradient(135deg,var(--due) 0 4px,transparent 4px 7px)' : r.st === 'over' ? 'var(--late)' : 'var(--ok)';
   return (
     <tr>

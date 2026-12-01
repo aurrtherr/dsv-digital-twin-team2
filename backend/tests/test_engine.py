@@ -186,7 +186,7 @@ def test_task_page_tabs_status_and_link(store, monkeypatch):
     row = d["rows"][x["id"]]
     assert row["status"]["word"] == "To do" and row["source"] == "OUT-01" and row["team"] == "Transport desk"
     assert row["progress"]["text"].startswith("0 of ") and row["progress"]["text"].endswith("orders handed over")
-    assert svc.frame(FRI_0900 + 200, None, "out", "tasks", {})["data"]["rows"][x["id"]]["status"]["word"] == "Overdue"
+    assert svc.frame(FRI_0900 + 200, None, "out", "tasks", {})["data"]["rows"][x["id"]]["status"]["word"] == "Act now"   # UX fix 8: was "Overdue"
     svc.new_task(FRI_0900, "in", "Recount the oldest delivery", ["in"], None, "", "0000032060")
     y = store.tasks[-1]
     assert y["link"]["kind"] == "asn" and _row(store, "in", y["id"])["source"] == "Added by hand"
@@ -218,13 +218,13 @@ def test_task_status_five_words_from_backend(store, monkeypatch):
     svc.new_task(FRI_0900, "in", "Past its due time", ["in"], FRI_0900 + 30)
     over_id = store.tasks[-1]["id"]
     d = svc.frame(FRI_0900 + 60, None, "in", "tasks", {})["data"]
-    want = {todo_id: ("todo", "To do", "pending"), prog_id: ("progress", "In progress", "low-confidence"),
-            x["id"]: ("waitdata", "Waiting for data", "record"), done_id: ("done", "Done", "ok"),
-            over_id: ("over", "Overdue", "action")}
+    want = {todo_id: ("todo", "To do", "info"), prog_id: ("progress", "In progress", "info"),   # UX fix 8: shown as one of four states
+            x["id"]: ("waitdata", "Waiting for data", "info"), done_id: ("done", "Done", "ok"),
+            over_id: ("over", "Act now", "act")}
     for i, (st, word, icon) in want.items():
-        assert d["rows"][i]["status"] == {"st": st, "word": word, "icon": icon}, word
+        assert d["rows"][i]["status"] == {"st": st, "word": word, "state": icon}, word
     by_status = next(tb for tb in d["tabs"] if tb["k"] == "open")["grouped"]["status"]
-    assert [g for g, _ in by_status] == ["Overdue", "To do", "In progress", "Waiting for data"]
+    assert [g for g, _ in by_status] == ["Act now", "To do", "In progress", "Waiting for data"]
 
 
 def test_goal_status_three_states_and_lower_is_better():
@@ -236,13 +236,13 @@ def test_goal_status_three_states_and_lower_is_better():
     assert goal_status(76, 70, "up", m, "by 18:00")["text"] == "On track: heading for 76% by 18:00 (target 70%)"
     assert goal_status(68, 70, "up", m, "by 18:00")["text"] == "At risk: heading for 68%, 2 points short of 70%"
     assert goal_status(61, 70, "up", m, "by 18:00")["text"] == "Behind: heading for 61%, 9 points short of 70%"
-    assert [goal_status(p, 70, "up", m, "")["st"] for p in (70, 65, 64.4)] == ["ok", "watch", "act"]   # margin edge, rounded
+    assert [goal_status(p, 70, "up", m, "")["st"] for p in (70, 65, 64.4)] == ["ok", "soon", "act"]   # margin edge, rounded
     issues = ("open issue", "open issues")
     s = goal_status(36, 0, "down", m, "by 18:00", issues)
     assert (s["st"], s["text"]) == ("act", "Behind: heading for 36 open issues by 18:00 (target 0)")
-    assert goal_status(4, 0, "down", m, "by 18:00", issues)["st"] == "watch"   # count goal: 5 items when 10% of target is smaller
+    assert goal_status(4, 0, "down", m, "by 18:00", issues)["st"] == "soon"   # count goal: 5 items when 10% of target is smaller
     assert goal_status(0, 0, "down", m, "by 18:00", issues)["text"] == "On track: heading for 0 open issues by 18:00 (target 0)"
-    assert goal_status(108, 100, "down", m, "", issues)["st"] == "watch" and goal_status(111, 100, "down", m, "", issues)["st"] == "act"  # 10% of 100
+    assert goal_status(108, 100, "down", m, "", issues)["st"] == "soon" and goal_status(111, 100, "down", m, "", issues)["st"] == "act"  # 10% of 100
 
 
 def test_at_risk_margin_is_a_manager_limit(store, monkeypatch):
@@ -268,7 +268,7 @@ def test_dashboard_per_role(store, monkeypatch):
             assert len(d["tiles"]) == 4, role
             for k in d["tiles"]:
                 assert k["bullet"]["now"] is not None and k["bullet"]["target"] is not None, (role, k["lab"])
-                assert k["word"] and (k["st"] in ("ok", "info") or k["word"] in ("Watch", "Over the limit")), (role, k["lab"])
+                assert k["word"] and (k["st"] in ("ok", "info") or k["word"] in ("Coming up", "Act now")), (role, k["lab"])
             c = d["chart"]
             assert c["actual"] and c["proj"] and (c["usual"] or c["target"] is not None), role
             ns = [r["n"] for r in d["stuck"]["rows"]]
@@ -311,7 +311,7 @@ def test_putaway_zone_shares_add_up_and_filter_inbound(store, monkeypatch):
         assert sh and abs(sum(sh.values()) - 100) < 1e-6, T
         st = next(p for p in svc.frame(T, None, "in", "dashboard", {})["data"]["pipe"] if p.get("kind") == "zones")
         assert st["lab"] == "Going to (putaway zone)" and abs(sum(s["pct"] for s in st["segs"]) - 100) < 0.5
-        assert st["cmp"].startswith("Non-AS today") and (st["st"] in ("ok", "info") or st["word"] in ("Above usual", "Below usual"))
+        assert st["cmp"].startswith("Non-AS today") and (st["st"] in ("ok", "info") or st["word"] in ("Coming up · above usual", "Coming up · below usual"))
     full = svc.frame(FRI_0900, None, "in", "inbound", {})["data"]
     seq = svc.frame(FRI_0900, None, "in", "inbound", {"inZone": "SEQ"})["data"]
     assert full["zone"] is None and seq["zone"] == {"k": "SEQ", "lab": "SEQ"} and len(seq["list"]) <= len(full["list"])

@@ -38,8 +38,8 @@ def goal_status(proj, target, better: str, margin_setting: float, by: str, count
     pr, tg = round(proj), target
     miss = (tg - pr) if better == "up" else (pr - tg)
     margin = margin_setting if count is None else max(0.1 * tg, margin_setting)
-    st = "ok" if miss <= 0 else "watch" if miss <= margin else "act"
-    word = {"ok": "On track", "watch": "At risk", "act": "Behind"}[st]
+    st = "ok" if miss <= 0 else "soon" if miss <= margin else "act"
+    word = {"ok": "On track", "soon": "At risk", "act": "Behind"}[st]
     when = f" {by}" if by else ""
     if count is not None:
         text = f"{word}: heading for {fmt(pr)} {count[0] if pr == 1 else count[1]}{when} (target {fmt(tg)})"

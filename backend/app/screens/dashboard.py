@@ -22,7 +22,7 @@ from ..engine import Ctx, DQ_WAIT, group_by, kpi_fns, on_time, project, prop_sta
 from ..fmt import day_n, day_of, dkey, fmt, hhmm, js_num, js_round, to_fixed, when
 from .common import avg, kpi_card, role_kpis
 
-ST_WORD = {"ok": "Within limit", "watch": "Watch", "act": "Over the limit", "info": "For context"}
+from .common import STATE_WORD as ST_WORD   # UX fix 8: Act now / Coming up / OK / Info
 
 
 # ---------------------------------------------------------------- helpers
@@ -68,8 +68,8 @@ def _cmp(v: float, base: float | None, f=lambda x: fmt(js_round(x)), lab: str = 
 def _over_status(v: float, base: float | None, ctx: Ctx) -> str:
     """Counts where more is worse: over the workload limit (cfg load × usual) = act, a little over usual = watch."""
     if base is None or base == 0:
-        return "info" if base is None else ("watch" if v > 0 else "ok")
-    return "ok" if v <= 1.02 * base else "watch" if v <= ctx.cfg["load"] * base else "act"
+        return "info" if base is None else ("soon" if v > 0 else "ok")
+    return "ok" if v <= 1.02 * base else "soon" if v <= ctx.cfg["load"] * base else "act"
 
 
 def _flow(ctx: Ctx, snap: Snap, fn, T: int, title: str, unit: str, labs: tuple[str, str, str], go: str,
@@ -195,8 +195,8 @@ def zone_stage(D, snap: Snap) -> dict:
                 "def": "Where today’s receipts go, by quantity received and putaway zone (from the receipt, not when putaway finished)."}
     v = non_as(sh)
     lo, hi = (min(others), max(others)) if others else (None, None)
-    st = "info" if lo is None else "watch" if v < lo or v > hi else "ok"
-    word = {"watch": "Above usual" if hi is not None and v > hi else "Below usual", "ok": "Within usual", "info": ST_WORD["info"]}[st]
+    st = "info" if lo is None else "soon" if v < lo or v > hi else "ok"
+    word = {"soon": "Coming up · " + ("above usual" if hi is not None and v > hi else "below usual"), "ok": "OK", "info": ST_WORD["info"]}[st]
     cmp = f"Non-AS today {to_fixed(v, 0)}% · usual {to_fixed(avg(others), 0)}% by this hour" if others else f"Non-AS today {to_fixed(v, 0)}%"
     if lo is not None:
         cmp += f" (range {to_fixed(lo, 0)}–{to_fixed(hi, 0)}%)"
@@ -244,10 +244,10 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
         waiting = [q for q in ctx.store.proposals if q["by"] == "plan" and q["created"] <= t and prop_status(ctx, q, t)["st"] == "waiting"]
         k_due, k_np, k_pk = ks.get("due"), ks.get("notPacked"), ks.get("packedDue")
         tiles = [_from_kpi(ctx, k_due, snap, "outbound"), _from_kpi(ctx, k_pk, snap, "priorities")]
-        left = _tile("Left to pack by 12:00", np_n, fmt(np_n), "ok" if np_n == 0 else "act" if t >= chk_t else "watch",
+        left = _tile("Left to pack by 12:00", np_n, fmt(np_n), "ok" if np_n == 0 else "act" if t >= chk_t else "soon",
                      "The 12:00 packing check has passed" if t >= chk_t else f"{fmt(np_n)} of {fmt(due_n)} due today still to pack",
                      "Due today with cartons still to pack, before the 12:00 packing check.", _bullet(np_n, 0, max(due_n, 1), "target"), "priorities")
-        props = _tile("Proposals waiting", len(waiting), fmt(len(waiting)), "ok" if not waiting else "watch",
+        props = _tile("Proposals waiting", len(waiting), fmt(len(waiting)), "ok" if not waiting else "soon",
                       "Waiting for the outbound supervisor" if waiting else "None waiting",
                       "Your proposals the outbound supervisor has not decided yet.", _bullet(len(waiting), 0, max(3, len(waiting)), "target"), "tasks")
         tiles += [left, props]
@@ -256,7 +256,7 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                       pct=True, target=100, target_lab="12:00 check: all packed")
         g = group_by(snap.notPacked, lambda i: f"{D.o_country[i]}|{D.o_fwd[i]}")
         stuck = _bars([(lane(ids[0]), len(ids), fmt(len(ids))) for _, ids in g], cfg["fwd"],
-                      f"Limit {js_num(cfg['fwd'])} unpacked", "Unpacked by country and forwarder", "orders", "priorities", worse="watch",
+                      f"Limit {js_num(cfg['fwd'])} unpacked", "Unpacked by country and forwarder", "orders", "priorities", worse="soon",
                       empty="Every order due today is packed")
         pipe = [_stage("Created today", created_today(snap), _usual(snap, created_today, t), "Orders created since midnight.", "outbound"),
                 _stage("Packed today", packed_today(snap), _usual(snap, packed_today, t), "Orders fully packed since midnight.", "priorities")]
@@ -272,18 +272,18 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
         wk = [int(D.a_gr[i]) - int(D.a_dock[i]) for i in range(len(D.asns)) if D.a_has_dock[i] and D.a_has_gr[i]
               and day_of(int(D.a_gr[i])) in WEEK and 0 <= int(D.a_gr[i]) - int(D.a_dock[i]) <= DQ_WAIT]
         med, med_wk = (median(w) / 60 if w else None), (median(wk) / 60 if wk else None)
-        # Same rule as the other "lower is better" KPIs (common.kpi_status): Watch above 1.02 × the week median,
-        # Over the limit above the workload limit (cfg "load", 1.25 ×). The sub-line names the threshold (UX fix 5c).
-        st = "info" if med is None or med_wk is None else "ok" if med <= 1.02 * med_wk else "watch" if med <= cfg["load"] * med_wk else "act"
+        # Same rule as the other "lower is better" KPIs (common.kpi_status): Coming up above 1.02 × the week median,
+        # Act now above the workload limit (cfg "load", 1.25 ×). The sub-line names the threshold (UX fix 5c).
+        st = "info" if med is None or med_wk is None else "ok" if med <= 1.02 * med_wk else "soon" if med <= cfg["load"] * med_wk else "act"
         dec = 2 if med is not None and med_wk is not None and to_fixed(med, 1) == to_fixed(med_wk, 1) else 1
         if med_wk is None:
             sub = "No receipts"
         elif st == "ok":
-            sub = f"Week median {to_fixed(med_wk, dec)} h · Watch above {to_fixed(1.02 * med_wk, 2)} h (+2%)"
-        elif st == "watch":
+            sub = f"Week median {to_fixed(med_wk, dec)} h · Coming up above {to_fixed(1.02 * med_wk, 2)} h (+2%)"
+        elif st == "soon":
             sub = f"Over {to_fixed(1.02 * med_wk, 2)} h (week median {to_fixed(med_wk, dec)} h + 2%) · limit {to_fixed(cfg['load'] * med_wk, 2)} h"
         else:
-            sub = f"Over the limit {to_fixed(cfg['load'] * med_wk, 2)} h ({js_num(cfg['load'])}× week median {to_fixed(med_wk, dec)} h)"
+            sub = f"Act now: over {to_fixed(cfg['load'] * med_wk, 2)} h ({js_num(cfg['load'])}× week median {to_fixed(med_wk, dec)} h)"
         tiles.append(_tile("Dock-to-receipt time", med or 0, f"{to_fixed(med, dec)} h" if med is not None else "–", st, sub,
                            "Median hours from docking to goods receipt for deliveries received in the last 24 hours.",
                            _bullet(med or 0, med_wk), "inbound"))
@@ -317,7 +317,7 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
         prod = (sum(load) / len(load)) / STAFF
         today = D.in_lines_day.get(dkey(day), 0) + D.out_lines_day.get(dkey(day), 0)
         need = _need(today, prod)
-        tiles.append(_tile("People needed today", need, str(need), "ok" if need <= STAFF else "watch" if need <= STAFF + 2 else "act",
+        tiles.append(_tile("People needed today", need, str(need), "ok" if need <= STAFF else "soon" if need <= STAFF + 2 else "act",
                            f"{'+' if need > STAFF else ''}{need - STAFF} vs {STAFF} on shift" if need != STAFF else f"Same as the {STAFF} on shift",
                            f"Today’s inbound + outbound lines ({fmt(today)}) at this week’s average work per person (What-if).",
                            _bullet(need, STAFF, max(need, STAFF) * 1.25, "target"), "whatif"))
@@ -350,14 +350,14 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
         ages = ([t - int(D.o_created[i]) for i in snap.noPlan] + [t - int(D.a_dock[i]) for i in snap.dock if t - D.a_dock[i] > DQ_WAIT]
                 + [t - int(D.o_created[i]) for i in snap.open if D.o_has_plan[i] and D.o_planned[i] < day_of(int(D.o_created[i]))])
         oldest = max(ages) / 1440 if ages else 0
-        tiles = [_tile("Open data issues", open_n, fmt(open_n), "ok" if open_n == 0 else "watch", _cmp(open_n, base),
+        tiles = [_tile("Open data issues", open_n, fmt(open_n), "ok" if open_n == 0 else "soon", _cmp(open_n, base),
                        "Records that look wrong now: no planned date, planned before created, or at the dock over 5 days.",
                        _bullet(open_n, base), "checks"),
                  _tile("New today", new_fn(snap), fmt(new_fn(snap)), "info", _cmp(new_fn(snap), _usual(snap, new_fn, t)),
                        "Issues on records created or docked since midnight.", _bullet(new_fn(snap), _usual(snap, new_fn, t)), "checks"),
                  _tile("Labelled today", lab_today, fmt(lab_today), "info", f"{len(lab_tasks)} labelling task{'s' if len(lab_tasks) != 1 else ''} so far",
                        "Records put into a labelling task since midnight.", _bullet(lab_today, open_n or 1), "tasks"),
-                 _tile("Oldest open issue", oldest, f"{to_fixed(oldest, 1)} days", "watch" if oldest > 5 else "info",
+                 _tile("Oldest open issue", oldest, f"{to_fixed(oldest, 1)} days", "soon" if oldest > 5 else "info",
                        "Limit 5 days (at the dock over 5 days = DQ-03)", "Age of the oldest record that still looks wrong.",
                        _bullet(oldest, 5, max(oldest, 5) * 1.25, "target"), "checks")]
         chart = _flow(ctx, snap, issues, max(cut_t, t + 60), "Open data issues", "records",
@@ -369,7 +369,7 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                        ("DQ-01 · Planned before created", early, fmt(early)),
                        ("DQ-03 · At the dock over 5 days", K["stuck"](snap), fmt(K["stuck"](snap))),
                        ("DQ-04 · Milkrun contents differ", cm, fmt(cm))], 1, "Any open record", "Issues by check", "records", "checks",
-                      worse="watch", empty="No data issues")
+                      worse="soon", empty="No data issues")
         found = open_n + sum(len(x["ids"]) for x in lab_tasks)
         pipe = [_stage("Found", found, None, "Records that looked wrong at some point today or are open now.", "checks"),
                 _stage("Labelled", sum(len(x["ids"]) for x in lab_tasks), None, "Records put into a labelling task.", "tasks")]
