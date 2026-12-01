@@ -7,7 +7,7 @@ export const Rich = ({ r }: { r: RichT }) => (
   <>{r.map(([s, b], k) => (b ? <b key={k}>{s}</b> : <span key={k}>{s}</span>))}</>
 );
 
-export const Tag = ({ t }: { t: TagT | null | undefined }) => (t ? <span className={`tag ${t[0]}`}>{t[1]}</span> : null);
+export const Tag = ({ t }: { t: TagT | null | undefined }) => (t ? <span className={`tag st-${t[0] || 'info'}`}>{t[1]}</span> : null);
 
 // Brand icons and mascot (frontend/src/assets/brand), as built asset URLs keyed by path.
 const FILES = import.meta.glob('../assets/brand/{icons,mascot,scenes}/**/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -30,6 +30,17 @@ export const StatusIcon = ({ s, size = 16 }: { s: StatusName; size?: number }) =
 );
 
 /** Pallet pal, only for empty states ('empty') and onboarding or help ('carry'). Never in alerts, errors, late or at-risk orders, charts, tables or status chips. */
+/** UX fix 8: the one status vocabulary. Act now (red), Coming up (amber), OK (green), Info (grey, no icon).
+ *  Classes .st-act / .st-soon / .st-ok / .st-info are the only status classes in the app. */
+export type St = 'act' | 'soon' | 'ok' | 'info';
+const ST_ICONS: Record<string, StatusName | undefined> = { act: 'action', soon: 'warn', ok: 'ok' };
+export const ST_LABEL: Record<St, string> = { act: 'Act now', soon: 'Coming up', ok: 'OK', info: 'Info' };
+export function Status({ s, children, bare }: { s: string; children?: ReactNode; bare?: boolean }) {
+  const st = (['act', 'soon', 'ok', 'info'].includes(s) ? s : 'info') as St;
+  const ic = ST_ICONS[st];
+  return <span className={`st st-${st}${bare ? ' bare' : ''}`}>{ic && <StatusIcon s={ic} />}{children ?? ST_LABEL[st]}</span>;
+}
+
 export const Pal = ({ pose = 'empty' }: { pose?: 'empty' | 'carry' }) => (
   <>
     <img className="pal only-light" src={asset(`mascot/pallet-pal-${pose}-light`)} alt="" />

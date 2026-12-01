@@ -36,7 +36,7 @@ export default function Outbound() {
               <thead><tr><th>{d.groupHead}</th><th style={{ width: '34%' }}>Past planned day</th><th className="r">Due today</th><th className="r">Not packed</th></tr></thead>
               <tbody>{d.rows.map((r: any) => (
                 <tr key={r.k} style={r.sel ? { background: 'var(--accent-soft)' } : undefined}>
-                  <td><button type="button" className="lnk" aria-pressed={r.sel} onClick={() => set({ obSel: r.k, obCap: 15 })}>{r.lab}</button>{r.tk && <> <span className="tag info">{r.tk} task open</span></>}</td>
+                  <td><button type="button" className="lnk" aria-pressed={r.sel} onClick={() => set({ obSel: r.k, obCap: 15 })}>{r.lab}</button>{r.tk && <> <span className="tag st-info">{r.tk} task open</span></>}</td>
                   <td><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span className="track" style={{ flex: 1, height: 8, background: 'var(--surface-2)', borderRadius: 4, display: 'block' }}><span style={{ display: 'block', height: 8, borderRadius: 4, width: `${(100 * r.frac).toFixed(1)}%`, background: 'var(--late)' }} /></span>
                     <b className="num" style={{ minWidth: 42, textAlign: 'right' }}>{r.pastText}</b></div></td>

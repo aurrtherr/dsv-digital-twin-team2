@@ -467,7 +467,7 @@ def outcome(ctx: Ctx, c: dict, t: int) -> dict:
 
 
 # ---------------------------------------------------------------- tiers and projections
-TIERS = {"now": ["Act now", "The problem exists now"], "prevent": ["Prevent today", "Will happen if nothing changes"],
+TIERS = {"now": ["Act now", "The problem exists now"], "prevent": ["Coming up today", "Will happen if nothing changes"],
          "review": ["Review this week", "Patterns over days · 1 week of data"]}
 TIER_ORDER = {"out": ["now", "prevent", "review"], "in": ["now", "prevent", "review"], "plan": ["prevent", "now", "review"],
               "mgr": ["review", "now", "prevent"], "dq": ["now", "prevent", "review"]}
@@ -572,7 +572,7 @@ def project(ctx: Ctx, snap: Snap, T: int) -> dict:
 
 
 def upcoming(ctx: Ctx, snap: Snap) -> list[dict]:
-    """"Prevent" cards: rules whose trigger can be predicted from what is known now."""
+    """Coming up cards: rules whose trigger can be predicted from what is known now."""
     D, cfg, t, day = ctx.D, ctx.cfg, snap.t, snap.day
     cards = []
     cut_t, mid_t = day * 1440 + cfg["cut"] * 60, (day + 1) * 1440

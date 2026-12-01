@@ -1,18 +1,14 @@
 import { useApp } from '../ctx';
 import { BulletGraph, FlowChart } from '../components/charts';
-import { Icon, StatusIcon, type StatusName } from '../components/common';
-import type { Dashboard as D, Status } from '../types';
+import { Status } from '../components/common';
+import type { Dashboard as D } from '../types';
 
 // Home · Dashboard (UX fix 5): one screen per role for looking, not acting. KPI strip, main chart, where it is stuck,
 // pipeline, and the top 3 items from Priorities as links. Every element opens its detail. Layout only: the numbers,
 // statuses and words come from backend/app/screens/dashboard.py.
 // Colour rule: grey and navy by default; red / amber only for values outside their limit, always with an icon and a word.
-const ICON: Partial<Record<Status, StatusName>> = { watch: 'warn', act: 'action' };
-
-function State({ st, word }: { st: Status; word: string }) {
-  const ic = ICON[st];
-  return <span className={`dstate ${ic ? st : 'plain'}`}>{ic ? <StatusIcon s={ic} /> : st === 'ok' ? <Icon n="ok" size={16} /> : null}{word}</span>;
-}
+const COLOURED = (st: string) => st === 'act' || st === 'soon';   // colour only for values outside their limit (Fix 5)
+const State = ({ st, word }: { st: string; word: string }) => <Status s={st} bare>{word}</Status>;
 
 // big: the Display mode variant (UX fix 5b): larger numbers for reading from a few metres away, chart sized to the window
 export default function Dashboard({ big = false }: { big?: boolean }) {
@@ -28,10 +24,10 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
 
       <div className="dash-kpis">
         {d.tiles.map((k, i) => (
-          <button type="button" key={i} className={`dtile${ICON[k.st] ? ` is-${k.st}` : ''}`} onClick={() => k.go && go(k.go)} aria-label={k.aria} title={k.def}>
+          <button type="button" key={i} className={`dtile${COLOURED(k.st) ? ` st-${k.st}` : ''}`} onClick={() => k.go && go(k.go)} aria-label={k.aria} title={k.def}>
             <span className="dt-top"><span className="dt-lab">{k.lab}</span><State st={k.st} word={k.word} /></span>
             <span className="dt-val num">{k.valText}</span>
-            <BulletGraph g={k.bullet} compact st={ICON[k.st] ? k.st : undefined} label={k.aria} />
+            <BulletGraph g={k.bullet} compact st={COLOURED(k.st) ? k.st : undefined} label={k.aria} />
             <span className="dt-cmp">{k.cmp}</span>
           </button>
         ))}
@@ -54,12 +50,12 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
             <ul className="sbars" aria-label={s.aria}>
               {s.rows.map((r, i) => (
                 <li key={i}>
-                  <button type="button" onClick={() => go(s.go)} className={r.over ? `over ${r.st}` : ''}>
+                  <button type="button" onClick={() => go(s.go)} className={r.over && r.st ? `st-${r.st}` : ''}>
                     <span className="sb-nm" title={r.nm}>{r.nm}</span>
                     <span className="sb-track"><span className="sb-fill" style={{ width: `${(100 * r.frac).toFixed(1)}%` }} />
                       {s.limitFrac != null && <span className="sb-lim" style={{ left: `${(100 * s.limitFrac).toFixed(1)}%` }} />}</span>
                     <span className="sb-n num">{r.nText}</span>
-                    {r.over && r.st ? <State st={r.st} word="Over" /> : <span className="sb-ok" />}
+                    {r.over && r.st ? <State st={r.st} word={r.st === 'act' ? 'Act now' : 'Coming up'} /> : <span className="sb-ok" />}
                   </button>
                 </li>
               ))}
@@ -88,7 +84,7 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
                     ))}</span>
                   </> : <span className="ps-n num">{p.nText}</span>}
                   <span className="ps-cmp">{p.cmp}</span>
-                  {ICON[p.st] && <State st={p.st} word={p.word} />}
+                  {COLOURED(p.st) && <State st={p.st} word={p.word} />}
                 </div>
               </li>
             ) : (
@@ -96,9 +92,9 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
                 <button type="button" className="pstage" disabled={!p.go} onClick={() => p.go && go(p.go)} title={p.def}>
                   <span className="ps-lab">{p.lab}</span>
                   <span className="ps-n num">{p.nText}</span>
-                  {p.bullet && <BulletGraph g={p.bullet} compact st={ICON[p.st] ? p.st : undefined} label={`${p.lab}: ${p.nText}. ${p.cmp}`} />}
+                  {p.bullet && <BulletGraph g={p.bullet} compact st={COLOURED(p.st) ? p.st : undefined} label={`${p.lab}: ${p.nText}. ${p.cmp}`} />}
                   <span className="ps-cmp">{p.cmp}</span>
-                  {ICON[p.st] && <State st={p.st} word={p.word} />}
+                  {COLOURED(p.st) && <State st={p.st} word={p.word} />}
                 </button>
               </li>
             ))}

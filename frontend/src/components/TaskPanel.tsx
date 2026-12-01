@@ -3,13 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../ctx';
 import { when } from '../format';
-import { CheckMenu, Icon, StatusIcon, type StatusName } from './common';
+import { CheckMenu, Icon, Status } from './common';
 import { dueOptions } from './Dialogs';
 
-/** Task status: icon, word and colour together. The status, word and icon come from the backend (screens/tasks.py). */
-export function TaskStatus({ s }: { s: { st: string; word: string; icon: string } }) {
-  const icon = s.icon === 'record' ? <Icon n="record" size={16} /> : <StatusIcon s={s.icon as StatusName} />;
-  return <span className={`tst tst-${s.st}`}>{icon} {s.word}</span>;
+/** Task status in the one vocabulary (UX fix 8): state (act / ok / info) and word come from the backend (screens/tasks.py). */
+export function TaskStatus({ s }: { s: { st: string; state: string; word: string } }) {
+  return <Status s={s.state} bare>{s.word}</Status>;
 }
 
 export function TaskPanel({ row, onClose }: { row: any; onClose: () => void }) {
