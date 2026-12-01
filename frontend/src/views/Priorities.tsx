@@ -1,7 +1,7 @@
 import { useApp } from '../ctx';
 import { RuleCard } from '../components/Card';
 import { BulletGraph } from '../components/charts';
-import { Empty, LateChip, Rich, Status } from '../components/common';
+import { Empty, JOB, LateChip, Rich, Status, Term } from '../components/common';
 import { OrderTable } from '../components/OrderTable';
 import type { Card, GoalBar } from '../types';
 
@@ -53,7 +53,7 @@ export default function Priorities() {
   const any = d.groups.some((g: any) => g.cards.length);
   return (
     <>
-      <div className="head"><div><h1>{d.title}</h1><p className="sub">{d.sub}</p></div></div>
+      <div className="head"><div><h1><Term w="Priorities">{d.title}</Term></h1><p className="sub"><b>{JOB.priorities}</b> {d.sub}</p></div></div>
       <Goal g={d.goal} />
       <section className="panel">
         {!any && !pk && <Empty card><p><b>Nothing needs your decision at {d.hh}.</b></p></Empty>}
@@ -62,7 +62,7 @@ export default function Priorities() {
           if (!g.cards.length && !packHere) return null;
           return (
             <div key={g.k} className="pgroup">
-              <h3 className="tier-h">{g.name} <span className="muted small">({g.cards.length})</span> <span className="tsub">· {g.sub}</span></h3>
+              <h3 className="tier-h">{g.k === 'soon' ? <Term w="Coming up">{g.name}</Term> : g.name} <span className="muted small">({g.cards.length})</span> <span className="tsub">· {g.sub}</span></h3>
               {g.cards.length > 0 && <div className="cards">{g.cards.map((c: Card) => <RuleCard key={c.key} c={c} />)}</div>}
               {packHere && <Packing p={pk} open={pk.where === 'main'} />}
             </div>

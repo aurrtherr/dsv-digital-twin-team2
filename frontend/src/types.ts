@@ -66,6 +66,7 @@ export interface Card {
   affects?: string; when?: string;   // Priorities only (UX fix 2)
   reason: string; toText: string; statusWord: string;   // short card (UX fix 3)
   state: string;   // UX fix 8: act or soon
+  confirm: string;   // UX fix 10: "the orders are handed over" (We’ll confirm when: …)
 }
 // Priorities goal bar: a bullet graph; positions are 0–100 along the scale, worked out in the backend
 export interface GoalBar {

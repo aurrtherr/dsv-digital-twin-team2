@@ -8,7 +8,7 @@ import { Timeline } from './components/Timeline';
 import { useNumberTween } from './components/tween';
 import { DisplayMode, IDLE_CHOICES, IDLE_MS_PER_MIN, useIdleDisplay } from './components/DisplayMode';
 import { WakeUp } from './components/WakeUp';
-import { Icon, Scene } from './components/common';
+import { Icon, Scene, Term } from './components/common';
 // Header is navy (--header) in both themes, so it always uses the white mark (brand rule).
 const MARK = new URL('./assets/brand/logo/dymos-mark-white.svg', import.meta.url).href;
 import { Login, type User } from './components/Login';
@@ -351,7 +351,7 @@ export default function App() {
         {ui.tlOpen && (
           <div className="tl-panel" id="tl-panel">
             <div className="tl-tools">
-              <span className="tl-legend">Past · real data &nbsp;|&nbsp; <span style={{ color: 'var(--gold)' }}>Next · projection</span>{vt < frame.timeline.w0 ? ' · before this range' : ''}
+              <span className="tl-legend">Past · real data &nbsp;|&nbsp; <span style={{ color: 'var(--gold)' }}><Term w="Expected" /> (from this week’s pace)</span>{vt < frame.timeline.w0 ? ' · before this range' : ''}
                 <span className="tl-ready" data-cached={`${pre.n}/${pre.of}`}> · {pre.of && pre.n >= pre.of ? 'Every hour ready' : `Loading hours ${pre.n} of ${pre.of}`}</span></span>
               <button type="button" className="tl-btn" onClick={() => setDlg({ kind: 'earlier' })}>Earlier…</button>
               <button type="button" className="tl-btn" aria-haspopup="dialog" onClick={() => setDlg({ kind: 'range' })}>Range…</button>
