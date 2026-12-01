@@ -76,7 +76,7 @@ export default function Outbound() {
               {d.sel.moreBtn && <button type="button" className="btn sm" style={{ marginTop: 10 }} onClick={() => set({ obCap: ui.obCap > 15 ? 15 : 60 })}>Show {d.sel.moreBtn}</button>}
             </section>
           )}
-          <section className="panel"><h2>Quantity handed over</h2><p className="sec-sub"><Rich r={d.qty.sub} /></p>
+          <section className="panel"><h2>Shipped quantity (handed over to forwarder)</h2><p className="sec-sub"><Rich r={d.qty.sub} /></p>
             <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap', marginBottom: 14 }}>{d.qty.tiles.map((x: any) => (
               <div key={x.lab}><div className="muted small">{x.lab}</div><div className="big" title={x.full}>{x.val}</div><div className="muted small">{x.foot}</div></div>))}</div>
             <SvgBars spec={d.qty.chart} />
