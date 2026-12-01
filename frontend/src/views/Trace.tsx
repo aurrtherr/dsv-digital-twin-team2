@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useApp } from '../ctx';
 import { KpiCard } from '../components/Kpi';
-import { Status } from '../components/common';
+import { Status, Term } from '../components/common';
 
 const COLS = ['var(--bar-2)', 'var(--accent)', 'var(--due)', 'var(--ok)'];
 
@@ -12,7 +12,7 @@ export default function Trace() {
   useEffect(() => setQ(d.q), [d.q]);
   return (
     <>
-      <div className="head"><div><h1>Milkrun trace</h1><p className="sub"><b>Follow one carton from the dock to the forwarder.</b> Milkrun is the one flow where inbound and outbound share an ID: the inbound LPN is the outbound carton ID. Search a carton ID, an ASN, an order key or an LP.</p></div></div>
+      <div className="head"><div><h1>Milkrun trace</h1><p className="sub"><b>Follow one carton from the dock to the forwarder.</b> <Term w="Milkrun" /> is the one flow where inbound and outbound share an ID: the inbound <Term w="LPN" /> is the outbound carton ID. Search a carton ID, an <Term w="ASN" />, an order key or an LP.</p></div></div>
       <div className="kpis big">
         <div className="kpi st-info"><div className="khead"><span className="lab">Cartons traceable end to end</span><Status s="info" /></div>
           <div className="krow kwide"><span className="val">{cv.nM}</span><div className="kside"><div className="cmp">{cv.pctText}% of {cv.nC} Milkrun cartons · 15.9% of all outbound cartons</div>

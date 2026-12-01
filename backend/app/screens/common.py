@@ -44,6 +44,31 @@ STATE_WORD = {"act": "Act now", "soon": "Coming up", "ok": "OK", "info": "Info"}
 SEV_LAB = lambda c: ["act", "Act now"] if c["sev"] == "late" else ["soon", "Coming up"]   # card severity → state (late / due / dq)
 
 
+# UX fix 10: each card says what the twin waits to see in the data, e.g. "We'll confirm when: the orders are handed over".
+# Plain wording for each rule's check (engine's "done" text); anything new falls back to the engine text.
+CONFIRM = {
+    "Order handed over": "the orders are handed over",
+    "Handed over or new date set": "the orders are handed over or get a new date",
+    "Overdue count drops": "the overdue count drops",
+    "Packed before pickup": "the orders are packed before pickup",
+    "Order linked to the carton": "each carton is linked to an order",
+    "Receipt posted": "the receipt is posted",
+    "Record labelled": "each record is marked as checked",
+    "Floor team ticks the inspection": "the floor team ticks the inspection",
+    "Reviewed in the staffing plan": "it is reviewed in the staffing plan",
+    "Reviewed with the inbound supervisor": "it is reviewed with the inbound supervisor",
+    "Today’s on-time figure": "today’s on-time figure is in",
+    "Next week’s on-time figure": "next week’s on-time figure is in",
+    "Next week’s late rate for these forwarders": "next week’s late rate for these forwarders is in",
+}
+
+
+def confirm_text(done: str | None) -> str:
+    if not done:
+        return "everyone has ticked their part"
+    return CONFIRM.get(done, done[:1].lower() + done[1:])
+
+
 STAT = {"ok": ["✓", "OK"], "soon": ["●", "Coming up"], "act": ["▲", "Act now"], "info": ["", "Info"]}
 
 
@@ -97,7 +122,8 @@ def card_view(ctx: Ctx, c: dict, snap: Snap) -> dict:
             "assign": c["assign"], "trig": num(c.get("trig")) if c.get("trig") is not None else None, "nIds": len(c["ids"]),
             "early": early,
             # UX fix 3 (short cards): one line of reason, the team for the button, and the status word for the meta line
-            "reason": one_line(c["why"]), "toText": team_names(c["assign"]), "statusWord": tier_tag[1] if tier_tag else sev[1]}
+            "reason": one_line(c["why"]), "toText": team_names(c["assign"]), "statusWord": tier_tag[1] if tier_tag else sev[1],
+            "confirm": confirm_text(c["done"])}   # UX fix 10
 
 
 def one_line(why: str) -> str:
@@ -246,7 +272,7 @@ def kpi_card(ctx: Ctx, k: dict, snap: Snap, big: bool = True) -> dict:
         cmp = (f"Same as {k['baseLab']} ({f(k['base'])})" if abs(d) < 1
                else f"{'▲' if d > 0 else '▼'} {to_fixed(abs(d), 0)}% vs {k['baseLab']} ({f(k['base'])})")
     elif k.get("mode") == "review":
-        cmp = "Label each record; never delete" if k["val"] else "Nothing to review"
+        cmp = "Mark each record as checked; nothing is deleted" if k["val"] else "Nothing to review"
     if k.get("mode") == "info" and k.get("base") is not None:
         d = 100 * (k["val"] - k["base"]) / k["base"] if k["base"] else 0
         cmp = f"{'Same as' if abs(d) < 1 else ('▲ ' if d > 0 else '▼ ') + to_fixed(abs(d), 0) + '% vs'} {k['baseLab']} ({f(k['base'])})"

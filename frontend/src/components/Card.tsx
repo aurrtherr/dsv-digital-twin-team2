@@ -20,7 +20,7 @@ export function RuleCard({ c }: { c: Card }) {
     case 'waitPropose': btns = <span className="tag">Waiting for the {ctl.who} to propose · view only</span>; break;
     case 'owner': btns = (
       <>
-        <button className="btn sm pri" type="button" onClick={() => approve(c)}>{ctl.early ? 'Act early' : 'Approve'} and send to {c.toText}</button>
+        <button className="btn sm pri" type="button" onClick={() => approve(c)}>{ctl.early ? 'Act now to prevent it' : 'Approve'} and send to {c.toText}</button>
         <button className="btn sm" type="button" onClick={() => dismiss(c)}>Dismiss</button>
       </>
     ); break;
@@ -33,14 +33,15 @@ export function RuleCard({ c }: { c: Card }) {
       <p className="card-reason">{open ? c.why : c.reason}</p>
       <div className="act"><b>Recommended:</b> {c.action}</div>
       <div className="card-foot">
-        <span className="card-meta"><span className={`st-${c.state} st-word`}>{c.statusWord}</span> · {c.rule}{c.affects ? ` · ${c.affects}` : ''} · Twin confirms: {c.done}</span>
+        <span className="card-meta"><span className="card-meta-txt"><span className={`st-${c.state} st-word`}>{c.statusWord}</span>{c.affects ? ` · ${c.affects}` : ''} · We’ll confirm when: {c.confirm}</span>
+          <span className="rid">{c.rule}</span></span>
         <div className="btns">{btns}
           <button type="button" className="lnk" aria-expanded={open} aria-controls={id} onClick={() => setOpen(o => !o)}>{open ? 'Less' : 'Details'}</button></div>
       </div>
       {open && (
         <dl className="kv card-more" id={id}>
           <dt>Who does it</dt><dd>{c.doer}</dd>
-          <dt>Twin checks</dt><dd>{c.done}</dd>
+          <dt>We’ll confirm when</dt><dd>{c.confirm}</dd>
           <dt>Decided by</dt><dd>{c.ownerName}</dd>
           {c.tierTag && <><dt>When</dt><dd>{c.tierTag[1]}</dd></>}
           {c.notes.length > 0 && <><dt>Notes</dt><dd className="chips">{c.notes.map((n, i) => <Tag key={i} t={n} />)}</dd></>}

@@ -78,7 +78,7 @@ export function ApproveDialog({ c, t, meta, onClose, onSubmit }: { c: Card; t: n
   const to = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
   const ok = early ? (changing ? 'Create early task' : `Create early task for ${to}`) : (changing ? 'Approve and send' : `Approve and send to ${to}`);
   return (
-    <FormDialog title={<>{early ? 'Act early' : 'Approve & assign'} · {c.rule}</>} ok={ok} onClose={onClose}
+    <FormDialog title={<>{early ? 'Act now to prevent it' : 'Approve & assign'} · {c.rule}</>} ok={ok} onClose={onClose}
       onSubmit={fd => {
         const assign = fd.getAll('a') as string[];
         if (!assign.length) return 'Tick at least one role who will do this.';
@@ -94,7 +94,7 @@ export function ApproveDialog({ c, t, meta, onClose, onSubmit }: { c: Card; t: n
       )}
       {early ? (
         <label className="small muted">Due<select name="due" defaultValue={String(before)}>
-          <option value={String(before)}>Before it fires ({when(before)})</option>
+          <option value={String(before)}>Before it becomes a problem ({when(before)})</option>
           <option value={String(trig)}>When it would fire ({when(trig)})</option>
         </select></label>
       ) : <DueSelect t={t} pick={c.rule === 'IN-01' ? 0 : undefined} />}

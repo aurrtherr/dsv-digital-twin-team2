@@ -581,3 +581,16 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
 .wi-split li{margin:2px 0}
 .wi-details{font-size:var(--fs-sm)}
 .wi-chart-h{font-size:var(--fs-md)}
+
+/* ---------- UX fix 10: ⓘ tooltips (one component, Term) and rule IDs as small grey tags at the end of the card meta line */
+.term{position:relative;display:inline-flex;align-items:baseline;gap:2px;white-space:nowrap}
+.ti{background:none;border:0;padding:0 2px;margin:0;min-height:0;font:inherit;font-size:.85em;line-height:1;color:var(--text-2);cursor:help}
+.top .ti{color:var(--on-navy-muted)}
+.ti-tip{position:absolute;left:0;top:calc(100% + 6px);z-index:40;width:max-content;max-width:280px;white-space:normal;background:var(--ink);color:var(--surface);
+  font-size:var(--fs-sm);font-weight:400;line-height:1.4;text-transform:none;letter-spacing:0;padding:8px 10px;border-radius:var(--r-sm);box-shadow:0 6px 20px rgba(5,12,28,.2);
+  visibility:hidden;opacity:0;transition:opacity .12s}
+.term:hover .ti-tip,.term:focus-within .ti-tip{visibility:visible;opacity:1}
+.card-meta{display:flex;align-items:center;gap:8px;min-width:0}
+.card-meta-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card-meta .rid{flex:none;font-size:var(--fs-xs);color:var(--text-2);background:var(--surface-2);padding:0 6px;border-radius:var(--r-xs)}
+.card.open .card-meta-txt{white-space:normal}

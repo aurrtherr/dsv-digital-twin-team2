@@ -35,7 +35,7 @@ def v_checks(ctx: Ctx, snap: Snap, p: dict) -> dict:
         ["DQ-03", "Docked, no receipt for 120 h+", K["stuck"](snap), "ASNs", "Still at the dock at this time; raised live on Operations overview, not as a floor alert"],
         ["DQ-04", "Milkrun contents differ (received vs shipped, by SKU + lot)", len(seen) if "contents_mismatch" in q else None, "orders",
          f"{wk(q['contents_mismatch'])} · of {fmt(q['contents_checked'])} fully traced Milkrun orders" if "contents_mismatch" in q else "Rebuild twin_data.json to count"],
-        ["DQ-06", "Identical outbound rows", upto("identical", q["identical_rows"]), "rows", f"Label, never delete · {wk(q['identical_rows'])}"],
+        ["DQ-06", "Identical outbound rows", upto("identical", q["identical_rows"]), "rows", f"Mark as checked; nothing is deleted · {wk(q['identical_rows'])}"],
         ["DQ-07", "Inbound rows with no dock time", upto("no_dock", q["rows_no_dock"]), "rows", f"{wk(q['rows_no_dock'])} ({fmt(q['asns_no_dock'])} ASNs)"],
         ["DQ-07", "Inbound rows with no putaway zone", upto("no_zone", q["rows_no_zone"]), "rows", wk(q["rows_no_zone"])],
         ["DQ-07", "Placeholder carton size (“X X”)", upto("placeholder", q["placeholder_sizes"]), "rows", f"No usable dimensions · {wk(q['placeholder_sizes'])}"],
@@ -46,7 +46,7 @@ def v_checks(ctx: Ctx, snap: Snap, p: dict) -> dict:
 
     n_open = len(snap.noPlan) + K["early"](snap) + K["stuck"](snap)
     return {"lead": R((f"{fmt(n_open)} open record{'' if n_open == 1 else 's'} need a label right now.", True),
-                      " The twin labels suspect records and keeps them; it never deletes. Data problems go to you, not the floor."),
+                      " The twin marks suspect records as checked and keeps them; nothing is deleted. Data problems go to you, not the floor."),
             "kpis": page_kpis(ctx, snap, ["noPlan", "early", "stuck"], "checks"),
             "rows": [{"rule": r[0], "check": r[1], "count": r[2], "countText": fmt(r[2]) if r[2] is not None else None,
                       "frac": min(1, math.sqrt(r[2]) / math.sqrt(2000)) if r[2] is not None else 0, "unit": r[3], "note": r[4]} for r in rows],

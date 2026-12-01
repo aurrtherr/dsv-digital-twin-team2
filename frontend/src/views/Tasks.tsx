@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { useApp } from '../ctx';
 import { PropItem } from '../components/Card';
-import { Empty } from '../components/common';
+import { Empty, JOB } from '../components/common';
 import { TaskPanel, TaskStatus } from '../components/TaskPanel';
 
 // Home · Tasks (UX fix 4): one list with tabs; a row opens the side panel.
@@ -19,7 +19,7 @@ export default function Tasks() {
   return (
     <div className={open ? 'tasks-with-panel' : undefined}>
       <div className="tasks-main">
-        <div className="head"><div><h1>{d.title}</h1></div>
+        <div className="head"><div><h1>{d.title}</h1><p className="sub"><b>{JOB.tasks}</b></p></div>
           {d.canAct && <div className="chips"><button className="btn pri" type="button" onClick={newTask}>+ New task</button></div>}</div>
         <section className="panel tlist">
           <div className="tbar">

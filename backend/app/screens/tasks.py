@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..engine import ASSIGN, can_tick_any, Ctx, part_done, ROLES, Snap, sup_of, task_status, todo
 from ..fmt import day_of, fmt, hhmm, when
-from .common import prop_view, task_view, team_names
+from .common import confirm_text, prop_view, task_view, team_names
 
 
 def activity(ctx: Ctx, t: int) -> list:
@@ -124,6 +124,7 @@ def task_row(ctx: Ctx, x: dict, t: int) -> dict:
             "status": {"st": st, "state": STATE[st], "word": STATUS[st]}, "progress": prog,
             "groups": {"status": STATUS[st], "due": _due_group(ctx, x, t), "team": team_names(x["assign"])},
             "why": x.get("why"), "doer": x.get("doer"), "done": x.get("done"), "note": x.get("note") or "",
+            "confirm": confirm_text(x.get("done")) if x.get("done") else None,
             "link": {"kind": link["kind"], "i": link["i"], "label": link["label"]} if link else None,
             "parts": tv["parts"], "history": history(ctx, x, t), "by": ROLES[x["by"]]["short"],
             "canEdit": can_edit, "canCancel": ctx.can_act() and x["by"] == ctx.role}
