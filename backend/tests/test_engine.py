@@ -393,16 +393,20 @@ def test_whatif_settings(store, monkeypatch):
 
 
 def test_dashboard_people_matches_whatif(store, monkeypatch):
-    """UX fix 7: the manager Dashboard's 'People needed today' = the What-if at 0% for that day, in both Settings choices."""
+    """UX fix 7 + 14a: the manager Dashboard's 'People needed today' uses the What-if's lines per person and Settings
+    choice, applied to today's lines projected to midnight (forecast.py), never today's own final total."""
+    from app.forecast import forecast
     from app.screens.dashboard import v_dashboard
+    from app.screens.whatif import _need, lines_per_person
     monkeypatch.setattr(svc, "get_store", lambda: store)
+    lines = forecast("lines", FRI_0900, 21 * 1440)["value"]
     for days in (5, 7):
         if days == 7:
             svc.save_cfg(FRI_0900, "mgr", {"prodDays": 7})
         ctx = Ctx(store=store, t=FRI_0900, role="mgr")
         tile = next(k for k in v_dashboard(ctx, snapshot(FRI_0900), {})["tiles"] if k["lab"] == "People needed today")
-        fri = next(r for r in svc.get_whatif(0)["table"] if r["day"].startswith("Fri"))
-        assert tile["valText"] == str(fri["people0"]) == ("19" if days == 5 else "22")
+        prod, _ = lines_per_person(ctx.D, store.cfg)
+        assert tile["valText"] == str(_need(lines, prod)) and "projected to midnight" in tile["def"]
 
 
 def test_old_wage_becomes_day_rate(tmp_path):
@@ -499,3 +503,60 @@ def test_trends_cards_follow_the_rules_and_filters(store, monkeypatch):
     m = D.o_has_plan
     lates = {k: int((D.o_hand[m] > np.array([f(int(x)) for x in D.o_planned[m]])).sum()) for k, (_, f) in LATE_DEFS.items()}
     assert lates == {"A": 4436, "B": 1059, "C": 10775, "D": 3798}
+
+
+# ---------------------------------------------------------------- UX fix 14a: one forecast engine
+def test_forecast_never_reads_its_own_day():
+    """Every projection leaves the projected day out of its history (weekdays and weekend days apart), and its range
+    holds the value. Checked for every measure from several hours of every day."""
+    from app.forecast import MEASURES, WEEKEND, forecast
+    for day in range(16, 23):
+        for h in (6, 9, 12, 15, 20):
+            t = day * 1440 + h * 60
+            for T in (day * 1440 + 18 * 60, (day + 1) * 1440):
+                if T <= t:
+                    continue
+                for k in MEASURES:
+                    f = forecast(k, t, T)
+                    assert day not in f["days"]
+                    assert all((d in WEEKEND) == (day in WEEKEND) for d in f["days"])
+                    if f["value"] is not None:
+                        assert f["low"] <= f["value"] <= f["high"], (k, t, T, f)
+                        assert f["method"] and "will" not in f["method"].lower().split()
+
+
+def test_forecast_ignores_the_projected_day():
+    """No projection of any measure reads its own day after now (a test that fails if one does), and nothing is
+    projected past midnight."""
+    from app import forecast as F
+    real = F.value_at
+    for t in (FRI_0900, 17 * 1440 + 14 * 60):
+        day = t // 1440
+        for T in (day * 1440 + 12 * 60, day * 1440 + 18 * 60, (day + 1) * 1440):
+            if T <= t:
+                continue
+            for k in F.MEASURES:
+                F._forecast.cache_clear()
+
+                def no_future(key, x, day=day, t=t):
+                    assert not (x // 1440 == day and x > t) and not (x % 1440 == 0 and x // 1440 == day + 1 and key in F.DAY_SCOPED), \
+                        f"{key} read its own day after now"
+                    return real(key, x)
+                F.value_at = no_future
+                try:
+                    F.forecast(k, t, T)
+                finally:
+                    F.value_at = real
+    F._forecast.cache_clear()
+    assert F.forecast("handed", FRI_0900, 22 * 1440)["value"] is None      # within the day only
+
+
+def test_projections_use_the_forecast_engine(store, monkeypatch):
+    """Cards, goal bars and the Dashboard all take their projection from forecast.py."""
+    from app.engine import project
+    from app.forecast import forecast
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    ctx = Ctx(store=store, t=FRI_0900, role="out")
+    p = project(ctx, snapshot(FRI_0900), 20 * 1440 + 18 * 60)
+    assert p["due"]["mid"] == round(forecast("due", FRI_0900, 20 * 1440 + 18 * 60)["value"])
+    assert p["ontime"]["mid"] == forecast("ontime", FRI_0900, 21 * 1440)["value"]

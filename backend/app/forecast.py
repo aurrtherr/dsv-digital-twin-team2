@@ -1,0 +1,164 @@
+"""One forecast engine (UX fix 14a). Every projection in the app comes from here.
+
+Method (WA-25): the other days of the week stand in for the history a live twin would have from earlier weeks.
+  0. Within the day only: projections stop at midnight (one week gives no evidence for other days).
+  1. History = the OTHER days of the same kind (weekdays for a weekday, weekend days for a weekend day); the projected
+     day itself is always left out, so a projection never reads its own outcome.
+  2. Baseline = the usual value at the target time on those days.
+  3. Scaled by how today is running so far:
+       counts ("ratio"): usual at the target time × (today now ÷ usual now)
+       shares ("diff"):  today now + (usual at the target time − usual now)
+  4. Range = 10th to 90th percentile of the same calculation done day by day.
+Each projection returns value, low, high, the days used and a one-sentence method. Wording: "projected", "usual";
+never "will".
+"""
+from __future__ import annotations
+
+import math
+from functools import lru_cache
+from typing import Callable
+
+import numpy as np
+
+from .dataset import NULL, T1, get_dataset
+from .engine import DQ_WAIT, WEEK, snapshot
+from .fmt import day_n, fmt, hhmm, to_fixed
+
+WEEKEND = [21, 22]                       # Sat 22, Sun 23 Aug
+WEEKDAYS = list(WEEK)                    # Mon 17 – Fri 21 (Mon 24 is the last, partial day of the extract)
+
+
+def history_days(day: int, only_before: bool = False) -> list[int]:
+    """The other days of the same kind. only_before: rolling origin (days before `day` only), used by the backtest."""
+    pool = WEEKEND if day in WEEKEND else WEEKDAYS
+    return [d for d in pool if d != day and (d < day if only_before else True)]
+
+
+# ---------------------------------------------------------------- the measures we project
+def _usual_min(i: int) -> float:
+    return float(get_dataset().a_usual_min[i])
+
+
+def _ontime_share(s) -> float | None:
+    """Orders planned for this day: share already handed over (of those created so far). At midnight = on time."""
+    D = get_dataset()
+    m = D.o_has_plan & (D.o_planned == s.day) & (D.o_created <= s.t)
+    n = int(m.sum())
+    return 100 * int((m & (D.o_hand <= s.t)).sum()) / n if n else None
+
+
+def _within_usual(s) -> float | None:
+    """Deliveries received today: share received within their usual time."""
+    D = get_dataset()
+    m = D.a_has_dock & D.a_has_gr & (D.a_gr // 1440 == s.day) & (D.a_gr <= s.t) & (D.a_gr - D.a_dock <= DQ_WAIT)
+    n = int(m.sum())
+    return 100 * int((m & (D.a_gr - D.a_dock <= D.a_usual_min)).sum()) / n if n else None
+
+
+def _lines_today(s) -> float:
+    D = get_dataset()
+    a = D.a_has_gr & (D.a_gr // 1440 == s.day) & (D.a_gr <= s.t)
+    o = (D.o_hand != NULL) & (D.o_hand // 1440 == s.day) & (D.o_hand <= s.t)
+    return float(D.a_lines[a].sum() + D.o_lines[o].sum())
+
+
+def _issues(s) -> float:
+    D = get_dataset()
+    early = sum(1 for i in s.open if D.o_has_plan[i] and D.o_planned[i] < int(D.o_created[i]) // 1440)
+    stuck = sum(1 for i in s.dock if s.t - D.a_dock[i] > DQ_WAIT)
+    return float(len(s.noPlan) + early + stuck)
+
+
+# key: (label used on screen, value of a snapshot, "ratio" for counts / "diff" for shares, unit)
+MEASURES: dict[str, tuple[str, Callable, str, str]] = {
+    "handed": ("orders handed over today", lambda s: float(((get_dataset().o_hand > s.day * 1440) & (get_dataset().o_hand <= s.t)).sum()), "ratio", "orders"),
+    "past": ("open orders past their planned day", lambda s: float(len(s.past)), "ratio", "orders"),
+    "due": ("orders planned for today still open", lambda s: float(len(s.due)), "ratio", "orders"),
+    "packed": ("share of today’s open orders packed", lambda s: 100 * (len(s.due) - len(s.notPacked)) / len(s.due) if s.due else 100.0, "diff", "%"),
+    "ontime": ("share of today’s orders on time", _ontime_share, "diff", "%"),
+    "dock": ("deliveries at the dock", lambda s: float(len(s.dock)), "ratio", "deliveries"),
+    "inusual": ("share of today’s receipts within their usual time", _within_usual, "diff", "%"),
+    "issues": ("open data issues", _issues, "ratio", "records"),
+    "lines": ("inbound + outbound lines today", _lines_today, "ratio", "lines"),
+}
+
+
+# Measures that count "today": at exactly midnight they are read at 23:59, the end of the day they describe
+DAY_SCOPED = {"handed", "due", "packed", "ontime", "inusual", "lines"}
+
+
+@lru_cache(maxsize=200_000)
+def value_at(key: str, t: int) -> float | None:
+    """The measure at time t (cached: the same hours are read by many screens and by the backtest)."""
+    if key in DAY_SCOPED and t % 1440 == 0:
+        t -= 1
+    return MEASURES[key][1](snapshot(t))
+
+
+def _pct(xs: list[float], q: float) -> float:
+    return float(np.percentile(xs, q)) if xs else math.nan
+
+
+def _fmt(key: str, v: float | None) -> str:
+    if v is None:
+        return "–"
+    return f"{to_fixed(v, 0)}%" if MEASURES[key][3] == "%" else fmt(round(v))
+
+
+def _at(day: int, T: int) -> str:
+    return "midnight" if T == (day + 1) * 1440 else hhmm(T) if T // 1440 == day else f"{day_n(T // 1440)} {hhmm(T)}"
+
+
+@lru_cache(maxsize=50_000)
+def _forecast(key: str, t: int, T: int, only_before: bool) -> dict:
+    lab, _, mode, unit = MEASURES[key]
+    day = t // 1440
+    off_t, off_T = t - day * 1440, T - day * 1440
+    now = value_at(key, t)
+    at = _at(day, T)
+    if T > (day + 1) * 1440:                     # within the day only: one week gives no evidence for other days
+        return {"key": key, "t": t, "T": T, "done": False, "value": None, "low": None, "high": None, "days": [], "now": now,
+                "usual": None, "at": at, "method": "Projections stop at midnight: one week of data gives no evidence for other days."}
+    if T <= t:                                   # the target time has passed: the result, not a projection
+        return {"key": key, "t": t, "T": T, "done": True, "value": now, "low": now, "high": now, "days": [], "now": now,
+                "usual": None, "at": at, "method": f"Result at {at}."}
+    days = [d for d in history_days(day, only_before) if d * 1440 + off_T <= T1]
+    pairs = [(value_at(key, d * 1440 + off_t), value_at(key, d * 1440 + off_T)) for d in days]
+    pairs = [(a, b) for a, b in pairs if a is not None and b is not None]
+    used = [d for d, (a, b) in zip(days, [(value_at(key, d * 1440 + off_t), value_at(key, d * 1440 + off_T)) for d in days]) if a is not None and b is not None]
+    if now is None or not pairs:
+        return {"key": key, "t": t, "T": T, "done": False, "value": None, "low": None, "high": None, "days": [], "now": now,
+                "usual": None, "at": at, "method": "No other day to compare with yet, so there is no projection."}
+    ua, ub = sum(a for a, _ in pairs) / len(pairs), sum(b for _, b in pairs) / len(pairs)
+    kind = "weekend day" if day in WEEKEND else "weekday"
+    n_txt = f"{len(pairs)} other {kind}{'s' if len(pairs) != 1 else ''}"
+    if mode == "ratio" and ua > 0:
+        k = now / ua
+        per = [b * k for _, b in pairs]
+        how = (f"Usual {lab} at {at} on {n_txt} ({_fmt(key, ub)}), scaled by how today is running so far "
+               f"({_fmt(key, now)} now against a usual {_fmt(key, ua)} at this hour).")
+    else:
+        per = [now + (b - a) for a, b in pairs]
+        how = (f"Today so far ({_fmt(key, now)}) plus the usual change in {lab} from this hour to {at} "
+               f"on {n_txt} ({'+' if ub - ua >= 0 else '−'}{_fmt(key, abs(ub - ua))}).")
+    hi_cap = 100.0 if unit == "%" else math.inf
+    per = [max(0.0, min(hi_cap, p)) for p in per]
+    value = sum(per) / len(per)
+    low, high = min(_pct(per, 10), value), max(_pct(per, 90), value)
+    return {"key": key, "t": t, "T": T, "done": False, "value": value, "low": low, "high": high, "days": used, "now": now,
+            "usual": ub, "usualNow": ua, "at": at, "method": how + " Range: 10th to 90th percentile of those days."}
+
+
+def forecast(key: str, t: int, T: int, only_before: bool = False) -> dict:
+    """Project measure `key` from time t to time T. See the module docstring for the method."""
+    return dict(_forecast(key, int(t), int(T), only_before))
+
+
+def text(f: dict) -> str:
+    """'about 1,927 (1,696–2,158)', or the result once the target time has passed."""
+    k = f["key"]
+    if f["value"] is None:
+        return "–"
+    if f.get("done"):
+        return _fmt(k, f["value"])
+    return f"about {_fmt(k, f['value'])} ({_fmt(k, f['low'])}–{_fmt(k, f['high'])})"
