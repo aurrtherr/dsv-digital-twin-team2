@@ -24,7 +24,7 @@ export default function Trends() {
                 <td>{r.mid == null ? <span className="muted small">First day: no earlier pace, worst case only</span> : r.ok ? <span className="tag ok">Inside range</span> : <span className="tag wait">Outside · off by {r.errText}</span>}</td></tr>
             ))}</tbody></table></div>
         ) : <Empty>Projections can be checked once the first midnight has passed.</Empty>}
-        {a.lesson && <p style={{ margin: '10px 0 0', fontSize: 'var(--fs-sm)' }}><b>What this tells us:</b> one week of pace is not enough. Days differ a lot because pickups are lumpy: whole forwarder groups leave at once (313 HK orders with FORWARDER 013 in one go). DSV’s pickup schedule would explain most of the gap; it is on our data request.</p>}
+        {a.lesson && <p style={{ margin: '10px 0 0', fontSize: 'var(--fs-sm)' }}><b>What this tells us:</b> one week of pace is not enough. Days differ a lot because pickups are lumpy: whole forwarder groups leave at once (313 HK orders with FORWARDER 013 in one go). The client’s pickup schedule would explain most of the gap; it is on our data request.</p>}
         <p className="muted small" style={{ margin: '10px 0 0' }}>Early actions taken in Prevent: <b>{a.early}</b>{a.early > 0 && <> · {a.avoided} cleared before the rule would have fired</>}. A simple pace-based projection (Stage 1.5); a forecasting model needs 4–8 weeks of data (Stage 2).</p>
       </section>
       <div className="grid2">

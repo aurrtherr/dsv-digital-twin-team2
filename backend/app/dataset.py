@@ -104,7 +104,7 @@ def get_dataset() -> Dataset:
         ib, ob = DATA_DIR / "Daily_Inbound_Report.xlsx", DATA_DIR / "Daily_Outbound_Report.xlsx"
         if not (ib.exists() and ob.exists()):
             raise FileNotFoundError(
-                f"No twin data found. Put the DSV Excel files in {DATA_DIR} "
+                f"No twin data found. Put the client’s Excel files in {DATA_DIR} "
                 f"or build {JSON_PATH} with `python -m app.build_data`.")
         data, extra = build(_load(ib), _load(ob))
         JSON_PATH.parent.mkdir(parents=True, exist_ok=True)

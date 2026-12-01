@@ -49,7 +49,7 @@ export default function WhatIf() {
               <tbody>{d.table.map((r: any) => <tr key={r.day}><td>{r.day}</td><td className="r num">{r.lines}</td><td className="r num">{r.linesX}</td><td className="r num"><b>{r.people}</b></td><td className="r num" style={{ color: r.over ? 'var(--due)' : 'inherit' }}>{r.delta}</td></tr>)}</tbody></table></div></details>
         </section>
       </div>
-      <section className="panel"><h2>How it is worked out</h2><p className="muted" style={{ margin: 0 }}>People needed = lines that day × (1 + change) ÷ lines per person, rounded up. Lines per person comes from this week: average lines a day ÷ 20 people. Two of our assumptions, to confirm with DSV: the 20 people cover inbound and outbound together, and each person handles the same number of lines however busy it gets. A prototype on one week of data.</p></section>
+      <section className="panel"><h2>How it is worked out</h2><p className="muted" style={{ margin: 0 }}>People needed = lines that day × (1 + change) ÷ lines per person, rounded up. Lines per person comes from this week: average lines a day ÷ 20 people. Two of our assumptions, to confirm with the client: the 20 people cover inbound and outbound together, and each person handles the same number of lines however busy it gets. A prototype on one week of data.</p></section>
     </>
   );
 }

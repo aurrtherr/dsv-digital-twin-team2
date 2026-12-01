@@ -16,7 +16,7 @@ export default function Trace() {
       <div className="kpis big">
         <div className="kpi s-ok"><div className="khead"><span className="lab">Cartons traceable end to end</span><span className="stat ok"><StatusIcon s="ok" /> Exact link</span></div>
           <div className="krow kwide"><span className="val">{cv.nM}</span><div className="kside"><div className="cmp">{cv.pctText}% of {cv.nC} Milkrun cartons · 15.9% of all outbound cartons</div>
-            <div className="def">Only Milkrun shares an ID between the reports (DSV A2); the unmatched ones were received before the extract starts.</div></div></div>
+            <div className="def">Only Milkrun shares an ID between the reports (client answer A2); the unmatched ones were received before the extract starts.</div></div></div>
           <div className="pchart">
             <div style={{ display: 'flex', height: 22, borderRadius: 6, overflow: 'hidden', gap: 2 }} role="img" aria-label={`Of ${cv.tot} outbound cartons: ${cv.nM} traceable, ${cv.miss} Milkrun without a match, ${cv.other} other flows`}>
               {cv.segs.map((s: any, i: number) => <span key={i} title={`${s[2]}: ${s[0].toLocaleString('en-US')}`} style={{ flex: s[0], background: s[1], minWidth: 3 }} />)}

@@ -65,5 +65,5 @@ def v_inbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
         "rows": rows, "queue": queue, "queueRange": f"{when(t - 1440)} to {when(t)}", "got": fmt(len(got)),
         "byType": hbars([[f"{r[0]} · usual {js_num(D.usual[r[0]])} h", r[1]] for r in rr], max([r[1] for r in rr] + [1]), "acc"),
         "list": lst, "zone": {"k": zone, "lab": ZONE_LAB.get(zone, zone)} if zone else None, "cards": page_cards(ctx, snap, lambda c: c["rule"].startswith("IN") or c["rule"] == "DQ-03", "Inbound cards"),
-        "foot": f"No shipment ref shown = DSV’s report has none for that delivery (usual for Normal deliveries). {fmt(D.dq['asns_no_dock'])} ASNs have no dock time and never show here (DQ-07).",
+        "foot": f"No shipment ref shown = the source report has none for that delivery (usual for Normal deliveries). {fmt(D.dq['asns_no_dock'])} ASNs have no dock time and never show here (DQ-07).",
     }
