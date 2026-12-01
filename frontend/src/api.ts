@@ -32,7 +32,7 @@ export const api = {
   order: (i: number, t: number, at: number | null, role: string) => req<OrderDetail>(`/api/order/${i}?${qs({ t, at, role })}`),
   asn: (i: number, t: number, at: number | null, role: string) => req<AsnDetail>(`/api/asn/${i}?${qs({ t, at, role })}`),
   lookup: (q: string) => req<{ kind: 'order' | 'asn' | null; i?: number; msg?: string }>(`/api/lookup?${qs({ q })}`),
-  whatif: (wi: number) => req<any>(`/api/whatif?wi=${wi}`),
+  whatif: (wi: number | string, prev: number) => req<any>(`/api/whatif?${qs({ wi: String(wi), prev })}`),   // wi as typed; the backend parses it
   act: (name: string, body: Record<string, unknown>) => req<ActionResult>(`/api/actions/${name}`, { method: 'POST', body: JSON.stringify(body) }),
   login: (name: string, password: string) => req<{ name: string; role: string }>('/api/login', { method: 'POST', body: JSON.stringify({ name, password }) }),
 };

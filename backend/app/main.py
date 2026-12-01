@@ -78,8 +78,8 @@ def lookup(q: str = Query(..., min_length=1)) -> dict:
 
 
 @app.get("/api/whatif")
-def whatif(wi: int = 20) -> dict:
-    return svc.get_whatif(wi)
+def whatif(wi: str = "0", prev: int = 0) -> dict:
+    return svc.get_whatif(wi, prev)
 
 
 # ---------------------------------------------------------------- demo log-in

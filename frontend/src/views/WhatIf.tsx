@@ -4,56 +4,70 @@ import { api } from '../api';
 import { SvgBars } from '../components/charts';
 import { JOB } from '../components/common';
 
+// UX fix 7 (redesign). One number drives the page: every control (typed box, slider, preset buttons) sends its value
+// to the backend, which parses and clamps it; the page then shows only that one response, so the sentence, chart, sum,
+// Details and table always agree. Older responses that arrive late are dropped.
+const PRESETS = [-20, -10, 10, 20, 50];
+
 export default function WhatIf() {
   const { frame, ui, set } = useApp();
   const [d, setD] = useState<any>(frame.data);
-  const [wi, setWi] = useState<number>(ui.wi);
-  const tm = useRef<number | undefined>(undefined);
-  useEffect(() => { setD(frame.data); }, [frame.data]);
-  // Recalculate on the backend as the slider moves (short debounce), remember the value in the UI state.
-  const change = (v: number) => {
-    v = Math.max(-30, Math.min(60, Math.round(v || 0)));
-    setWi(v);
+  const [draft, setDraft] = useState<string>(frame.data.pct);   // the % box while someone is typing
+  const [slide, setSlide] = useState<number | null>(null);      // the slider while it is being dragged
+  const seq = useRef(0), tm = useRef<number | undefined>(undefined), cur = useRef<number>(ui.wi);
+  const apply = (raw: string | number, picked = true) => {   // picked: the user chose it, so the page reopens on it
     window.clearTimeout(tm.current);
-    tm.current = window.setTimeout(() => { api.whatif(v).then(setD).catch(() => {}); set({ wi: v }); }, 120);
+    const n = ++seq.current;
+    api.whatif(raw, cur.current).then(r => {
+      if (n !== seq.current) return;                              // a newer value was asked for meanwhile
+      cur.current = r.wi; setD(r); setDraft(r.pct); setSlide(null); set(picked ? { wi: r.wi, wiPicked: true } : { wi: r.wi });
+    }).catch(() => setDraft(d.pct));
   };
+  // On opening, and whenever the frame changes (for example a new cost on Settings): fetch the answer for the current value
+  useEffect(() => { apply(cur.current, false); }, [frame.data]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const drag = (v: number) => { setSlide(v); window.clearTimeout(tm.current); tm.current = window.setTimeout(() => apply(v), 120); };
   return (
     <>
       <div className="head"><div><h1>What-if: volume vs people</h1><p className="sub"><b>{JOB.whatif}</b> If volume changes, how many people would the warehouse need, with each person handling the same work as today?</p></div>
-        <span className="chip">Today: <b>20 people</b></span></div>
+        <span className="chip">Today: <b>{d.staff} people</b></span></div>
       <div className="wi">
-        <section className="panel"><h2>Volume change</h2>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <input type="range" min={-30} max={60} step={5} value={wi} list="wiTicks" aria-label="Volume change in percent" style={{ flex: 1 }} onChange={e => change(+e.target.value)} />
-            <input type="number" min={-30} max={60} step={5} value={wi} aria-label="Volume change, percent" style={{ width: 76 }} onChange={e => change(+e.target.value)} /> <span className="muted">%</span>
-          </div>
+        <section className="panel" aria-live="polite">
+          <p className="wi-sentence">
+            <label htmlFor="wi-pct">{d.before}</label>{' '}
+            <input id="wi-pct" type="text" inputMode="text" value={draft} aria-describedby="wi-range"
+              onChange={e => setDraft(e.target.value)} onBlur={e => e.currentTarget.value !== d.pct && apply(e.currentTarget.value)}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); apply(e.currentTarget.value); } if (e.key === 'Escape') setDraft(d.pct); }} />
+            {d.after}
+          </p>
+          <input type="range" min={-30} max={60} step={5} value={slide ?? d.wi} list="wiTicks" aria-label="Volume change in percent" onChange={e => drag(+e.target.value)} />
           <datalist id="wiTicks"><option value="-30" /><option value="0" /><option value="30" /><option value="60" /></datalist>
-          <div className="muted small" style={{ display: 'flex', justifyContent: 'space-between', margin: '4px 88px 0 0' }}><span>−30%</span><span>0</span><span>+30%</span><span>+60%</span></div>
+          <div id="wi-range" className="muted small" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}><span>−30%</span><span>0</span><span>+30%</span><span>+60%</span></div>
           <div className="chips" style={{ marginTop: 10 }}>
-            {[10, 20, 50].map(v => <button key={v} type="button" className="btn sm" onClick={() => change(v)}>+{v}%</button>)}
-            <button type="button" className="btn sm" onClick={() => change(0)}>Reset</button>
+            {PRESETS.map(v => <button key={v} type="button" className="btn sm" aria-pressed={d.wi === v} onClick={() => apply(v)}>{v > 0 ? `+${v}` : `−${-v}`}%</button>)}
+            <button type="button" className="btn sm" onClick={() => apply(0)}>Reset</button>
           </div>
-          {/* UX fix 7: the answer first, as the largest text; then where the difference from today comes from; the rest in Details */}
-          <div className="wi-answer" aria-live="polite">
-            <p className="wi-head">{d.headline}</p>
-            <ul className="wi-split"><li>{d.base}</li><li>{d.adds}</li></ul>
-            <details className="others wi-details"><summary>Details: busiest day, range, cost and productivity</summary>
-              <dl className="kv" style={{ marginTop: 8 }}>
-                <dt>{d.busiest.lab}</dt><dd className="num">{d.busiest.n} people ({d.busiest.range})</dd>
-                <dt>Typical weekday range</dt><dd className="num">{d.typical.range}, if productivity is 10% better or worse</dd>
-                <dt>Cost</dt><dd>{d.costText}</dd>
-                <dt>Average load</dt><dd className="num">{d.avgLoad}</dd><dt>Productivity</dt><dd className="num">{d.prod}</dd>
-              </dl></details>
+          <div className="wi-details">
+            <h2 style={{ fontSize: 'var(--fs-md)', margin: '0 0 4px' }}>Details</h2>
+            <p className="num">{d.speed}</p>
+            <p className="num">{d.cost}</p>
+            <p className="muted">{d.prodText}. Change the cost and the days on Settings.</p>
           </div>
         </section>
-        <section className="panel"><h2 className="wi-chart-h">{d.headline}</h2><p className="sec-sub">People needed each day. Amber = more than today’s 20. Weekend bars are faint: far less work.</p>
+        <section className="panel"><h2>People needed each day</h2>
+          <div className="wi-key" aria-hidden="true">
+            <span><i style={{ background: 'color-mix(in srgb, var(--bar) 28%, transparent)' }} />{d.legend.base}</span>
+            <span><i style={{ background: 'var(--bar)' }} />{d.legend.now}</span>
+            <span><i style={{ background: 'var(--due)' }} />More than today’s {d.staff}</span>
+            <span>Weekend muted: far less work</span>
+          </div>
           <SvgBars spec={d.chart} />
+          <p className="wi-sum num">{d.sum}</p>
           <details className="others" style={{ marginTop: 10 }}><summary>View as table</summary>
-            <div className="tbl-wrap" style={{ marginTop: 8 }}><table><thead><tr><th>Day</th><th className="r">Lines today</th><th className="r">{d.linesHead}</th><th className="r">People</th><th className="r">vs 20</th></tr></thead>
-              <tbody>{d.table.map((r: any) => <tr key={r.day}><td>{r.day}</td><td className="r num">{r.lines}</td><td className="r num">{r.linesX}</td><td className="r num"><b>{r.people}</b></td><td className="r num" style={{ color: r.over ? 'var(--due)' : 'inherit' }}>{r.delta}</td></tr>)}</tbody></table></div></details>
+            <div className="tbl-wrap" style={{ marginTop: 8 }}><table><thead><tr><th>Day</th><th className="r">Lines today</th><th className="r">{d.linesHead}</th><th className="r">People today’s volume</th><th className="r">{d.peopleHead}</th><th>vs {d.staff}</th></tr></thead>
+              <tbody>{d.table.map((r: any) => <tr key={r.day} className={r.weekend ? 'wkend' : ''}><td>{r.day}</td><td className="r num">{r.lines}</td><td className="r num">{r.linesX}</td><td className="r num">{r.people0}</td><td className="r num"><b>{r.people}</b></td><td style={{ color: r.over && !r.weekend ? 'var(--due)' : 'inherit' }}>{r.gap}</td></tr>)}</tbody></table></div></details>
         </section>
       </div>
-      <section className="panel"><h2>How it is worked out</h2><p className="muted" style={{ margin: 0 }}>People needed = lines that day × (1 + change) ÷ lines per person, rounded up. Lines per person comes from this week: average lines a day ÷ 20 people. Two of our assumptions, to confirm with the client: the 20 people cover inbound and outbound together, and each person handles the same number of lines however busy it gets. A prototype on one week of data.</p></section>
+      <section className="panel"><h2>How it is worked out</h2><p className="muted" style={{ margin: 0 }}>People needed = lines that day × (1 + change) ÷ lines per person, rounded up. Lines per person = this week’s average lines a day ÷ today’s 20 people, on weekdays unless Settings says all 7 days, so at 0% a typical weekday needs today’s 20. Assumptions to confirm with the client: the 20 people cover inbound and outbound together, each person handles the same number of lines however busy it gets, and the cost per extra person-day. A prototype on one week of data.</p></section>
     </>
   );
 }

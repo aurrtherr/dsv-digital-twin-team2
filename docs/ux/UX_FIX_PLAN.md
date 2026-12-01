@@ -305,6 +305,14 @@ Success criteria.
 - At 0% the page no longer shows a "+4 vs today" without saying where it comes from.
 - In the re-test, at least 4 of 5 people can say how many people +20% needs, without help, within 15 s.
 
+**Redesign (1 Dec, "Clearer what-if").** Bugs found after the first version: the % box dropped the minus sign ("-20" became "020" = +20%), and after typing a value the chart, headline and table could disagree. Now every control sends its value to the backend, which parses and clamps it (-30 to +60), and the whole page shows that one answer. The page opens at 0%, or at the last value this user chose (kept in the browser). The headline, bullets and chart title became one sentence that holds the % box: "If volume goes [ +20 ]%, you need 24 people on a typical weekday: 4 more than today's 20. Busiest day: Tue, 31." The chart shows people needed at 0% (faint) and with the change (solid) for each day, with a dashed line at today's 20 and "short X" / "spare X" under each weekday; under it, the busiest day's sum ("Tue: 18,419 lines ÷ 603 per person = 31 people"). Details: the range if people work 10% faster or slower, and the extra cost a day.
+
+**Assumptions to confirm with DSV.**
+
+- **Lines per person come from weekdays.** Average inbound + outbound lines on Mon–Fri ÷ today's 20 people (603 lines per person a day), so at 0% a typical weekday needs exactly today's 20. Settings "Base productivity on" can switch to all 7 days (505 lines per person; 0% then reads 24 on a typical weekday, as before). Changed number: at +20%, a typical weekday needs 24 (was 29), range 22–27 (was 27–32), busiest day 31 (was 37).
+- **The manager Dashboard's "People needed today"** uses the same lines per person and the same Settings choice, so it matches the What-if at 0% for that day.
+- **Cost per extra person-day** is S$92 (the old placeholder: S$2,200 a month, 44 h a week, 8 h a day), set on Settings. A monthly wage saved by the old version is converted once (÷ 23.83 working days a month, as the old cost did) and the old setting removed. Basic pay only; CPF, overtime and temp premiums are not included.
+
 ## Fix 8: One status vocabulary everywhere
 
 **Problem.** The app uses at least nine status words for overlapping ideas: Act now, Watch, On track, To review, For context, Exact link on tiles; Overdue, Due soon, Prevent on cards. Users must learn each one, and the same colour means different words on different screens.
@@ -448,6 +456,7 @@ Run the Step 0 test again with 3–5 new people (not the same ones; they would r
 | "What is this screen for?" correct | n/a | / 9 | at least 7 of 9 |
 | Dashboard 3-second test (Fix 5) | n/a | / 5 | at least 4 of 5 |
 | What-if answer found in 15 s (Fix 7) | missed (P3) | / 5 | at least 4 of 5 |
+| What-if: how many extra people on Tuesday if volume grows 20%? (Fix 7) | n/a | / 5 | under 10 s |
 | Replay described as jumping or slow | yes (P2) |  | nobody |
 
 **Success criteria for the whole plan:** every target in the table is met. Any target that is missed points back to its fix; note it as a next step in the presentation rather than hiding it.

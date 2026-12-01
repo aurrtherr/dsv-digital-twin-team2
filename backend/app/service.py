@@ -11,7 +11,7 @@ from typing import Any
 from .dataset import T0, T1, get_dataset
 from .engine import ASSIGN, ROLES, Ctx, all_cards, rules, same_before, snapshot, task_status, todo
 from .fmt import day_label, day_of, fmt, hhmm, when
-from .state import CFG_DEF, CFG_META, get_store, new_id
+from .state import CFG_CHOICES, CFG_DEF, CFG_META, get_store, new_id
 from .screens import (TL_NEXT, TL_PAST, VIEWS, asn_detail, lookup, order_detail, timeline, tl_window, whatif)
 
 NAV_GROUPS = [
@@ -96,8 +96,10 @@ def get_lookup(q: str) -> dict:
     return lookup(make_ctx(T0, None, "out"), q)
 
 
-def get_whatif(wi: int) -> dict:
-    return whatif(make_ctx(T0, None, "out"), max(-30, min(60, int(wi))))
+def get_whatif(wi: int | str = 0, prev: int = 0) -> dict:
+    """wi as typed, dragged or clicked; text with no number keeps prev (UX fix 7)."""
+    from .screens.whatif import parse_wi
+    return whatif(make_ctx(T0, None, "out"), parse_wi(wi, prev))
 
 
 # ---------------------------------------------------------------- actions
@@ -319,8 +321,8 @@ def save_cfg(t: int, role: str, values: dict) -> dict:
         except (TypeError, ValueError):
             raise ActionError(f"{lab}: enter {mn}–{mx}")
         v = int(v) if v.is_integer() else v
-        if not (mn <= v <= mx):
-            raise ActionError(f"{lab}: enter {mn}–{mx}")
+        if not (mn <= v <= mx) or (k in CFG_CHOICES and v not in [c[0] for c in CFG_CHOICES[k]]):
+            raise ActionError(f"{lab}: enter {mn}–{mx}" if k not in CFG_CHOICES else f"{lab}: pick one of the choices")
         if v != ctx.store.cfg[k]:
             ch.append(f"{lab} {ctx.store.cfg[k]} → {v}")
             new[k] = v
