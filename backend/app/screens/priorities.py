@@ -12,7 +12,7 @@ from __future__ import annotations
 from ..engine import all_cards, Ctx, DQ_WAIT, kpi_fns, project, ROLES, Snap, snapshot, WEEK
 from ..fmt import day_of, dkey, fmt, hhmm, js_num, to_fixed, when
 from .atrisk import v_atrisk
-from .common import card_view
+from .common import card_view, urgency
 
 GOALS = {
     "out": "Hand over today’s orders on their planned day",
@@ -171,7 +171,7 @@ def v_priorities(ctx: Ctx, snap: Snap, p: dict) -> dict:
     cards = [c for c in all_cards(ctx, snap) if c["owner"] == role or c.get("proposer") == role]
     if ctx.mode == "next":   # Projection: only the cards that would have fired by then
         cards = [c for c in cards if c.get("tier") != "prevent" or c["trig"] <= ctx.at]
-    cards = sorted(cards, key=lambda c: (-len(c["ids"]), c.get("trig") or 0))
+    cards = sorted(cards, key=urgency)
     views = [(c, card_view(ctx, c, snap)) for c in cards]
     wait = [v for c, v in views if v["controls"]["kind"] in ("waitPropose", "viewOnly")]
     soon = [v for c, v in views if v not in wait and c.get("tier") == "prevent"]
@@ -196,7 +196,7 @@ def v_priorities(ctx: Ctx, snap: Snap, p: dict) -> dict:
     ]
     return {
         "title": f"Priorities · {ROLES[role]['name']}",
-        "sub": "What needs you now, biggest first. Approved cards move to Tasks.",
+        "sub": "What needs you now, most urgent first. Approved cards move to Tasks.",
         "goal": goal_bar(ctx, snap), "groups": groups, "packing": packing,
         "onTrack": {"n": len(on_track), "rows": on_track,
                     "text": f"On track: {len(on_track)} check{'s' if len(on_track) != 1 else ''} need{'s' if len(on_track) == 1 else ''} nothing from you"},
