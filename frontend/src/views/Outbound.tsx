@@ -1,5 +1,4 @@
 import { useApp } from '../ctx';
-import { KpiGrid } from '../components/Kpi';
 import { PageCardsView } from '../components/Card';
 import { HBarsView, LateChip, Rich } from '../components/common';
 import { LookupForm, OrderTable, ProjPanelView } from '../components/OrderTable';
@@ -16,16 +15,9 @@ export default function Outbound() {
       <div className="head"><div><h1>Outbound</h1><p className="sub"><Rich r={d.lead} /> Open any order to see its lines and cartons.</p></div>
         <div className="chips"><LateChip /><LookupForm /></div></div>
       <ProjPanelView p={d.proj} />
-      <KpiGrid ks={d.kpis} />
       <div className="grid2">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
-          <section className="panel"><h2>{d.total} open orders at {d.hh}</h2>
-            <div style={{ display: 'flex', height: 22, borderRadius: 6, overflow: 'hidden', gap: 2 }}>
-              {d.seg.map((x: any, i: number) => (x[1] ? <span key={i} title={`${x[0]}: ${x[3]}`} style={{ flex: x[1], background: x[2] }} /> : null))}
-            </div>
-            <div className="legend" style={{ marginTop: 10 }}>{d.seg.map((x: any, i: number) => <span key={i}><i style={{ background: x[2] }} />{x[0]} <b className="num" style={{ color: 'var(--ink)' }}>{x[3]}</b></span>)}</div>
-          </section>
-          <section className="panel"><h2>How long the overdue orders have waited</h2><p className="sec-sub"><Rich r={d.age.sub} /></p><HBarsView h={d.age.bars} /></section>
+          {/* UX fix 9: the screen's question is "which orders are stuck, and where?", so the grouped list leads */}
           <section className="panel">
             <div className="head" style={{ alignItems: 'center', marginBottom: 6 }}><h2 style={{ margin: 0 }}>Where the overdue orders sit</h2>
               <div className="chips" role="group" aria-label="Group by">
@@ -46,6 +38,13 @@ export default function Outbound() {
             </table></div>
             <p className="muted small" style={{ margin: '10px 0 0' }}>{d.groupsNote}</p>
           </section>
+          <section className="panel"><h2>{d.total} open orders at {d.hh}</h2>
+            <div style={{ display: 'flex', height: 22, borderRadius: 6, overflow: 'hidden', gap: 2 }}>
+              {d.seg.map((x: any, i: number) => (x[1] ? <span key={i} title={`${x[0]}: ${x[3]}`} style={{ flex: x[1], background: x[2] }} /> : null))}
+            </div>
+            <div className="legend" style={{ marginTop: 10 }}>{d.seg.map((x: any, i: number) => <span key={i}><i style={{ background: x[2] }} />{x[0]} <b className="num" style={{ color: 'var(--ink)' }}>{x[3]}</b></span>)}</div>
+          </section>
+          <section className="panel"><h2>How long the overdue orders have waited</h2><p className="sec-sub"><Rich r={d.age.sub} /></p><HBarsView h={d.age.bars} /></section>
           <section className="panel"><h2>Overdue orders by forwarder and country</h2>
             {d.matrix ? (
               <>

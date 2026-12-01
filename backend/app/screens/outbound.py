@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..engine import Ctx, group_by, Snap, task_status
 from ..fmt import fmt, hhmm, pct, to_fixed
-from .common import hbars, order_table, page_cards, page_kpis, proj_panel, R
+from .common import hbars, order_table, page_cards, proj_panel, R
 
 
 # I7: forwarder × country matrix of overdue orders (open and past their planned day)
@@ -81,7 +81,7 @@ def v_outbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
     old = b[2][1] + b[3][1]
     cap = int(p.get("obCap") or 15)
     return {
-        "lead": lead, "proj": proj_panel(ctx, snap, "outbound"), "kpis": page_kpis(ctx, snap, ["past", "notPacked", "topGroup", "onTime"], "outbound"),
+        "lead": lead, "proj": proj_panel(ctx, snap, "outbound"),   # UX fix 9: no tiles here (they repeated Home); the grouped list leads
         "total": fmt(len(snap.open)), "hh": hhmm(t), "seg": [[s[0], s[1], s[2], fmt(s[1])] for s in seg],
         "age": {"sub": R(f"Days past their planned day, at {hhmm(t)}. ", *((fmt(old), True), " have waited 3 days or more: chase these first.") if old else ("None has waited more than 2 days.",)),
                 "bars": hbars(b, max([x[1] for x in b] + [1]))},
