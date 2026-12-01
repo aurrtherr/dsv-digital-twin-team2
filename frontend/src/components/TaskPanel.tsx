@@ -42,7 +42,7 @@ export function TaskPanel({ row, onClose }: { row: any; onClose: () => void }) {
         <dl className="kv tp-text">
           {row.why && <><dt>Why</dt><dd>{row.why}</dd></>}
           {row.doer && <><dt>Who does it</dt><dd>{row.doer}</dd></>}
-          {row.done && <><dt>Twin checks</dt><dd>{row.done}</dd></>}
+          {row.confirm && <><dt>We’ll confirm when</dt><dd>{row.confirm}</dd></>}
           {row.note && <><dt>Note</dt><dd>{row.note}</dd></>}
           {row.link && <><dt>Linked</dt><dd><button type="button" className="lnk" onClick={() => (row.link.kind === 'order' ? openOrder(row.link.i) : openAsn(row.link.i))}>{row.link.kind === 'order' ? 'Order' : 'ASN'} {row.link.label}</button></dd></>}
         </dl>

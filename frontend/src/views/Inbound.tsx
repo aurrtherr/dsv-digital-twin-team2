@@ -1,7 +1,7 @@
 import { useApp } from '../ctx';
 import { KpiGrid } from '../components/Kpi';
 import { PageCardsView } from '../components/Card';
-import { HBarsView, Rich, Status } from '../components/common';
+import { HBarsView, JOB, Rich, Status, Term } from '../components/common';
 import { LookupForm, ProjPanelView } from '../components/OrderTable';
 import { useState } from 'react';
 
@@ -71,7 +71,7 @@ export default function Inbound() {
   const d = frame.data;
   return (
     <>
-      <div className="head"><div><h1>Inbound</h1><p className="sub"><Rich r={d.lead} /> Open an ASN to compare expected and received per line.</p></div><div className="chips"><LookupForm /></div></div>
+      <div className="head"><div><h1>Inbound</h1><p className="sub"><b>{JOB.inbound}</b> <Rich r={d.lead} /> Open an ASN to compare expected and received per line.</p></div><div className="chips"><LookupForm /></div></div>
       <ProjPanelView p={d.proj} />
       <div className="grid2">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
@@ -79,7 +79,7 @@ export default function Inbound() {
             <p className="sec-sub">Most overdue first, against the usual time for that delivery type. Data issues go last.</p>
             {d.rows.length ? (
               <>
-                <div className="tbl-wrap"><table><thead><tr><th>ASN</th><th>Type</th><th>Waited vs usual <span className="muted small">(line = usual)</span></th><th>Status</th></tr></thead>
+                <div className="tbl-wrap"><table><thead><tr><th><Term w="ASN" /></th><th>Type</th><th>Waited vs usual <span className="muted small">(line = usual)</span></th><th>Status</th></tr></thead>
                   <tbody>{d.rows.slice(0, 10).map((r: any) => <Row key={r.i} r={r} />)}</tbody></table></div>
                 {d.rows.length > 10 && <details className="others" style={{ marginTop: 12 }}><summary>Show {d.rows.length - 10} more</summary>
                   <div className="tbl-wrap"><table><tbody>{d.rows.slice(10).map((r: any) => <Row key={r.i} r={r} />)}</tbody></table></div></details>}

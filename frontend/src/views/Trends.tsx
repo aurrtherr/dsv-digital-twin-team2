@@ -1,6 +1,6 @@
 import { useApp } from '../ctx';
 import { PageCardsView } from '../components/Card';
-import { Empty, HBarsView, LateChip, Rich, Status } from '../components/common';
+import { Empty, HBarsView, JOB, LateChip, Rich, Status } from '../components/common';
 import { SvgBars } from '../components/charts';
 
 export default function Trends() {
@@ -8,7 +8,7 @@ export default function Trends() {
   const d = frame.data, a = d.accuracy;
   return (
     <>
-      <div className="head"><div><h1>Trends</h1><p className="sub"><Rich r={d.sub} /></p></div>
+      <div className="head"><div><h1>Trends</h1><p className="sub"><b>{JOB.trends}</b> <Rich r={d.sub} /></p></div>
         <div className="chips"><LateChip /><button type="button" className="btn sm" aria-pressed={ui.trWk} onClick={() => set({ trWk: !ui.trWk })}>{ui.trWk ? 'Hide' : 'Show'} weekend</button></div></div>
       <div className="kpis">{d.stats.map((s: any, i: number) => (
         <div key={i} className={`kpi st-${s.st}`}><div className="khead"><span className="lab">{s.lab}</span><Status s={s.st}>{s.word}</Status></div>

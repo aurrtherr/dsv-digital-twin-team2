@@ -1,6 +1,6 @@
 import { useApp } from '../ctx';
 import { PageCardsView } from '../components/Card';
-import { HBarsView, LateChip, Rich } from '../components/common';
+import { HBarsView, JOB, LateChip, Rich, Term } from '../components/common';
 import { LookupForm, OrderTable, ProjPanelView } from '../components/OrderTable';
 
 // I7: compact cells so the matrix fits the column
@@ -12,7 +12,7 @@ export default function Outbound() {
   const tabs: [string, string][] = [['lane', 'Country · forwarder'], ['fwd', 'Forwarder'], ['ctry', 'Country']];
   return (
     <>
-      <div className="head"><div><h1>Outbound</h1><p className="sub"><Rich r={d.lead} /> Open any order to see its lines and cartons.</p></div>
+      <div className="head"><div><h1>Outbound</h1><p className="sub"><b>{JOB.outbound}</b> <Rich r={d.lead} /> Open any order to see its lines and cartons.</p></div>
         <div className="chips"><LateChip /><LookupForm /></div></div>
       <ProjPanelView p={d.proj} />
       <div className="grid2">
@@ -25,7 +25,7 @@ export default function Outbound() {
               </div></div>
             <p className="sec-sub">Sorted by orders past their planned day. Pick a row to see its orders.</p>
             <div className="tbl-wrap"><table>
-              <thead><tr><th>{d.groupHead}</th><th style={{ width: '34%' }}>Past planned day</th><th className="r">Due today</th><th className="r">Not packed</th></tr></thead>
+              <thead><tr><th>{d.groupHead}</th><th style={{ width: '34%' }}>Past <Term w="Planned day">planned day</Term></th><th className="r">Due today</th><th className="r">Not packed</th></tr></thead>
               <tbody>{d.rows.map((r: any) => (
                 <tr key={r.k} style={r.sel ? { background: 'var(--accent-soft)' } : undefined}>
                   <td><button type="button" className="lnk" aria-pressed={r.sel} onClick={() => set({ obSel: r.k, obCap: 15 })}>{r.lab}</button>{r.tk && <> <span className="tag st-info">{r.tk} task open</span></>}</td>

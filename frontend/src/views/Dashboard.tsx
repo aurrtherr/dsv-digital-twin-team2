@@ -1,6 +1,6 @@
 import { useApp } from '../ctx';
 import { BulletGraph, FlowChart } from '../components/charts';
-import { Status } from '../components/common';
+import { JOB, Status } from '../components/common';
 import type { Dashboard as D } from '../types';
 
 // Home · Dashboard (UX fix 5): one screen per role for looking, not acting. KPI strip, main chart, where it is stuck,
@@ -19,7 +19,7 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
   const chartH = big ? Math.max(200, Math.min(440, window.innerHeight - 650)) : 196;
   return (
     <div className={`dash${big ? ' big' : ''}`}>
-      <div className="dash-head"><h1>{d.title}</h1><span className="muted small">{d.at}{big ? '' : ' · Click any part for its detail'}</span>
+      <div className="dash-head"><h1>{d.title}</h1><span className="muted small"><b>{JOB.dashboard}</b> {d.at}{big ? '' : ' · Click any part for its detail'}</span>
         {!big && displayNow && <button type="button" className="btn sm dash-disp" onClick={displayNow}>Display mode</button>}</div>
 
       <div className="dash-kpis">

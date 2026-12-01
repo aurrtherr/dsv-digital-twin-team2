@@ -11,7 +11,7 @@ function Recs({ r }: { r: any }) {
   if (r.kind === 'next') return (
     <>
       <p className="sec-sub">Coming up before {r.atWhen} if nothing changes. Act on them in Now.</p>
-      <div className="cards">{r.cards.length ? r.cards.map((c: Card) => <RuleCard key={c.key} c={c} />) : <div className="empty">Nothing predictable fires for you before {r.atHH}.</div>}</div>
+      <div className="cards">{r.cards.length ? r.cards.map((c: Card) => <RuleCard key={c.key} c={c} />) : <div className="empty">Nothing predictable comes up for you before {r.atHH}.</div>}</div>
     </>
   );
   if (r.kind === 'empty') return (
@@ -82,7 +82,7 @@ export default function Shift() {
           </div></section>
       )}
       <div className="grid2">
-        <section className="panel"><h2>Recommendations for you <span className="muted small">({d.nMine})</span></h2>
+        <section className="panel"><h2>Your priorities <span className="muted small">({d.nMine})</span></h2>
           <Recs r={d.recs} />
           {d.others.length > 0 && (
             <details className="others" open={ui.othersOpen} onToggle={e => set({ othersOpen: (e.currentTarget as HTMLDetailsElement).open })}>

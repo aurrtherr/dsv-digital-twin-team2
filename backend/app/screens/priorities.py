@@ -196,7 +196,7 @@ def v_priorities(ctx: Ctx, snap: Snap, p: dict) -> dict:
     ]
     return {
         "title": f"Priorities · {ROLES[role]['name']}",
-        "sub": "What needs you now, most urgent first. Approved cards move to Tasks.",
+        "sub": "Most urgent first. Approved cards move to Tasks.",   # after the screen’s job (UX fix 10); order by urgency (I15)
         "goal": goal_bar(ctx, snap), "groups": groups, "packing": packing,
         "onTrack": {"n": len(on_track), "rows": on_track,
                     "text": f"On track: {len(on_track)} check{'s' if len(on_track) != 1 else ''} need{'s' if len(on_track) == 1 else ''} nothing from you"},

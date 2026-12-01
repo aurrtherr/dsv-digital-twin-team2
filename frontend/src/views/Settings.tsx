@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { clampFont, FONT_SCALE, useApp } from '../ctx';
 import { IDLE_CHOICES } from '../components/DisplayMode';
-import { CheckMenu } from '../components/common';
+import { CheckMenu, JOB } from '../components/common';
 
 type TeamRow = { rule: string; lab: string; def: string[]; defText: string; now: string[]; nowText: string; changed: boolean };
 
@@ -10,7 +10,7 @@ export default function Settings() {
   const d = frame.data;
   return (
     <>
-      <div className="head"><div><h1>Settings</h1><p className="sub">How the app looks for you, the alert limits, and who each rule’s tasks go to.</p></div></div>
+      <div className="head"><div><h1>Settings</h1><p className="sub"><b>{JOB.settings}</b></p></div></div>
       <DisplayPanel />
       <section className="panel">
         <h2>Alert limits</h2>
