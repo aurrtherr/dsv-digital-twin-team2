@@ -2,11 +2,11 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useState } from 'react';
 import type { Card, OtherRow, PageCards, PropView, TaskView } from '../types';
 import { useApp } from '../ctx';
-import { StatusIcon, Tag, type StatusName } from './common';
+import { Status, StatusIcon, Tag } from './common';
 
 // UX fix 3: a collapsed card is four lines (status icon + title, one line of reason, the recommended action, then the
 // meta line with the buttons). "Details" opens the full text and every other fact.
-const SEV_ICON: Record<string, StatusName> = { late: 'action', due: 'warn', dq: 'low-confidence' };
+// UX fix 8: a card's state (act / soon) comes from the backend (card_view "state")
 
 export function RuleCard({ c }: { c: Card }) {
   const { approve, dismiss, propose } = useApp();
@@ -28,12 +28,12 @@ export function RuleCard({ c }: { c: Card }) {
   }
   const id = `cd-${c.key.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
   return (
-    <article data-rule={c.rule} className={`card sev-${c.sev} ${c.early ? 'tier-prevent' : ''} ${c.mine ? '' : 'other'} ${open ? 'open' : ''}`}>
-      <h3 className="card-title" title={c.title}><StatusIcon s={c.early ? 'warn' : SEV_ICON[c.sev] ?? 'warn'} /><span>{c.title}</span></h3>
+    <article data-rule={c.rule} className={`card st-${c.state} ${c.early ? 'early' : ''} ${c.mine ? '' : 'other'} ${open ? 'open' : ''}`}>
+      <h3 className="card-title" title={c.title}><StatusIcon s={c.state === 'act' ? 'action' : 'warn'} /><span>{c.title}</span></h3>
       <p className="card-reason">{open ? c.why : c.reason}</p>
       <div className="act"><b>Recommended:</b> {c.action}</div>
       <div className="card-foot">
-        <span className="card-meta">{c.statusWord} · {c.rule}{c.affects ? ` · ${c.affects}` : ''} · Twin confirms: {c.done}</span>
+        <span className="card-meta"><span className={`st-${c.state} st-word`}>{c.statusWord}</span> · {c.rule}{c.affects ? ` · ${c.affects}` : ''} · Twin confirms: {c.done}</span>
         <div className="btns">{btns}
           <button type="button" className="lnk" aria-expanded={open} aria-controls={id} onClick={() => setOpen(o => !o)}>{open ? 'Less' : 'Details'}</button></div>
       </div>
@@ -55,7 +55,7 @@ export function OtherList({ rows, full, style }: { rows: OtherRow[]; full?: bool
     <div className="olist" style={style}>
       {rows.map((c, i) => (
         <div className="orow" key={i}>
-          <span className="rid">{c.rule}</span><span className={`sev ${c.sevCls}`}>{c.sevLab}</span>
+          <span className="rid">{c.rule}</span><Status s={c.sevCls}>{c.sevLab}</Status>
           <span className={full ? 'tt' : undefined}>{c.title}</span>
           <span className="muted small">{full ? c.ownerName : c.ownerShort} decides</span>
         </div>
@@ -79,7 +79,7 @@ export function TaskItem({ x }: { x: TaskView }) {
   const { tick } = useApp();
   const p = x.progress;
   return (
-    <div className={`task ${x.over ? 'is-over' : ''}`}>
+    <div className={`task ${x.over ? 'st-act' : ''}`}>
       <div className="t1"><span className="rid">{x.rule}</span><span>{x.head}</span><Tag t={x.statusTag} /><Tag t={x.dueTag} />{x.extra.map((e, i) => <Tag key={i} t={e} />)}</div>
       <div className="t2">{x.action}</div>
       <div className="muted small">{x.sub}</div>
@@ -113,7 +113,7 @@ export function PropItem({ p }: { p: PropView }) {
       <div className="t2">{p.action}</div>
       <div className="muted small">{p.title}</div>
       <div className="prop-steps">
-        {p.steps.map((s, i) => <span key={i} style={{ display: 'contents' }}>{i > 0 && '→'}<span className={s[0]}>{s[1]}</span></span>)}
+        {p.steps.map((s, i) => <span key={i} style={{ display: 'contents' }}>{i > 0 && '→'}<span className={`st-${s[0]}`}>{s[1]}</span></span>)}
       </div>
       {p.reason && <div className="muted small">Reason: {p.reason}</div>}
     </div>

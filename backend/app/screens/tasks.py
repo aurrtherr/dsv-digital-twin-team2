@@ -32,9 +32,10 @@ def activity(ctx: Ctx, t: int) -> list:
 
 
 # ---------------------------------------------------------------- Tasks page (UX fix 4)
-STATUS = {"todo": "To do", "progress": "In progress", "waitdata": "Waiting for data", "done": "Done", "over": "Overdue"}
-# Icon shown with each status word (brand status icons; "record" is the plain record icon)
-STATUS_ICON = {"todo": "pending", "progress": "low-confidence", "waitdata": "record", "done": "ok", "over": "action"}
+STATUS = {"todo": "To do", "progress": "In progress", "waitdata": "Waiting for data", "done": "Done", "over": "Act now"}
+# UX fix 8: each task status is shown in one of the four states (act / soon / ok / info): past its due time = Act now,
+# done = OK, still open = Info (the word says how far it got)
+STATE = {"todo": "info", "progress": "info", "waitdata": "info", "done": "ok", "over": "act"}
 VERB = {"shipped": "handed over", "packed": "packed", "received": "received", "linked": "linked to an order"}
 UNIT = {"orders": ("order", "orders"), "asns": ("delivery", "deliveries"), "cartons": ("carton", "cartons"),
         "days": ("day", "days"), "fwds": ("forwarder", "forwarders")}
@@ -43,7 +44,7 @@ UNIT = {"orders": ("order", "orders"), "asns": ("delivery", "deliveries"), "cart
 def status5(ctx: Ctx, x: dict, t: int) -> str:
     """Task status on the Tasks page. Rules, in order:
     Done: the twin sees it resolved in the data (manual task: every part ticked).
-    Overdue: not done and past its due time.
+    Act now (was Overdue): not done and past its due time.
     Waiting for data: every part is ticked but the data does not show the result yet (data-checked tasks only).
     In progress: some parts are ticked, or the data shows part of the result.
     To do: nothing ticked and nothing seen in the data yet."""
@@ -80,7 +81,7 @@ def _due_group(ctx: Ctx, x: dict, t: int) -> str:
     if d is None:
         return "No due time"
     if status5(ctx, x, t) == "over":
-        return "Overdue"
+        return "Act now · past due"
     if day_of(d) == day_of(t):
         return "Due today"
     return "Due later"
@@ -120,7 +121,7 @@ def task_row(ctx: Ctx, x: dict, t: int) -> dict:
     return {"id": x["id"], "title": x["action"], "sub": x["title"], "source": "Added by hand" if x["rule"] == "TASK" else x["rule"],
             "isRule": x["rule"] != "TASK", "team": team_names(x["assign"]), "assign": x["assign"],
             "due": x.get("due"), "dueText": f"Due {when(x['due'])}" if x.get("due") is not None else "No due time",
-            "status": {"st": st, "word": STATUS[st], "icon": STATUS_ICON[st]}, "progress": prog,
+            "status": {"st": st, "state": STATE[st], "word": STATUS[st]}, "progress": prog,
             "groups": {"status": STATUS[st], "due": _due_group(ctx, x, t), "team": team_names(x["assign"])},
             "why": x.get("why"), "doer": x.get("doer"), "done": x.get("done"), "note": x.get("note") or "",
             "link": {"kind": link["kind"], "i": link["i"], "label": link["label"]} if link else None,
@@ -136,7 +137,7 @@ def v_tasks(ctx: Ctx, snap: Snap, p: dict) -> dict:
     rows = {x["id"]: task_row(ctx, x, t) for x in live}
     is_done = lambda x: rows[x["id"]]["status"]["st"] == "done"
     order = {"status": [STATUS[k] for k in ("over", "todo", "progress", "waitdata", "done")],
-             "due": ["Overdue", "Due today", "Due later", "No due time"]}
+             "due": ["Act now · past due", "Due today", "Due later", "No due time"]}
 
     def grouped(ids: list[str]) -> dict:
         """For each Group by choice: [[group name, ids], …] in display order (team groups in first-seen order)."""

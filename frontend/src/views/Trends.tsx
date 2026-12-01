@@ -1,6 +1,6 @@
 import { useApp } from '../ctx';
 import { PageCardsView } from '../components/Card';
-import { Empty, HBarsView, LateChip, Rich } from '../components/common';
+import { Empty, HBarsView, LateChip, Rich, Status } from '../components/common';
 import { SvgBars } from '../components/charts';
 
 export default function Trends() {
@@ -11,7 +11,7 @@ export default function Trends() {
       <div className="head"><div><h1>Trends</h1><p className="sub"><Rich r={d.sub} /></p></div>
         <div className="chips"><LateChip /><button type="button" className="btn sm" aria-pressed={ui.trWk} onClick={() => set({ trWk: !ui.trWk })}>{ui.trWk ? 'Hide' : 'Show'} weekend</button></div></div>
       <div className="kpis">{d.stats.map((s: any, i: number) => (
-        <div key={i} className={`kpi s-${s.st}`}><div className="khead"><span className="lab">{s.lab}</span>{s.st !== 'info' && <span className={`stat ${s.st}`}>{s.icon} {s.word}</span>}</div>
+        <div key={i} className={`kpi st-${s.st}`}><div className="khead"><span className="lab">{s.lab}</span><Status s={s.st}>{s.word}</Status></div>
           <div className="krow"><span className="val">{s.val}</span></div><div className="def">{s.foot}</div></div>
       ))}</div>
       <section className="panel" style={{ marginBottom: 20 }}><h2>How good were the projections?</h2>
@@ -21,11 +21,11 @@ export default function Trends() {
           <div className="tbl-wrap"><table><thead><tr><th>Day</th><th className="r">Projected at 09:00</th><th className="r">Range</th><th className="r">Actual at midnight</th><th>Result</th></tr></thead>
             <tbody>{a.rows.map((r: any, i: number) => (
               <tr key={i}><td>{r.day}</td><td className="r num">{r.midText}</td><td className="r num">{r.rangeText}</td><td className="r num"><b>{r.actText}</b></td>
-                <td>{r.mid == null ? <span className="muted small">First day: no earlier pace, worst case only</span> : r.ok ? <span className="tag ok">Inside range</span> : <span className="tag wait">Outside · off by {r.errText}</span>}</td></tr>
+                <td>{r.mid == null ? <span className="muted small">First day: no earlier pace, worst case only</span> : r.ok ? <span className="tag st-ok">Inside range</span> : <span className="tag st-soon">Outside · off by {r.errText}</span>}</td></tr>
             ))}</tbody></table></div>
         ) : <Empty>Projections can be checked once the first midnight has passed.</Empty>}
         {a.lesson && <p style={{ margin: '10px 0 0', fontSize: 'var(--fs-sm)' }}><b>What this tells us:</b> one week of pace is not enough. Days differ a lot because pickups are lumpy: whole forwarder groups leave at once (313 HK orders with FORWARDER 013 in one go). The client’s pickup schedule would explain most of the gap; it is on our data request.</p>}
-        <p className="muted small" style={{ margin: '10px 0 0' }}>Early actions taken in Prevent: <b>{a.early}</b>{a.early > 0 && <> · {a.avoided} cleared before the rule would have fired</>}. A simple pace-based projection (Stage 1.5); a forecasting model needs 4–8 weeks of data (Stage 2).</p>
+        <p className="muted small" style={{ margin: '10px 0 0' }}>Early actions taken on Coming up cards: <b>{a.early}</b>{a.early > 0 && <> · {a.avoided} cleared before the rule would have fired</>}. A simple pace-based projection (Stage 1.5); a forecasting model needs 4–8 weeks of data (Stage 2).</p>
       </section>
       <div className="grid2">
         <section className="panel"><h2>Late rate by planned day</h2><SvgBars spec={d.lateChart} /><p className="muted small" style={{ margin: '6px 0 0' }}>{d.lateNote}</p></section>

@@ -16,7 +16,7 @@ export default function Rules() {
               <tr><td colSpan={5} style={{ background: 'var(--surface-2)', fontWeight: 600, fontSize: 'var(--fs-sm)', letterSpacing: '.02em' }}>{g.lab}</td></tr>
               {g.rules.map((r: any) => (
                 <tr key={r.id}><td><span className="rid">{r.id}</span></td><td>{r.name}</td><td className="num muted">{r.lim}</td>
-                  <td>{r.live ? <span className="tag ok">Live</span> : <span className="muted small">{r.note}</span>}</td>
+                  <td>{r.live ? <span className="tag st-ok">Live</span> : <span className="muted small">{r.note}</span>}</td>
                   <td className="r num">{r.now ? <b>{r.now}</b> : <span className="muted">–</span>}</td></tr>
               ))}
             </Fragment>

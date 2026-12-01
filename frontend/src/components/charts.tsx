@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { BarsSpec, BulletSpec, DayChart, DockChart, FlowChart as FlowSpec, GoalBar, OnTimeChart, ProjChart, WeekBars } from '../types';
 import { fmt, hhmm, when } from '../format';
 
-const colOf = (st: string) => (st === 'act' ? 'var(--late)' : st === 'watch' ? 'var(--due)' : st === 'ok' ? 'var(--ok)' : 'var(--accent)');
+const colOf = (st: string) => (st === 'act' ? 'var(--late)' : st === 'soon' ? 'var(--due)' : st === 'ok' ? 'var(--ok)' : 'var(--accent)');
 
 const Lab = ({ x, W, children, al }: { x: number; W: number; children: ReactNode; al?: string }) => (
   <span style={{ position: 'absolute', left: `${((100 * x) / W).toFixed(1)}%`, transform: `translateX(${al || '-50%'})`, whiteSpace: 'nowrap' }}>{children}</span>

@@ -1,19 +1,18 @@
 import { useApp } from '../ctx';
 import { RuleCard } from '../components/Card';
 import { BulletGraph } from '../components/charts';
-import { Empty, LateChip, Rich, StatusIcon } from '../components/common';
+import { Empty, LateChip, Rich, Status } from '../components/common';
 import { OrderTable } from '../components/OrderTable';
 import type { Card, GoalBar } from '../types';
 
 // Home · Priorities (UX fix 2): the role's goal, then what to act on, ranked by orders or deliveries affected.
-const ST_ICON = { ok: 'ok', watch: 'warn', act: 'action' } as const;
 
 function Goal({ g }: { g: GoalBar }) {
   return (
     <section className="panel goal" aria-label="Today’s goal">
       <div className="goal-head">
         <h2>{g.lab}</h2>
-        <span className={`stat ${g.st === 'info' ? 'info' : g.st}`}>{g.st !== 'info' && <StatusIcon s={ST_ICON[g.st]} />} {g.statusText}</span>
+        <Status s={g.st}>{g.statusText}</Status>
       </div>
       <BulletGraph g={g} />
       <p className="muted small goal-note">{g.note}</p>

@@ -33,10 +33,18 @@ def avg(xs):
     return sum(xs) / (len(xs) or 1)
 
 
-SEV_LAB = lambda c: ["late", "Below target"] if c["rule"].startswith("MGR") else ["late", "Overdue"] if c["sev"] == "late" else ["due", "Due soon"] if c["sev"] == "due" else ["dq", "Data check"]
+# UX fix 8: one status vocabulary. Every tile, card, task and check is one of four states
+# (the older words they replace are listed in docs/ux/UX_FIX_PLAN.md, Fix 8):
+#   act  = Act now   (a problem exists now)
+#   soon = Coming up (will become a problem today if nothing changes; also data checks to review)
+#   ok   = OK        (at or better than usual)
+#   info = Info      (context, no good or bad direction)
+# The rules that decide a status are unchanged; only the names shown are.
+STATE_WORD = {"act": "Act now", "soon": "Coming up", "ok": "OK", "info": "Info"}
+SEV_LAB = lambda c: ["act", "Act now"] if c["sev"] == "late" else ["soon", "Coming up"]   # card severity → state (late / due / dq)
 
 
-STAT = {"ok": ["✓", "On track"], "watch": ["●", "Watch"], "act": ["▲", "Act now"], "info": ["", "For context"]}
+STAT = {"ok": ["✓", "OK"], "soon": ["●", "Coming up"], "act": ["▲", "Act now"], "info": ["", "Info"]}
 
 
 ROLE_INFO = {
@@ -68,7 +76,7 @@ def card_view(ctx: Ctx, c: dict, snap: Snap) -> dict:
     done_prev = [x for x in prev if task_status(ctx, x, snap.t)["st"] == "done"]
     notes = []
     if open_prev:
-        notes.append(["wait", f"Same group already has an open task (since {when(open_prev[-1]['created'])})"])
+        notes.append(["soon", f"Same group already has an open task (since {when(open_prev[-1]['created'])})"])
     elif done_prev:
         notes.append(["info", f"Repeat · cleared before at {when(task_status(ctx, done_prev[-1], snap.t)['at'])}"])
     if prop:
@@ -78,11 +86,12 @@ def card_view(ctx: Ctx, c: dict, snap: Snap) -> dict:
     tier_tag = None
     if early:
         trig = c["trig"]
-        tier_tag = ["wait", f"Prevent · fires {'at midnight' if trig >= (snap.day + 1) * 1440 else 'at ' + hhmm(trig)} (in {in_min(num(max(0, trig - snap.t)))})"]
-    elif c.get("tier") == "review":
-        tier_tag = ["", "Review · pattern"]
+        tier_tag = ["soon", f"Coming up · {'at midnight' if trig >= (snap.day + 1) * 1440 else 'at ' + hhmm(trig)} (in {in_min(num(max(0, trig - snap.t)))})"]
     sev = SEV_LAB(c)
-    return {"key": c["key"], "rule": c["rule"], "sev": c["sev"], "sevCls": sev[0], "sevLab": sev[1], "tier": c.get("tier"),
+    if not early and c.get("tier") == "review":
+        tier_tag = [sev[0], f"{sev[1]} · weekly review"]   # keeps the card's own state (MGR review cards stay Act now)
+    state = tier_tag[0] if tier_tag else sev[0]
+    return {"key": c["key"], "rule": c["rule"], "sev": c["sev"], "state": state, "sevCls": sev[0], "sevLab": sev[1], "tier": c.get("tier"),
             "tierTag": tier_tag, "ownerName": ROLES[c["owner"]]["name"], "notes": notes, "title": c["title"], "why": c["why"],
             "action": c["action"], "doer": c["doer"], "done": c["done"], "mine": is_owner or is_prop, "controls": ctl,
             "assign": c["assign"], "trig": num(c.get("trig")) if c.get("trig") is not None else None, "nIds": len(c["ids"]),
@@ -111,20 +120,20 @@ def other_row(c: dict) -> dict:
 
 def task_view(ctx: Ctx, x: dict, t: int) -> dict:
     s = task_status(ctx, x, t)
-    tag = ("info" if s.get("out") == "self" else "ok") if s["st"] == "done" else "wait" if s["st"] == "wait" else ""
+    tag = ("info" if s.get("out") == "self" else "ok") if s["st"] == "done" else "info"
     ac = auto_closed(ctx, x, t)
     extra = []
     if s.get("late"):
-        extra.append(["late", "After the due time"])
+        extra.append(["act", "After the due time"])
     if x.get("early"):
         av = " · avoided" if s["st"] == "done" and s.get("at") is not None and s["at"] <= x["trig"] else ""
-        extra.append(["wait", f"Early action · rule would fire {when(x['trig'])}{av}"])
+        extra.append(["soon", f"Early action · rule would fire {when(x['trig'])}{av}"])
     if x.get("repeatOf") is not None:
         extra.append(["info", f"Repeat · same issue cleared {when(x['repeatOf'])}"])
     over = x.get("due") is not None and s["st"] not in ("done", "future") and t > x["due"]
     due_tag = None
     if x.get("due") is not None and s["st"] != "done":
-        due_tag = ["late", f"Overdue · was due {when(x['due'])}"] if over else ["", f"Due {when(x['due'])}"]
+        due_tag = ["act", f"Act now · was due {when(x['due'])}"] if over else ["info", f"Due {when(x['due'])}"]
     prog = None
     if s["st"] != "future":
         if x["check"] == "manual":
@@ -150,15 +159,15 @@ def task_view(ctx: Ctx, x: dict, t: int) -> dict:
 def prop_view(ctx: Ctx, p: dict, t: int) -> dict:
     s = prop_status(ctx, p, t)
     owner = ROLES[p.get("owner") or "out"]["short"].lower()
-    steps = [["okk", f"Proposed {hhmm(p['created'])}"]]
+    steps = [["ok", f"Proposed {hhmm(p['created'])}"]]
     if s["st"] == "waiting":
-        steps.append(["on", "Waiting for the " + owner])
+        steps.append(["info", "Waiting for the " + owner])
     elif s["st"] == "approved":
-        steps.append(["okk", "Approved by the " + owner])
+        steps.append(["ok", "Approved by the " + owner])
         ts = task_status(ctx, s["task"], t)
-        steps.append(["okk" if ts["st"] == "done" else "on", ts["label"]])
+        steps.append(["ok" if ts["st"] == "done" else "info", ts["label"]])
     else:
-        steps.append(["bad", "Dismissed by the " + owner])
+        steps.append(["act", "Dismissed by the " + owner])
     return {"rule": p.get("rule") or "", "action": p.get("action") or "", "title": p.get("title") or "", "steps": steps,
             "reason": s["d"]["reason"] if s["st"] == "dismissed" else None}
 
@@ -166,14 +175,14 @@ def prop_view(ctx: Ctx, p: dict, t: int) -> dict:
 # ================================================================ KPIs
 def kpi_status(ctx: Ctx, k: dict, v: float) -> str:
     if k.get("mode") == "target":
-        return "ok" if v >= k["target"] else "watch" if v >= k["target"] - 10 else "act"
+        return "ok" if v >= k["target"] else "soon" if v >= k["target"] - 10 else "act"
     if k.get("mode") == "review":
-        return "watch" if v > 0 else "ok"
+        return "soon" if v > 0 else "ok"
     if k.get("mode") == "info" or k.get("base") is None:
         return "info"
     if k.get("dir") == "up":
-        return "ok" if v >= 0.98 * k["base"] else "watch" if v >= 0.8 * k["base"] else "act"
-    return "ok" if v <= 1.02 * k["base"] else "watch" if v <= ctx.cfg["load"] * k["base"] else "act"
+        return "ok" if v >= 0.98 * k["base"] else "soon" if v >= 0.8 * k["base"] else "act"
+    return "ok" if v <= 1.02 * k["base"] else "soon" if v <= ctx.cfg["load"] * k["base"] else "act"
 
 
 def day_chart(ctx: Ctx, k: dict, snap: Snap, st: str) -> dict:
@@ -221,14 +230,12 @@ def week_bars(ctx: Ctx, k: dict) -> dict:
     return {"type": "week", "bars": bars, "refFrac": (ref / mx) if (ref is not None and mx) else None, "info": k.get("dir") == "info",
             "aria": f"{k['lab']} by day: " + ", ".join(f"{b['label']} {b['valText']}" for b in bars),
             "refLab": f"Target {js_num(k['target'])}%" if k["kind"] == "ontime" else "Week average",
-            "badLab": "Below target" if k["kind"] == "ontime" else "Over the limit"}
+            "badLab": "Act now · below target" if k["kind"] == "ontime" else "Act now · over the limit"}
 
 
 def kpi_card(ctx: Ctx, k: dict, snap: Snap, big: bool = True) -> dict:
     st = kpi_status(ctx, k, k["val"])
     ic, word = STAT[st]
-    if k.get("mode") == "review" and st == "watch":
-        word = "To review"
     f = (lambda v: to_fixed(v, 1) + "%") if k.get("pct") else (lambda v: fmt(js_round(v)))
     cmp = ""
     if k.get("mode") == "target":
@@ -363,7 +370,7 @@ def proj_kpis(ctx: Ctx, snap: Snap, T: int) -> dict:
     at = _at_label(snap, T)
     cut_t = snap.day * 1440 + cfg["cut"] * 60
 
-    def card(lab, val, foot, st="watch", chart=None, marks=None):
+    def card(lab, val, foot, st="soon", chart=None, marks=None):
         if chart is not None and marks:
             chart["marks"] = [[m[0], m[1]] for m in marks]
         return {"lab": lab, "val": val, "foot": foot, "st": st, "chart": chart}
@@ -372,14 +379,14 @@ def proj_kpis(ctx: Ctx, snap: Snap, T: int) -> dict:
         e = p["past"]
         foot = (f"Likely value; the range comes from this week’s pace on {e['days']} earlier day{'s' if e['days'] > 1 else ''}. {fmt(e['worst'])} if nothing ships."
                 if e["mid"] is not None else "If nothing ships. No earlier days yet to judge the pace.")
-        st = "act" if e["mid"] is not None and e["mid"] > len(snap.past) else "watch"
+        st = "act" if e["mid"] is not None and e["mid"] > len(snap.past) else "soon"
         return card(f"Past planned day at {at}", rng(e), foot, st, proj_series(ctx, snap, T, "past"), [[(snap.day + 1) * 1440, "Midnight"]])
 
     def due_c():
         if not p["due"]:
             return None
         return card(f"Due today, still open at {at}", rng(p["due"]), f"{fmt(p['due']['worst'])} are open now. Anything still open at midnight becomes late.",
-                    "watch", proj_series(ctx, snap, T, "due"), [[cut_t, f"Cut-off {js_num(cfg['cut'])}:00"]])
+                    "soon", proj_series(ctx, snap, T, "due"), [[cut_t, f"Cut-off {js_num(cfg['cut'])}:00"]])
 
     def ot_c():
         o = p["ontime"]
@@ -400,7 +407,7 @@ def proj_kpis(ctx: Ctx, snap: Snap, T: int) -> dict:
         n = p["notPacked"]
         foot = (f"Must be packed before the {js_num(cfg['cut'])}:00 cut-off" + (f" (in {in_min(cut_t - snap.t)})" if snap.t < cut_t else "") + ". "
                 + (f"{fmt(first - n)} packed since {hhmm(sr['t0'])}." if first > n else ""))
-        return card("Not packed, due today", {"main": fmt(n), "sub": None}, foot, "watch" if n else "ok", sr, [[cut_t, f"Cut-off {js_num(cfg['cut'])}:00"]])
+        return card("Not packed, due today", {"main": fmt(n), "sub": None}, foot, "soon" if n else "ok", sr, [[cut_t, f"Cut-off {js_num(cfg['cut'])}:00"]])
 
     def dock_c():
         D = ctx.D
@@ -410,7 +417,7 @@ def proj_kpis(ctx: Ctx, snap: Snap, T: int) -> dict:
         chart = {"type": "dock", "points": pts, "nowLab": hhmm(snap.t), "endLab": when(T)}
         return card(f"Deliveries passing usual time by {at}", {"main": fmt(n), "sub": None},
                     "Each dot is a delivery now at the dock, at the moment it goes over its usual time." if n else "None of the deliveries now at the dock goes over before then.",
-                    "watch" if n else "ok", chart)
+                    "soon" if n else "ok", chart)
 
     sets = {"out": [past_c, due_c, ot_c], "plan": [due_c if p["due"] else past_c, np_c, ot_c], "in": [dock_c, past_c],
             "mgr": [ot_c, past_c, due_c], "dq": []}

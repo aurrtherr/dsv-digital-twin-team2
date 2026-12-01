@@ -3,7 +3,7 @@
 export type Rich = [string, boolean][];
 export type Tag = [string, string]; // [css class, text]
 export type Mode = 'now' | 'past' | 'next';
-export type Status = 'ok' | 'watch' | 'act' | 'info';
+export type Status = 'ok' | 'soon' | 'act' | 'info';   // UX fix 8: OK, Coming up, Act now, Info
 
 export interface Role { name: string; short: string }
 
@@ -65,10 +65,11 @@ export interface Card {
   controls: Controls; assign: string[]; trig: number | null; nIds: number; early: boolean;
   affects?: string; when?: string;   // Priorities only (UX fix 2)
   reason: string; toText: string; statusWord: string;   // short card (UX fix 3)
+  state: string;   // UX fix 8: act or soon
 }
 // Priorities goal bar: a bullet graph; positions are 0–100 along the scale, worked out in the backend
 export interface GoalBar {
-  lab: string; unit: string; better: 'up' | 'down'; st: 'ok' | 'watch' | 'act' | 'info'; word: string; sentence: string; note: string;
+  lab: string; unit: string; better: 'up' | 'down'; st: 'ok' | 'soon' | 'act' | 'info'; word: string; sentence: string; note: string;
   now: number | null; target: number | null; proj: number | null; lo: number | null; hi: number | null;
   nowText: string; targetText: string; projText: string; scaleText: [string, string];
   statusText: string;   // "On track: heading for 76% by midnight (target 70%)" (UX fix 2b)

@@ -178,11 +178,11 @@ export function RangeDialog({ meta, tlPast, tlNext, onClose, onApply }: { meta: 
 }
 
 export function OrderDialog({ o, onClose, onTrace }: { o: OrderDetail; onClose: () => void; onTrace: (c: string) => void }) {
-  const tag = o.state === 'Past planned day' ? 'late' : o.state === 'Due today' ? 'wait' : o.state === 'Handed over' ? 'ok' : '';
+  const tag = o.state === 'Past planned day' ? 'act' : o.state === 'Due today' ? 'soon' : o.state === 'Handed over' ? 'ok' : 'info';
   return (
     <Dialog onClose={onClose} wide>
       <h3 id="dlgTitle" className="drill">Order {o.key}</h3>
-      <div className="chips"><span className={`tag ${tag}`}>{o.state}</span><span className="chip">{o.dn}</span><span className="chip">{o.lane}</span></div>
+      <div className="chips"><span className={`tag st-${tag}`}>{o.state}</span><span className="chip">{o.dn}</span><span className="chip">{o.lane}</span></div>
       <dl className="kv"><dt>Created</dt><dd className="num">{o.created}</dd><dt>Planned day</dt><dd>{o.planned}</dd><dt>Packed</dt><dd className="num">{o.packed}</dd><dt>Handed over</dt><dd className="num">{o.handed}</dd></dl>
       <div className="tbl-wrap" style={{ maxHeight: 300, overflow: 'auto' }}><table><thead><tr><th>Line</th><th>SKU</th><th className="r">Qty shipped</th><th>Carton</th></tr></thead>
         <tbody>{o.lines.map((r, i) => <tr key={i}><td className="num">{r.line}</td><td className="num">{r.sku}</td><td className="r num">{r.qty}</td>
@@ -197,8 +197,8 @@ export function AsnDialog({ a, onClose }: { a: AsnDetail; onClose: () => void })
   return (
     <Dialog onClose={onClose} wide>
       <h3 id="dlgTitle" className="drill">ASN {a.asn}{a.ref ? ' · shipment ' + a.ref : ''}</h3>
-      <div className="chips"><span className="chip">{a.type}</span>{a.hv && <span className="tag late">High value</span>}
-        {a.got ? <span className={`tag ${a.bad ? 'late' : 'ok'}`}>{a.bad ? `${a.bad} line${a.bad > 1 ? 's' : ''} differ` : 'All lines match'}</span> : <span className="tag wait">Not received yet</span>}</div>
+      <div className="chips"><span className="chip">{a.type}</span>{a.hv && <span className="tag st-info">High value</span>}
+        {a.got ? <span className={`tag ${a.bad ? 'st-act' : 'st-ok'}`}>{a.bad ? `${a.bad} line${a.bad > 1 ? 's' : ''} differ` : 'All lines match'}</span> : <span className="tag st-soon">Not received yet</span>}</div>
       <dl className="kv"><dt>Docked</dt><dd className="num">{a.docked}</dd><dt>Received</dt><dd className="num">{a.received}</dd></dl>
       <div className="tbl-wrap" style={{ maxHeight: 300, overflow: 'auto' }}><table><thead><tr><th>Line</th><th>SKU</th><th>Packing</th><th className="r">Expected</th><th className="r">Received</th><th>Match</th><th>Zone</th></tr></thead>
         <tbody>{a.lines.map((r, i) => <tr key={i}><td className="num">{r.line}</td><td className="num">{r.sku}</td><td>{r.pack}</td><td className="r num">{r.exp}</td><td className="r num">{r.rcv}</td>
