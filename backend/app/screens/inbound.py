@@ -35,6 +35,11 @@ def v_inbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
         lead = R("Nothing is waiting at the dock.")
     m = D.a_has_gr & (D.a_gr > t - 1440) & (D.a_gr <= t)
     got = sorted([int(i) for i in np.flatnonzero(m)], key=lambda i: -int(D.a_gr[i]))
+    zone = p.get("inZone") if p.get("inZone") in D.zones else None   # UX fix 5c: from the Dashboard's "Going to" step
+    if zone:
+        from .dashboard import asn_zone_qty, ZONE_LAB
+        zq = asn_zone_qty(D)[:, D.zones.index(zone)]
+        got = [i for i in got if zq[i] > 0]
     rr = sorted([[ty, sum(1 for i in got if D.a_type[i] == k)] for k, ty in enumerate(D.types)], key=lambda r: -r[1])
     rr = [r for r in rr if r[1]]
     lst = [{"i": i, "asn": D.asns[i][0], "hv": bool(D.hv[i]), "ref": D.asns[i][5] or "–", "type": D.types[D.a_type[i]],
@@ -59,6 +64,6 @@ def v_inbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
         "lead": lead, "proj": proj_panel(ctx, snap, "inbound"), "kpis": page_kpis(ctx, snap, ["dock", "dockOver", "linesIn", "stuck"], "inbound"),
         "rows": rows, "queue": queue, "queueRange": f"{when(t - 1440)} to {when(t)}", "got": fmt(len(got)),
         "byType": hbars([[f"{r[0]} · usual {js_num(D.usual[r[0]])} h", r[1]] for r in rr], max([r[1] for r in rr] + [1]), "acc"),
-        "list": lst, "cards": page_cards(ctx, snap, lambda c: c["rule"].startswith("IN") or c["rule"] == "DQ-03", "Inbound cards"),
+        "list": lst, "zone": {"k": zone, "lab": ZONE_LAB.get(zone, zone)} if zone else None, "cards": page_cards(ctx, snap, lambda c: c["rule"].startswith("IN") or c["rule"] == "DQ-03", "Inbound cards"),
         "foot": f"No shipment ref shown = DSV’s report has none for that delivery (usual for Normal deliveries). {fmt(D.dq['asns_no_dock'])} ASNs have no dock time and never show here (DQ-07).",
     }

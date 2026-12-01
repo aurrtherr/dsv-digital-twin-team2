@@ -16,7 +16,8 @@ function State({ st, word }: { st: Status; word: string }) {
 
 // big: the Display mode variant (UX fix 5b): larger numbers for reading from a few metres away, chart sized to the window
 export default function Dashboard({ big = false }: { big?: boolean }) {
-  const { frame, go, displayNow } = useApp();
+  const { frame, go, set, displayNow } = useApp();
+  const toZone = (z: string) => { set({ inZone: z }); go('inbound'); };   // Inbound, received list filtered to that zone
   const d = frame.data as D;
   const c = d.chart, s = d.stuck;
   const chartH = big ? Math.max(200, Math.min(440, window.innerHeight - 650)) : 196;
@@ -71,7 +72,26 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
         <section className="panel dpanel">
           <div className="dp-head"><h2>Pipeline</h2><span className="muted small">Today so far, against the usual by this hour</span></div>
           <ol className="pipe">
-            {d.pipe.map((p, i) => (
+            {d.pipe.map((p, i) => p.kind === 'zones' ? (
+              <li key={i} className="zli">
+                <div className="pstage zstage" title={p.def}>
+                  <span className="ps-lab">{p.lab}</span>
+                  {p.segs && p.segs.length > 0 ? <>
+                    <span className="zbar" role="group" aria-label={`${p.lab}: ${p.segs.map(s => `${s.lab} ${s.pctText}`).join(', ')}`}>
+                      {p.segs.map(s => (
+                        <button type="button" key={s.k} className={`zseg z-${s.k === '?' ? 'none' : s.k}`} style={{ width: `${Math.max(s.pct, 1.5)}%` }}
+                          onClick={() => toZone(s.k)} aria-label={`${s.lab} ${s.pctText}: open Inbound for this zone`} title={`${s.lab} ${s.pctText}`} />
+                      ))}
+                    </span>
+                    <span className="zkey">{p.segs.map(s => (
+                      <button type="button" key={s.k} className="lnk" onClick={() => toZone(s.k)}><i className={`z-${s.k === '?' ? 'none' : s.k}`} />{s.lab} {s.pctText}</button>
+                    ))}</span>
+                  </> : <span className="ps-n num">{p.nText}</span>}
+                  <span className="ps-cmp">{p.cmp}</span>
+                  {ICON[p.st] && <State st={p.st} word={p.word} />}
+                </div>
+              </li>
+            ) : (
               <li key={i}>
                 <button type="button" className="pstage" disabled={!p.go} onClick={() => p.go && go(p.go)} title={p.def}>
                   <span className="ps-lab">{p.lab}</span>

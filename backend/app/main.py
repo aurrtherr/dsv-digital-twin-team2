@@ -41,19 +41,21 @@ def meta() -> dict:
 @app.get("/api/frame")
 def frame(t: int, role: str = "out", view: str = "shift", at: Optional[int] = None,
           obBy: Optional[str] = None, obSel: Optional[str] = None, obCap: Optional[int] = None, arSel: Optional[str] = None,
-          traceQ: Optional[str] = None, trWk: bool = False, wi: int = 20, acH: Optional[int] = None, tlPast: Optional[str] = None, tlNext: Optional[str] = None) -> dict:
+          traceQ: Optional[str] = None, trWk: bool = False, wi: int = 20, acH: Optional[int] = None, tlPast: Optional[str] = None, tlNext: Optional[str] = None,
+          inZone: Optional[str] = None) -> dict:
     params = {"obBy": obBy, "obSel": obSel, "obCap": obCap, "arSel": arSel, "traceQ": traceQ, "trWk": trWk, "wi": wi, "acH": acH,
-              "tlPast": tlPast, "tlNext": tlNext}
+              "tlPast": tlPast, "tlNext": tlNext, "inZone": inZone}
     return svc.frame(t, at, role, view, params)
 
 
 @app.get("/api/frames")
 def frames(t: int, ats: str, role: str = "out", view: str = "shift",
            obBy: Optional[str] = None, obSel: Optional[str] = None, obCap: Optional[int] = None, arSel: Optional[str] = None,
-           traceQ: Optional[str] = None, trWk: bool = False, wi: int = 20, acH: Optional[int] = None, tlPast: Optional[str] = None, tlNext: Optional[str] = None) -> dict:
+           traceQ: Optional[str] = None, trWk: bool = False, wi: int = 20, acH: Optional[int] = None, tlPast: Optional[str] = None, tlNext: Optional[str] = None,
+          inZone: Optional[str] = None) -> dict:
     """Several hours of one screen at once (ats = comma-separated times, "now" for now), for pre-loading the timeline."""
     params = {"obBy": obBy, "obSel": obSel, "obCap": obCap, "arSel": arSel, "traceQ": traceQ, "trWk": trWk, "wi": wi, "acH": acH,
-              "tlPast": tlPast, "tlNext": tlNext}
+              "tlPast": tlPast, "tlNext": tlNext, "inZone": inZone}
     try:
         return svc.frames(t, svc.parse_ats(ats), role, view, params)
     except ValueError as e:

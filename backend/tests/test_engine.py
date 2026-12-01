@@ -297,3 +297,22 @@ def test_frames_route_matches_single_frames(store, monkeypatch):
     from fastapi.testclient import TestClient
     r = TestClient(main.app).get("/api/frames", params={"t": FRI_0900, "ats": f"{FRI_0900 - 60},now", "role": "in", "view": "dashboard"})
     assert r.status_code == 200 and [f["at"] for f in r.json()["frames"]] == [FRI_0900 - 60, None]
+
+
+def test_putaway_zone_shares_add_up_and_filter_inbound(store, monkeypatch):
+    """UX fix 5c: the inbound Dashboard's "Going to (putaway zone)" step; zone shares add up to 100%, and clicking a
+    zone filters the Inbound screen's received list to deliveries going to that zone."""
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    from app.screens.dashboard import ratio_text, zone_shares, _received_today
+    from app.dataset import get_dataset
+    D = get_dataset()
+    for T in (FRI_0900, 17 * 1440 + 180, 18 * 1440 + 900):
+        sh = zone_shares(D, _received_today(D, snapshot(T)))
+        assert sh and abs(sum(sh.values()) - 100) < 1e-6, T
+        st = next(p for p in svc.frame(T, None, "in", "dashboard", {})["data"]["pipe"] if p.get("kind") == "zones")
+        assert st["lab"] == "Going to (putaway zone)" and abs(sum(s["pct"] for s in st["segs"]) - 100) < 0.5
+        assert st["cmp"].startswith("Non-AS today") and (st["st"] in ("ok", "info") or st["word"] in ("Above usual", "Below usual"))
+    full = svc.frame(FRI_0900, None, "in", "inbound", {})["data"]
+    seq = svc.frame(FRI_0900, None, "in", "inbound", {"inZone": "SEQ"})["data"]
+    assert full["zone"] is None and seq["zone"] == {"k": "SEQ", "lab": "SEQ"} and len(seq["list"]) <= len(full["list"])
+    assert ratio_text(1.04) == "1.04" and ratio_text(1.5) == "1.5" and ratio_text(0.97) == "0.97"

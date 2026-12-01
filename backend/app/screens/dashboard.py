@@ -16,6 +16,8 @@ from __future__ import annotations
 import math
 from statistics import median
 
+import numpy as np
+
 from ..engine import Ctx, DQ_WAIT, group_by, kpi_fns, on_time, project, prop_status, ROLES, Snap, snapshot, WEEK
 from ..fmt import day_n, day_of, dkey, fmt, hhmm, js_num, js_round, to_fixed, when
 from .common import avg, kpi_card, role_kpis
@@ -111,12 +113,20 @@ def _at(snap: Snap, T: int) -> str:
     return "24:00" if T == (snap.day + 1) * 1440 else hhmm(T) if day_of(T) == snap.day else when(T)
 
 
+def ratio_text(v: float, limit: float = 1.0) -> str:
+    """A ratio shown next to a status word (UX fix 5c): one decimal, but two when it would round to the limit,
+    so a flagged 1.04× never reads as exactly usual ("1.0×")."""
+    return to_fixed(v, 2) if to_fixed(v, 1) == to_fixed(limit, 1) else to_fixed(v, 1)
+
+
 def _bars(rows: list[tuple[str, float, str]], limit: float | None, limit_lab: str, title: str, unit: str, go: str,
-          worse: str = "act", empty: str = "Nothing stuck") -> dict:
-    """Ranked horizontal bars; a bar is coloured only when its value is over the limit."""
+          worse: str = "act", empty: str = "Nothing stuck", strict: bool = False) -> dict:
+    """Ranked horizontal bars; a bar is coloured only when its value is over the limit
+    (strict: only above it, as for waits, where exactly the usual time is not over)."""
     rows = sorted(rows, key=lambda r: -r[1])[:5]
     mx = max([r[1] for r in rows] + [limit or 0, 1]) * 1.08
-    out = [{"nm": nm, "n": v, "nText": txt, "frac": v / mx, "over": limit is not None and v >= limit, "st": worse if (limit is not None and v >= limit) else None}
+    over = lambda v: limit is not None and (v > limit if strict else v >= limit)
+    out = [{"nm": nm, "n": v, "nText": txt, "frac": v / mx, "over": over(v), "st": worse if over(v) else None}
            for nm, v, txt in rows]
     n_over = sum(1 for r in out if r["over"])
     return {"title": title, "unit": unit, "rows": out, "limitFrac": (limit / mx) if limit is not None else None, "limitLab": limit_lab,
@@ -130,6 +140,70 @@ def _stage(lab: str, v: float, base: float | None, defn: str, go: str | None, wo
         st = _over_status(v, base, ctx)
     return {"lab": lab, "n": v, "nText": fmt(js_round(v)), "cmp": _cmp(v, base) if base is not None else "No usual level",
             "bullet": _bullet(v, base), "st": st, "word": ST_WORD[st], "def": defn, "go": go}
+
+
+# ---------------------------------------------------------------- putaway zones (UX fix 5c)
+ZONE_ORDER = ["AS", "HBS", "SEQ", "?"]          # "?" = Putaway Zone left blank in DSV's report
+ZONE_LAB = {"AS": "AS", "HBS": "HBS", "SEQ": "SEQ", "?": "Not set"}
+_ZQ: dict[int, object] = {}
+
+
+def asn_zone_qty(D):
+    """Quantity received per ASN and putaway zone: array [ASN, zone index] (zone index as in D.zones).
+    From the receipt lines (ASN + Ref Line + Functional Packing, Qty Rcvd summed); the zone comes with the receipt."""
+    k = id(D)
+    if k not in _ZQ:
+        q = np.zeros((len(D.asns), len(D.zones)), dtype=float)
+        for i, L in enumerate(D.extra["AL"]):
+            for j in range(0, len(L), 6):
+                q[i, L[j + 5]] += L[j + 4]
+        _ZQ[k] = q
+    return _ZQ[k]
+
+
+def zone_shares(D, ids) -> dict:
+    """{zone: % of quantity received} over the given ASNs, in ZONE_ORDER; empty when nothing was received."""
+    q = asn_zone_qty(D)
+    tot = q[list(ids)].sum(axis=0) if len(ids) else None
+    if tot is None or tot.sum() <= 0:
+        return {}
+    s = float(tot.sum())
+    return {z: 100 * float(tot[D.zones.index(z)]) / s if z in D.zones else 0.0 for z in ZONE_ORDER}
+
+
+def _received_today(D, s: Snap) -> list[int]:
+    return [int(i) for i in np.flatnonzero(D.a_has_gr & (D.a_gr > s.day * 1440) & (D.a_gr <= s.t))]
+
+
+def zone_stage(D, snap: Snap) -> dict:
+    """Pipeline step "Going to (putaway zone)": received today by putaway zone, by quantity, against the usual by this hour.
+    Non-AS = HBS + SEQ (the zones that hold less, as in MGR-03). Coloured only when today's non-AS share is outside the
+    range of this week's other weekdays at the same hour."""
+    sh = zone_shares(D, _received_today(D, snap))
+    non_as = lambda z: z.get("HBS", 0) + z.get("SEQ", 0)
+    others = []
+    for d in WEEK:
+        if d == snap.day:
+            continue
+        z = zone_shares(D, _received_today(D, snapshot(d * 1440 + (snap.t - snap.day * 1440))))
+        if z:
+            others.append(non_as(z))
+    segs = [{"k": z, "lab": ZONE_LAB[z], "pct": round(v, 1), "pctText": "<1%" if v < 0.5 else f"{to_fixed(v, 0)}%"} for z, v in sh.items() if v > 0]
+    if not sh:
+        return {"kind": "zones", "lab": "Going to (putaway zone)", "n": None, "nText": "–", "segs": [], "cmp": "Nothing received yet today",
+                "bullet": None, "st": "info", "word": ST_WORD["info"], "go": "inbound",
+                "def": "Where today’s receipts go, by quantity received and putaway zone (from the receipt, not when putaway finished)."}
+    v = non_as(sh)
+    lo, hi = (min(others), max(others)) if others else (None, None)
+    st = "info" if lo is None else "watch" if v < lo or v > hi else "ok"
+    word = {"watch": "Above usual" if hi is not None and v > hi else "Below usual", "ok": "Within usual", "info": ST_WORD["info"]}[st]
+    cmp = f"Non-AS today {to_fixed(v, 0)}% · usual {to_fixed(avg(others), 0)}% by this hour" if others else f"Non-AS today {to_fixed(v, 0)}%"
+    if lo is not None:
+        cmp += f" (range {to_fixed(lo, 0)}–{to_fixed(hi, 0)}%)"
+    return {"kind": "zones", "lab": "Going to (putaway zone)", "n": v, "nText": f"{to_fixed(v, 0)}% non-AS", "segs": segs, "cmp": cmp,
+            "bullet": None, "st": st, "word": word, "go": "inbound",
+            "def": "Where today’s receipts go, by quantity received and putaway zone (from the receipt, not when putaway finished). "
+                   "Non-AS = HBS + SEQ. Usual = this week’s other weekdays at the same hour."}
 
 
 # ---------------------------------------------------------------- per role
@@ -198,9 +272,19 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
         wk = [int(D.a_gr[i]) - int(D.a_dock[i]) for i in range(len(D.asns)) if D.a_has_dock[i] and D.a_has_gr[i]
               and day_of(int(D.a_gr[i])) in WEEK and 0 <= int(D.a_gr[i]) - int(D.a_dock[i]) <= DQ_WAIT]
         med, med_wk = (median(w) / 60 if w else None), (median(wk) / 60 if wk else None)
+        # Same rule as the other "lower is better" KPIs (common.kpi_status): Watch above 1.02 × the week median,
+        # Over the limit above the workload limit (cfg "load", 1.25 ×). The sub-line names the threshold (UX fix 5c).
         st = "info" if med is None or med_wk is None else "ok" if med <= 1.02 * med_wk else "watch" if med <= cfg["load"] * med_wk else "act"
-        tiles.append(_tile("Dock-to-receipt time", med or 0, f"{to_fixed(med, 1)} h" if med is not None else "–", st,
-                           f"Median of the last 24 h · week median {to_fixed(med_wk, 1)} h" if med_wk is not None else "No receipts",
+        dec = 2 if med is not None and med_wk is not None and to_fixed(med, 1) == to_fixed(med_wk, 1) else 1
+        if med_wk is None:
+            sub = "No receipts"
+        elif st == "ok":
+            sub = f"Week median {to_fixed(med_wk, dec)} h · Watch above {to_fixed(1.02 * med_wk, 2)} h (+2%)"
+        elif st == "watch":
+            sub = f"Over {to_fixed(1.02 * med_wk, 2)} h (week median {to_fixed(med_wk, dec)} h + 2%) · limit {to_fixed(cfg['load'] * med_wk, 2)} h"
+        else:
+            sub = f"Over the limit {to_fixed(cfg['load'] * med_wk, 2)} h ({js_num(cfg['load'])}× week median {to_fixed(med_wk, dec)} h)"
+        tiles.append(_tile("Dock-to-receipt time", med or 0, f"{to_fixed(med, dec)} h" if med is not None else "–", st, sub,
                            "Median hours from docking to goods receipt for deliveries received in the last 24 hours.",
                            _bullet(med or 0, med_wk), "inbound"))
         chart = _flow(ctx, snap, K["dock"], max(cut_t, t + 60), "Deliveries at the dock", "deliveries",
@@ -208,13 +292,12 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
         by_type: dict[str, list[float]] = {}
         for i in snap.dock:
             by_type.setdefault(D.types[D.a_type[i]], []).append((t - int(D.a_dock[i])) / ctx.usual_min(i) if ctx.usual_min(i) else 0)
-        rows = [(f"{ty} ({len(v)})", max(v), f"{to_fixed(max(v), 1)}× usual") for ty, v in by_type.items()]
+        rows = [(f"{ty} ({len(v)})", max(v), f"{ratio_text(max(v))}× usual") for ty, v in by_type.items()]
         stuck = _bars(rows, 1, "Usual time for the type", "Longest wait by delivery type", "× usual time", "inbound",
-                      empty="No deliveries at the dock")
+                      empty="No deliveries at the dock", strict=True)   # same rule as the Inbound screen: over = longer than usual
         pipe = [_stage("Docked today", docked_today(snap), _usual(snap, docked_today, t), "Deliveries docked since midnight.", "inbound"),
                 _stage("Received today", received_today(snap), _usual(snap, received_today, t), "Goods receipt (GR) since midnight.", "inbound"),
-                {"lab": "Put away", "n": None, "nText": "–", "cmp": "Not in DSV’s reports", "bullet": None, "st": "info", "word": ST_WORD["info"],
-                 "def": "The Daily Inbound report has no put-away time, so the twin cannot count it.", "go": None}]
+                zone_stage(D, snap)]
     elif role == "mgr":
         from .whatif import STAFF, WI_DAYS, _need
         n = ok = 0

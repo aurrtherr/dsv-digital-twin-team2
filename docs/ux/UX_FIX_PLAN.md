@@ -242,6 +242,9 @@ Change.
 5.  Browsers only allow true full screen after a click, so Display mode fills the window instead. A "Full screen" button in Display mode switches to true browser full screen for a wall screen.
 6.  Settings gets a Display section that every role can change (unlike the limits, which only the operations manager can change): "Show the Dashboard when idle" on or off (default on), and "After" with 1, 2, 5, 10 or 15 minutes (default 2). Saved per browser.
 Why 2 minutes. One minute is too short: people read a card or wait on a phone call without touching the mouse for longer than that, and the screen would flip mid-task. Five minutes is long enough that a forgotten page shows for a while. Two minutes is a common screensaver-style default, and the setting covers other needs.
+Added while building (kept, 2 Dec):
+•  Moving the pointer over Display mode's own bottom bar does not end Display mode, so the "Full screen" button can be reached and clicked. Any other movement, key, scroll, touch or click still returns.
+•  A "Display mode" button on the Dashboard starts Display mode by hand and asks for full screen in the same click (browsers only allow full screen after a click). Pointer movement in the first 0.7 s after it is ignored, so the hand leaving the mouse does not end it.
 Files. frontend/src/App.tsx (idle timer and Display mode), new components/DisplayMode.tsx, views/Dashboard.tsx (large-type variant), views/Settings.tsx (Display section), ctx.ts (saved settings). No backend change.
 Success criteria.
 • With the default, Display mode starts 2 minutes (± 5 s) after the last input, for every role.

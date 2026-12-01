@@ -67,7 +67,7 @@ function QueueChart({ spec }: { spec: any }) {
 }
 
 export default function Inbound() {
-  const { frame } = useApp();
+  const { frame, set } = useApp();
   const d = frame.data;
   return (
     <>
@@ -92,6 +92,8 @@ export default function Inbound() {
             <QueueChart spec={d.queue} />
           </section>
           <section className="panel"><h2>Received in the last 24 h <span className="muted small">({d.got} deliveries)</span></h2>
+            {d.zone && <p className="zone-chip"><span>Going to <b>{d.zone.lab}</b> only (putaway zone)</span>
+              <button type="button" className="btn sm" onClick={() => set({ inZone: null })}>Show all</button></p>}
             <HBarsView h={d.byType} />
             <p className="muted small" style={{ margin: '8px 0 0' }}>Deliveries by type. Usual time = 90% of this week’s deliveries of that type were received within it. AIFTA’s is inflated by one bad record (DQ-03).</p>
             <details className="others" style={{ marginTop: 14 }}><summary>List the {d.got} deliveries, newest first</summary>

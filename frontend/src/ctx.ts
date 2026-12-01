@@ -9,6 +9,7 @@ export interface UiState {
   obBy: string; obSel: string | null; obCap: number; arSel: string | null; traceQ: string; trWk: boolean; wi: number; acH: number;
   // UX fix 5b: show the Dashboard when idle (per browser), after idleMin minutes
   idleOn: boolean; idleMin: number;
+  inZone: string | null;   // UX fix 5c: Inbound received list filtered to one putaway zone (from the Dashboard)
 }
 
 export interface App {

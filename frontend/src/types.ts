@@ -120,7 +120,8 @@ export interface StuckBars {
   title: string; unit: string; rows: { nm: string; n: number; nText: string; frac: number; over: boolean; st: Status | null }[];
   limitFrac: number | null; limitLab: string; nOver: number; empty: string; go: string; aria: string;
 }
-export interface PipeStage { lab: string; n: number | null; nText: string; cmp: string; bullet: BulletSpec | null; st: Status; word: string; def: string; go: string | null }
+export interface PipeStage { lab: string; n: number | null; nText: string; cmp: string; bullet: BulletSpec | null; st: Status; word: string; def: string; go: string | null;
+  kind?: 'zones'; segs?: { k: string; lab: string; pct: number; pctText: string }[] }   // kind zones: inbound "Going to (putaway zone)" (UX fix 5c)
 export interface Dashboard {
   title: string; at: string; tiles: DashTile[]; chart: FlowChart; stuck: StuckBars; pipe: PipeStage[];
   need: { n: number; items: { rule: string; title: string; word: string; sev: string; affects: string; when?: string }[] };
