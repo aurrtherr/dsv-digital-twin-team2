@@ -89,7 +89,11 @@ def v_outbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
         "rows": [{"k": r["k"], "lab": r["lab"], "past": r["past"], "pastText": fmt(r["past"]), "frac": r["past"] / mx,
                   "due": fmt(r["due"]) if r["due"] else None, "np": fmt(r["np"]) if r["np"] else None, "tk": r["tk"], "sel": r is sel} for r in top],
         "groupsNote": f"Top {len(top)} of {fmt(len(rows))} groups. “Not packed” = due today with cartons still to pack.",
-        "sel": {"lab": sel["lab"], "open": fmt(sel["open"]), "table": order_table(ctx, sel["ids"], t, cap, "cf" if by == "lane" else "f" if by == "fwd" else "c"),
+        "sel": {"lab": sel["lab"], "open": fmt(sel["open"]), "table": order_table(ctx, sel["ids"], t, cap, "cf" if by == "lane" else "f" if by == "fwd" else "c", likely=True),
+                # UX fix 14c: the group's orders due today, most likely late first (a lookup on similar orders, never a cause)
+                "dueTable": (order_table(ctx, [i for i in sel["ids"] if D.o_has_plan[i] and D.o_planned[i] == snap.day], t, 10,
+                                         "cf" if by == "lane" else "f" if by == "fwd" else "c", likely=True)
+                             if any(D.o_has_plan[i] and D.o_planned[i] == snap.day for i in sel["ids"]) else None),
                 "moreBtn": ("more" if min(60, len(sel["ids"])) - cap > 0 else "fewer") if len(sel["ids"]) > cap else None} if sel else None,
         "matrix": overdue_matrix(D, snap.past, sel["k"] if sel else None),
         "cards": page_cards(ctx, snap, lambda c: c["rule"].startswith("OUT"), "Outbound cards"),

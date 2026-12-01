@@ -170,3 +170,48 @@ def shown(f: dict, label: str) -> dict:
     if f.get("done"):
         return {"label": f"Result: {label}", "text": text(f), "method": f["method"], "done": True}
     return {"label": f"Projected {label}", "text": text(f), "method": f["method"], "done": False}
+
+
+# ---------------------------------------------------------------- likely late (UX fix 14c): a lookup rate, not a model
+MIN_SIMILAR = 20
+
+
+@lru_cache(maxsize=512)
+def _similar(t: int) -> dict:
+    """Orders due on their own day and still open at this time of day, on the other days of the same kind, grouped by
+    (forwarder, created before 12:00, packed by this hour): [orders, released after their planned day]."""
+    D = get_dataset()
+    day, off = t // 1440, t % 1440
+    out: dict = {}
+    for d in history_days(day):
+        td = d * 1440 + off
+        m = (D.o_created <= td) & (D.o_hand > td) & D.o_has_plan & (D.o_planned == d)
+        idx = np.flatnonzero(m)
+        late = D.o_hand[idx] >= (d + 1) * 1440
+        packed = D.o_has_ready[idx] & (D.o_ready[idx] <= td)
+        early = (D.o_created[idx] % 1440) < 720
+        for f, e, p, lt in zip(D.o_fwd[idx].tolist(), early.tolist(), packed.tolist(), late.tolist()):
+            r = out.setdefault((f, e, p), [0, 0])
+            r[0] += 1
+            r[1] += int(lt)
+    return out
+
+
+def likely_late(i: int, t: int) -> dict | None:
+    """For an open order due today: the late share of similar orders on the other days, with the reason in words.
+    None when the order is not due today or fewer than MIN_SIMILAR orders are similar."""
+    D = get_dataset()
+    day = t // 1440
+    if not (D.o_created[i] <= t < D.o_hand[i]) or not D.o_has_plan[i] or int(D.o_planned[i]) != day:
+        return None
+    early = int(D.o_created[i]) % 1440 < 720
+    packed = bool(D.o_has_ready[i] and D.o_ready[i] <= t)
+    n, late = _similar(t).get((int(D.o_fwd[i]), early, packed), [0, 0])
+    if n < MIN_SIMILAR:
+        return None
+    pct = 100 * late / n
+    kind = "weekend days" if day in WEEKEND else "weekdays"
+    why = (f"{late} of {n} similar orders were late on the other {kind}: same forwarder ({D.fwds[D.o_fwd[i]]}), "
+           f"created {'before' if early else 'after'} 12:00, {'packed' if packed else 'not packed'} by {hhmm(t)}, "
+           f"due on their own day. Late = released after the planned day.")
+    return {"pct": pct, "n": n, "late": late, "text": f"{to_fixed(pct, 0)}% · {n} similar", "why": why}

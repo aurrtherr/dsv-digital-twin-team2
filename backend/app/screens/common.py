@@ -619,16 +619,24 @@ def order_state(ctx: Ctx, i: int, t: int) -> str:
     return "Past planned day" if D.o_planned[i] < d else "Due today" if D.o_planned[i] == d else "Planned later"
 
 
-def order_table(ctx: Ctx, ids: list[int], t: int, cap: int = 60, hide: str = "") -> dict:
+def order_table(ctx: Ctx, ids: list[int], t: int, cap: int = 60, hide: str = "", likely: bool = False) -> dict:
+    """likely (UX fix 14c, Outbound): add the "Likely late" column, the late share of similar orders on the other days."""
+    from ..forecast import likely_late, MIN_SIMILAR
     D = ctx.D
-    srt = sorted(ids, key=lambda i: ((int(D.o_planned[i]) if D.o_has_plan[i] else 99), int(D.o_created[i])))
+    lk = {i: likely_late(i, t) for i in ids} if likely else {}
+    # oldest planned day first; within a day, the most likely late first (UX fix 14c: a tie-breaker only)
+    srt = sorted(ids, key=lambda i: ((int(D.o_planned[i]) if D.o_has_plan[i] else 99), -((lk.get(i) or {}).get("pct") or -1), int(D.o_created[i])))
     rows = []
     for i in srt[:cap]:
         rows.append({"i": i, "key": D.order_keys[i], "country": D.countries[D.o_country[i]], "fwd": D.fwds[D.o_fwd[i]],
                      "planned": day_n(int(D.o_planned[i])) if D.o_has_plan[i] else "—", "state": order_state(ctx, i, t),
                      "packed": hhmm(int(D.o_ready[i])) if D.o_has_ready[i] and D.o_ready[i] <= t else None,
-                     "lines": int(D.o_lines[i]), "cartons": int(D.o_cartons[i])})
+                     "lines": int(D.o_lines[i]), "cartons": int(D.o_cartons[i]),
+                     **({"likely": lk.get(i)} if likely else {})})
     return {"rows": rows, "hideC": "c" in hide, "hideF": "f" in hide, "total": len(ids), "cap": cap,
+            **({"likelyCol": True, "likelyNote": f"Likely late = the late share of similar orders on the other days of this week "
+                                                 f"(same forwarder, created before or after 12:00, packed or not by now). "
+                                                 f"Shown for orders due today with at least {MIN_SIMILAR} similar orders."} if likely else {}),
             "more": f"Showing {cap} of {fmt(len(ids))}, oldest planned day first." if len(ids) > cap else None}
 
 

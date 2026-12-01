@@ -96,8 +96,10 @@ export interface TaskView {
 export interface PropView { rule: string; action: string; title: string; steps: Tag[]; reason: string | null }
 
 export interface OrderTable {
-  rows: { i: number; key: string; country: string; fwd: string; planned: string; state: string; packed: string | null; lines: number; cartons: number }[];
+  rows: { i: number; key: string; country: string; fwd: string; planned: string; state: string; packed: string | null; lines: number; cartons: number;
+    likely?: { pct: number; n: number; late: number; text: string; why: string } | null }[];
   hideC: boolean; hideF: boolean; total: number; cap: number; more: string | null;
+  likelyCol?: boolean; likelyNote?: string;   // UX fix 14c: Outbound "Likely late" column
 }
 export interface ProjPanel { at: string; kind: 'inbound' | 'orders'; rows?: { asn: string; type: string; docked: string; passes: string }[]; chips?: Rich[]; lanes?: [string, number][]; method?: string | null }
 

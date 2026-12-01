@@ -71,6 +71,11 @@ export default function Outbound() {
           </section>
           {d.sel && (
             <section className="panel"><h2>{d.sel.lab} <span className="muted small">({d.sel.open} open)</span></h2><p className="sec-sub">Order → lines → cartons: open an order key.</p>
+              {d.sel.dueTable && <>   {/* UX fix 14c */}
+                <h3 className="tp-h" style={{ margin: '4px 0 6px' }}>Due today in this group, most likely late first</h3>
+                <OrderTable tb={d.sel.dueTable} />
+                <h3 className="tp-h" style={{ margin: '16px 0 6px' }}>All open orders in this group, oldest planned day first</h3>
+              </>}
               <OrderTable tb={d.sel.table} />
               {d.sel.moreBtn && <button type="button" className="btn sm" style={{ marginTop: 10 }} onClick={() => set({ obCap: ui.obCap > 15 ? 15 : 60 })}>Show {d.sel.moreBtn}</button>}
             </section>
