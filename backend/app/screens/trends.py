@@ -49,7 +49,8 @@ def stage_view(D, t: int) -> dict:
             for x in st if x["p90"] is not None]
     return {
         "at": when(t), "n": fmt(st[0]["cartons"]),
-        "chart": bars_spec(rows, "Median and P90 hours by stage", top, [g for g in range(0, int(top) + 1, step)], lambda g: f"{g} h"),
+        "chart": bars_spec(rows, "Median and P90 hours by stage", top, [g for g in range(0, int(top) + 1, step)], lambda g: f"{g} h",
+                           names=["Median", "P90 (9 in 10 done within)"]),
         "rows": [{"lab": x["lab"], "done": fmt(x["done"]), "median": h(x["median"]), "p90": h(x["p90"]),
                   "doneOver": fmt(x["doneOver"]) if x["p90"] is not None else "–",
                   "open": fmt(x["open"]) if x["canWait"] else "n/a",
@@ -110,10 +111,13 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
         "accuracy": accuracy(ctx),
         "stages": stage_view(D, snap.t),
         "lateChart": bars_spec(rows, "Late rate by planned day", 110, [0, 25, 50, 75, 100], lambda g: f"{g}%", tgt,
-                               f"Target: at most {js_num(tgt)}% late · week average {to_fixed(avg_l, 1)}%"),
+                               f"Target: at most {js_num(tgt)}% late · week average {to_fixed(avg_l, 1)}%",
+                               names=["Late"], ref_name=f"the {js_num(tgt)}% target", pct=True),
         "lateNote": "Red = missed the target, green = met it." + (" Grey = weekend days with under 100 orders; their rates swing." if wkend else " Weekends hidden: under 100 orders a day."),
         "fwdBars": hbars([[f"{D.fwds[f]} · {to_fixed(pct(r[1], r[0]), 0)}%", r[1]] for f, r in rk], max([r[1] for _, r in rk] + [1])),
         "workChart": bars_spec(rows2, "Inbound and outbound lines per day", max([v for r in rows2 for v in r["vals"]] + [1]) * 1.12,
-                               [0, 2500, 5000, 7500, 10000], lambda g: f"{g // 1000}k" if g else "0"),
+                               [0, 2500, 5000, 7500, 10000], lambda g: f"{g // 1000}k" if g else "0",
+                               names=["Inbound lines", "Outbound lines"], ref_name="the average day shown",
+                               refs=[avg([D.in_lines_day.get(d, 0) for d in ld]), avg([D.out_lines_day.get(d, 0) for d in ld])]),
         "cards": page_cards(ctx, snap, lambda c: c["rule"].startswith("MGR"), "Manager reviews"),
     }
