@@ -278,3 +278,22 @@ def test_dashboard_per_role(store, monkeypatch):
             assert len(d["pipe"]) >= 2 and len(d["need"]["items"]) <= 3, role
     out = svc.frame(FRI_0900, None, "out", "dashboard", {})["data"]
     assert [k["valText"] for k in out["tiles"]][:3] == ["1,460", "81", "313"]       # same numbers as the KPIs they reuse
+
+
+def test_frames_route_matches_single_frames(store, monkeypatch):
+    """UX fix 6b: /api/frames returns several hours at once, each exactly what /api/frame returns; both servers have it."""
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    ats = [FRI_0900 - 120, None, FRI_0900 + 60]
+    assert svc.parse_ats(f"{FRI_0900 - 120},now,{FRI_0900 + 60}") == ats
+    got = svc.frames(FRI_0900, ats, "out", "priorities", {})["frames"]
+    for a, f in zip(ats, got):
+        assert f == svc.frame(FRI_0900, a, "out", "priorities", {})
+    with pytest.raises(svc.ActionError):
+        svc.frames(FRI_0900, [FRI_0900] * (svc.FRAMES_MAX + 1), "out", "priorities", {})
+    from app import dev_server, main
+    assert "/api/frames" in {r.path for r in main.app.routes}
+    import inspect
+    assert '"/api/frames"' in inspect.getsource(dev_server._get)
+    from fastapi.testclient import TestClient
+    r = TestClient(main.app).get("/api/frames", params={"t": FRI_0900, "ats": f"{FRI_0900 - 60},now", "role": "in", "view": "dashboard"})
+    assert r.status_code == 200 and [f["at"] for f in r.json()["frames"]] == [FRI_0900 - 60, None]

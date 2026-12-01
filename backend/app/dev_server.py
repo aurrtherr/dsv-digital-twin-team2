@@ -42,6 +42,13 @@ def _get(path: str, q: dict) -> dict:
         params["trWk"] = g("trWk") in ("true", "1")
         params["wi"] = _int(g("wi"), 20)
         return svc.frame(int(g("t")), _int(g("at")), g("role", "out"), g("view", "shift"), params)
+    if path == "/api/frames":
+        params = {k: g(k) for k in ("obBy", "obSel", "arSel", "traceQ", "tlPast", "tlNext")}
+        params["obCap"] = _int(g("obCap"))
+        params["trWk"] = g("trWk") in ("true", "1")
+        params["wi"] = _int(g("wi"), 20)
+        params["acH"] = _int(g("acH"))
+        return svc.frames(int(g("t")), svc.parse_ats(g("ats")), g("role", "out"), g("view", "shift"), params)
     if path.startswith("/api/order/"):
         return svc.get_order(int(path.rsplit("/", 1)[1]), int(g("t")), _int(g("at")), g("role", "out"))
     if path.startswith("/api/asn/"):
