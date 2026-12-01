@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { clampFont, FONT_SCALE, useApp } from '../ctx';
 import { IDLE_CHOICES } from '../components/DisplayMode';
+import { Select } from '../components/Select';
 import { CheckMenu, JOB } from '../components/common';
 
 type TeamRow = { rule: string; lab: string; def: string[]; defText: string; now: string[]; nowText: string; changed: boolean };
@@ -25,8 +26,8 @@ export default function Settings() {
             <tbody>{d.rows.map((r: any) => (
               <tr key={r.k}><td><label htmlFor={`cfg_${r.k}`}>{r.lab}</label></td><td><span className="rid">{r.rule}</span></td>
                 <td className="r">{r.opts
-                  ? <select id={`cfg_${r.k}`} name={r.k} defaultValue={r.value} disabled={!d.can}>{r.opts.map(([v, lab]: [number, string]) => <option key={v} value={v}>{lab}</option>)}</select>
-                  : <><input id={`cfg_${r.k}`} name={r.k} type="number" min={r.min} max={r.max} step={r.step} defaultValue={r.value} disabled={!d.can} style={{ width: 90 }} /> <span className="muted small">{r.unit}</span></>}</td>
+                  ? <Select id={`cfg_${r.k}`} name={r.k} defaultValue={r.value} disabled={!d.can}>{r.opts.map(([v, lab]: [number, string]) => <option key={v} value={v}>{lab}</option>)}</Select>
+                  : <><input className="ctl" id={`cfg_${r.k}`} name={r.k} type="number" min={r.min} max={r.max} step={r.step} defaultValue={r.value} disabled={!d.can} style={{ width: 96 }} /> <span className="muted small">{r.unit}</span></>}</td>
                 <td className="muted num">{r.def}{r.changed && <> · <b style={{ color: 'var(--due)' }}>changed</b></>}</td></tr>
             ))}</tbody></table></div>
           {d.can && <div className="row" style={{ marginTop: 14, display: 'flex', gap: 10 }}><button className="btn pri" type="submit">Save limits</button><button className="btn" type="button" onClick={resetCfg}>Back to defaults</button></div>}
@@ -68,9 +69,9 @@ function DisplayPanel() {
             <button type="button" role="radio" aria-checked={ui.idleOn === false} onClick={() => set({ idleOn: false })}>Off</button>
           </div></div>
         <div className="disp-row"><label className="disp-lab" htmlFor="disp-after">After</label>
-          <div className="disp-size"><select id="disp-after" value={IDLE_CHOICES.includes(ui.idleMin) ? ui.idleMin : 2} disabled={ui.idleOn === false}
+          <div className="disp-size"><Select id="disp-after" value={IDLE_CHOICES.includes(ui.idleMin) ? ui.idleMin : 2} disabled={ui.idleOn === false}
             onChange={e => set({ idleMin: Number(e.target.value) })}>
-            {IDLE_CHOICES.map(m => <option key={m} value={m}>{m} minute{m > 1 ? 's' : ''}</option>)}</select>
+            {IDLE_CHOICES.map(m => <option key={m} value={m}>{m} minute{m > 1 ? 's' : ''}</option>)}</Select>
             <span className="muted small">with no mouse, key, scroll or touch, the Dashboard fills the window until someone moves the mouse or presses a key.</span></div></div>
       </div>
     </section>

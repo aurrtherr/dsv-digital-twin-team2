@@ -5,6 +5,7 @@ import { useApp } from '../ctx';
 import { when } from '../format';
 import { CheckMenu, Icon, Status } from './common';
 import { dueOptions } from './Dialogs';
+import { Select } from './Select';
 
 /** Task status in the one vocabulary (UX fix 8): state (act / ok / info) and word come from the backend (screens/tasks.py). */
 export function TaskStatus({ s }: { s: { st: string; state: string; word: string } }) {
@@ -70,11 +71,11 @@ export function TaskPanel({ row, onClose }: { row: any; onClose: () => void }) {
           if (!m) (e.target as HTMLFormElement).reset();
         }}>
           <h3 className="tp-h">Change</h3>
-          <label className="small muted">Due<select name="due" defaultValue="keep" className="field">
+          <Select label="Due" name="due" defaultValue="keep">
             <option value="keep">Keep: {row.due != null ? when(row.due) : 'no due time'}</option>
             {dues.map(([v, l]) => <option key={String(v)} value={String(v)}>{l} ({when(+v)})</option>)}
             <option value="none">No due time</option>
-          </select></label>
+          </Select>
           <div className="small muted">Team<CheckMenu label="Team" opts={opts} value={team} onChange={setTeam} /></div>
           <label className="small muted">Add a note<textarea name="note" rows={2} className="field" maxLength={200} /></label>
           {err && <p className="errmsg" role="alert"><Icon n="warn" size={16} /> {err}</p>}

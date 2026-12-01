@@ -3,6 +3,7 @@ import { useApp } from '../ctx';
 import { PropItem } from '../components/Card';
 import { Empty, JOB } from '../components/common';
 import { TaskPanel, TaskStatus } from '../components/TaskPanel';
+import { Select } from '../components/Select';
 
 // Home · Tasks (UX fix 4): one list with tabs; a row opens the side panel.
 export default function Tasks() {
@@ -26,8 +27,8 @@ export default function Tasks() {
             <div className="ttabs" role="tablist" aria-label="Which tasks">
               {d.tabs.map((x: any) => <button key={x.k} type="button" role="tab" aria-selected={x.k === cur.k} onClick={() => setTab(x.k)}>{x.lab} <span className="num">({x.n})</span></button>)}
             </div>
-            <label className="small muted tgroup">Group by <select value={by} onChange={e => setBy(e.target.value)}>
-              {d.groupBy.map(([k, l]: [string, string]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            <Select label="Group by" wrap="tgroup" value={by} onChange={e => setBy(e.target.value)}>
+              {d.groupBy.map(([k, l]: [string, string]) => <option key={k} value={k}>{l}</option>)}</Select>
           </div>
           {empty ? <Empty>Nothing to do. Tasks appear here when you approve a priority or add one.</Empty> : (
             <div role="tabpanel" className="trows">

@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useApp } from '../ctx';
+import { Select } from '../components/Select';
 import { Empty, JOB } from '../components/common';
 import { SvgBars } from '../components/charts';
 import { OrderTable } from '../components/OrderTable';
@@ -38,6 +40,14 @@ export default function Trends() {
   const [a, b, c, q] = d.sections;
   const parts = (ui.trF || '16-23|all|||A').split('|');
   const [from, to] = (parts[0] || '16-23').split('-');
+  // Day chips: the first click picks one day; a second click (or shift-click) makes the range between the two
+  const [anchor, setAnchor] = useState<number | null>(null);
+  const pickDay = (k: number, shift: boolean, later: boolean) => {
+    if (later) return;
+    const a = shift ? (anchor ?? +from) : anchor;
+    if (a != null && a !== k) { setF(0, `${Math.min(a, k)}-${Math.max(a, k)}`); setAnchor(null); }
+    else { setF(0, `${k}-${k}`); setAnchor(k); }
+  };
   const setF = (i: number, v: string) => { const p = [...parts]; while (p.length < 5) p.push(''); p[i] = v; set({ trF: p.join('|'), trSel: null }); };
   const pick = (r: { pick?: string }) => r.pick && set({ trSel: r.pick });
   const act = (x: any) => {
@@ -69,21 +79,31 @@ export default function Trends() {
       <div className="head"><div><h1>Trends: weekly review</h1><p className="sub"><b>{JOB.trends}</b></p></div></div>
 
       <form className="tr-filters" aria-label="Filters for every section and card" onSubmit={e => e.preventDefault()}>
-        <label>From<select value={from} onChange={e => setF(0, `${e.target.value}-${Math.max(+e.target.value, +to)}`)}>
-          {F.days.map(([k, l]: [number, string]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label>To<select value={to} onChange={e => setF(0, `${Math.min(+from, +e.target.value)}-${e.target.value}`)}>
-          {F.days.map(([k, l]: [number, string]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <div className="tr-seg" role="group" aria-label="Days">
-          <button type="button" aria-pressed={!ui.trWk} onClick={() => set({ trWk: false, trSel: null })}>Weekdays only</button>
-          <button type="button" aria-pressed={ui.trWk} onClick={() => set({ trWk: true, trSel: null })}>Whole week</button>
+        {/* 8 days: one row of chips instead of two date dropdowns. Click a day, then click (or shift-click) a second for a range. */}
+        <div className="fld">
+          <span className="fld-lab" id="tr-days-l">Days</span>
+          <div className="tr-days" role="group" aria-labelledby="tr-days-l">
+            {F.days.map(([k, , short]: [number, string, string]) => {
+              const later = k > F.today, on = !later && k >= +from && k <= +to;
+              return <button key={k} type="button" className="tr-day" aria-pressed={on} aria-disabled={later || undefined}
+                title={later ? 'Not reached yet in the replay' : undefined} onClick={e => pickDay(k, e.shiftKey, later)}>{short}</button>;
+            })}
+          </div>
         </div>
-        <label>Flow<select value={F.flow} onChange={e => setF(1, e.target.value)}>{F.flows.map(([k, l]: string[]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label>Forwarder<select value={F.fwd ?? ''} onChange={e => setF(2, e.target.value)}><option value="">All</option>
-          {F.fwds.map(([k, l]: [number, string]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label>Country<select value={F.ctry ?? ''} onChange={e => setF(3, e.target.value)}><option value="">All</option>
-          {F.ctrys.map(([k, l]: [number, string]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label>Late means<select value={F.late} onChange={e => setF(4, e.target.value)}>{F.lates.map(([k, l]: string[]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <button type="button" className="btn sm" onClick={() => set({ trF: '16-23|all|||A', trWk: true, trSel: null })}>Reset</button>
+        <div className="fld">
+          <span className="fld-lab" id="tr-wk-l">Include</span>
+          <div className="tr-seg" role="group" aria-labelledby="tr-wk-l">
+            <button type="button" aria-pressed={!ui.trWk} onClick={() => set({ trWk: false, trSel: null })}>Weekdays only</button>
+            <button type="button" aria-pressed={ui.trWk} onClick={() => set({ trWk: true, trSel: null })}>Whole week</button>
+          </div>
+        </div>
+        <Select label="Flow" wrap="tr-f-flow" value={F.flow} onChange={e => setF(1, e.target.value)}>{F.flows.map(([k, l]: string[]) => <option key={k} value={k}>{l}</option>)}</Select>
+        <Select label="Forwarder" wrap="tr-f-fwd" value={F.fwd ?? ''} onChange={e => setF(2, e.target.value)}><option value="">All</option>
+          {F.fwds.map(([k, l]: [number, string]) => <option key={k} value={k}>{l}</option>)}</Select>
+        <Select label="Country" wrap="tr-f-ctry" value={F.ctry ?? ''} onChange={e => setF(3, e.target.value)}><option value="">All</option>
+          {F.ctrys.map(([k, l]: [number, string]) => <option key={k} value={k}>{l}</option>)}</Select>
+        <Select label="Late means" wrap="tr-f-late" value={F.late} onChange={e => setF(4, e.target.value)}>{F.lates.map(([k, l]: string[]) => <option key={k} value={k}>{l}</option>)}</Select>
+        <button type="button" className="btn tr-reset" onClick={() => { setAnchor(null); set({ trF: '16-23|all|||A', trWk: true, trSel: null }); }}>Reset</button>
         <p className="tr-shown">{F.shown}. <span className="muted">{F.note}</span></p>
       </form>
 
