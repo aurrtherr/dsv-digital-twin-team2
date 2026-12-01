@@ -1,5 +1,6 @@
 import { useApp } from '../ctx';
 import { PageCardsView } from '../components/Card';
+import { SvgBars } from '../components/charts';
 import { HBarsView, JOB, LateChip, Rich, Term } from '../components/common';
 import { LookupForm, OrderTable, ProjPanelView } from '../components/OrderTable';
 
@@ -75,6 +76,19 @@ export default function Outbound() {
               {d.sel.moreBtn && <button type="button" className="btn sm" style={{ marginTop: 10 }} onClick={() => set({ obCap: ui.obCap > 15 ? 15 : 60 })}>Show {d.sel.moreBtn}</button>}
             </section>
           )}
+          <section className="panel"><h2>Quantity handed over</h2><p className="sec-sub"><Rich r={d.qty.sub} /></p>
+            <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap', marginBottom: 14 }}>{d.qty.tiles.map((x: any) => (
+              <div key={x.lab}><div className="muted small">{x.lab}</div><div className="big" title={x.full}>{x.val}</div><div className="muted small">{x.foot}</div></div>))}</div>
+            <SvgBars spec={d.qty.chart} />
+            {d.qty.rows.length ? (
+              <div className="tbl-wrap"><table>
+                <thead><tr><th>{d.groupHead}</th><th className="r">Today</th><th className="r">This week</th><th className="r">Share</th><th className="r">Lines</th></tr></thead>
+                <tbody>{d.qty.rows.map((r: any) => <tr key={r.lab}><td>{r.lab}</td><td className="r num">{r.today ?? <span className="muted">–</span>}</td><td className="r num"><b>{r.week}</b></td><td className="r num">{r.share}</td><td className="r num">{r.lines}</td></tr>)}
+                  <tr><td><b>{d.qty.total.lab}</b></td><td className="r num"><b>{d.qty.total.today ?? '–'}</b></td><td className="r num"><b>{d.qty.total.week}</b></td><td className="r num"><b>{d.qty.total.share}</b></td><td className="r num"><b>{d.qty.total.lines}</b></td></tr></tbody>
+              </table></div>
+            ) : <div className="empty">Nothing has been handed over yet this week.</div>}
+            <p className="muted small" style={{ margin: '10px 0 0' }}>{d.qty.note}</p>
+          </section>
         </div>
         <div className="stick" style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}><PageCardsView p={d.cards} /></div>
       </div>
