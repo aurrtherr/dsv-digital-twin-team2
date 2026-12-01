@@ -418,8 +418,7 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
 .ttabs{display:flex;gap:4px;flex-wrap:wrap}
 .ttabs button{background:none;border:1px solid transparent;border-radius:var(--r-sm);padding:0 12px;min-height:36px;color:var(--muted);font-size:var(--fs-sm)}
 .ttabs button[aria-selected="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600;border-color:var(--accent)}
-.tgroup{display:flex;align-items:center;gap:8px}
-.tgroup select{border:1px solid var(--control-border);border-radius:var(--r-sm);padding:4px 8px;background:var(--surface);min-height:32px}
+.tgroup{min-width:180px}
 .trows{display:flex;flex-direction:column;gap:6px}
 .trow{display:grid;grid-template-columns:minmax(0,2.2fr) auto minmax(0,1fr) minmax(0,1fr) auto minmax(0,1.4fr);gap:12px;align-items:center;text-align:left;
   width:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;font:inherit;color:inherit;cursor:pointer}
@@ -619,12 +618,10 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
 /* Trends · weekly review (UX fix 13) */
 .tr-filters{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;margin:12px 0 16px;padding:10px 14px;
   background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
-.tr-filters label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-sm);color:var(--muted)}
-.tr-filters select{max-width:200px}
-.tr-seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.tr-seg{display:inline-flex;height:var(--ctl-h);border:1px solid var(--control-border);border-radius:var(--r-sm);overflow:hidden}
 .tr-seg button{border:0;background:transparent;color:var(--ink);padding:6px 10px;font:inherit;font-size:var(--fs-sm);cursor:pointer}
 .tr-seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent, #fff)}
-.tr-shown{flex-basis:100%;margin:2px 0 0;font-size:var(--fs-sm);color:var(--ink)}
+.tr-shown{flex-basis:100%;margin:2px 0 0;font-size:var(--fs-sm);color:var(--ink);white-space:normal;overflow:visible;text-overflow:clip;min-width:0;overflow-wrap:anywhere}
 .tr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .tr-sec h2{margin:0 0 4px;font-size:var(--fs-md)}
 .tr-ans{margin:0 0 8px;font-weight:600;color:var(--ink);font-size:var(--fs-md);line-height:1.35}
@@ -665,3 +662,37 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
 .tr-tabs{margin:0 0 4px}
 .tr-ans{margin:0 0 6px}
 .tr-filters{margin:10px 0 12px;padding:8px 12px}
+
+/* ---------- Shared form controls (UI fix: one dropdown style). Native <select> and <input> underneath; tokens only.
+   One height for controls and the buttons beside them; the label sits above in the muted label style, 4 px gap. */
+:root{--ctl-h:36px;--ctl-hover:color-mix(in srgb, var(--control-border) 60%, var(--text) 40%)}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fld-lab{font-size:var(--fs-sm);font-weight:400;color:var(--text-2);line-height:1.2}
+.fld-grow{flex:1}
+.sel{position:relative;display:flex;align-items:center;min-width:0;max-width:100%}
+.fld .sel{width:100%}
+.sel select{appearance:none;-webkit-appearance:none;-moz-appearance:none;width:100%;min-width:0;height:var(--ctl-h);margin:0;
+  padding:0 40px 0 12px;background:var(--surface);color:var(--text);border:1px solid var(--control-border);border-radius:var(--r-sm);
+  font:inherit;font-size:var(--fs-base);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.sel .ico{position:absolute;right:12px;pointer-events:none;color:var(--text-2)}
+.sel select:hover{border-color:var(--ctl-hover)}
+.sel select:disabled{color:var(--text-3);background:var(--surface-2);cursor:not-allowed}
+.sel:has(select:disabled) .ico{opacity:.5}
+.sel select option,.sel select optgroup{background:var(--surface);color:var(--text)}
+.ctl,.field,.search input{height:var(--ctl-h);padding:0 12px;background:var(--surface);color:var(--text);border:1px solid var(--control-border);
+  border-radius:var(--r-sm);font:inherit;font-size:var(--fs-base)}
+.ctl:hover,.field:hover,.search input:hover{border-color:var(--ctl-hover)}
+.ctl,.search input{margin:0}
+.field{margin-top:4px}
+.ctl:disabled,.field:disabled{color:var(--text-3);background:var(--surface-2);cursor:not-allowed}
+.ctl::placeholder,.field::placeholder,.search input::placeholder{color:var(--text-3);opacity:1}
+.search .btn,.tr-filters .btn{min-height:var(--ctl-h)}
+/* Trends: day chips instead of From / To dropdowns */
+.tr-days{display:flex;flex-wrap:wrap;gap:4px}
+.tr-day{height:var(--ctl-h);padding:0 10px;border:1px solid var(--control-border);background:var(--surface);color:var(--text);border-radius:var(--r-sm);
+  font:inherit;font-size:var(--fs-sm);white-space:nowrap}
+.tr-day:hover:not([aria-disabled="true"]){border-color:var(--ctl-hover)}
+.tr-day[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.tr-day[aria-disabled="true"]{color:var(--text-3);border-style:dashed;cursor:not-allowed}
+.tr-f-flow{width:190px}.tr-f-fwd{width:170px}.tr-f-ctry{width:120px}.tr-f-late{width:250px}
+.tr-filters{align-items:flex-end}
