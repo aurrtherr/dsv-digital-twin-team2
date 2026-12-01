@@ -491,76 +491,35 @@ def _avg(xs):
     return sum(xs) / (len(xs) or 1)
 
 
-@lru_cache(maxsize=8192)
-def ship_rate_due(t: int, horizon: int):
-    """Share of orders planned for their day, open at this hour on earlier days, that left within the horizon."""
-    D = get_dataset()
-    day, off, rs = day_of(t), t % 1440, []
-    for d in range(16, day):
-        td = d * 1440 + off
-        m = (D.o_created <= td) & (D.o_hand > td) & D.o_has_plan & (D.o_planned == d)
-        n = int(m.sum())
-        if n >= 20:
-            rs.append(int((m & (D.o_hand <= td + horizon)).sum()) / n)
-    return {"mean": _avg(rs), "min": min(rs), "max": max(rs), "n": len(rs)} if rs else None
-
-
-def _count_past_shift(sn: Snap, d: int, sh: int) -> int:
-    D = get_dataset()
-    ids = np.fromiter(sn.open, dtype=np.int64) if sn.open else np.zeros(0, dtype=np.int64)
-    return int((D.o_has_plan[ids] & (D.o_planned[ids] < d + sh)).sum())
-
-
-def _count_due(sn: Snap, d: int) -> int:
-    D = get_dataset()
-    ids = np.fromiter(sn.open, dtype=np.int64) if sn.open else np.zeros(0, dtype=np.int64)
-    return int((D.o_has_plan[ids] & (D.o_planned[ids] == d)).sum())
-
-
-@lru_cache(maxsize=16384)
-def ratio_est(t: int, T: int, kind: str, sh: int = 0):
-    """On earlier days: count at the target hour ÷ count at this hour (only days already in the past)."""
-    day, off, h, rs = day_of(t), t % 1440, T - t, []
-    for d in range(16, day):
-        td = d * 1440 + off
-        if td + h > t:
-            continue
-        pick = (lambda sn: _count_past_shift(sn, d, sh)) if kind == "past" else (lambda sn: _count_due(sn, d))
-        a, b = pick(snapshot(td)), pick(snapshot(td + h))
-        if a >= 20:
-            rs.append(b / a)
-    return {"mean": _avg(rs), "min": min(rs), "max": max(rs), "n": len(rs)} if rs else None
-
-
-def est_r(n: int, r) -> dict:
-    if not r:
-        return {"mid": None, "lo": 0, "hi": n, "worst": n, "days": 0}
-    sp = max((r["max"] - r["min"]) / 2, 0.12 * r["mean"])
-    return {"mid": js_round(n * r["mean"]), "lo": js_round(n * max(0, r["mean"] - sp)), "hi": js_round(n * (r["mean"] + sp)),
-            "worst": n, "days": r["n"]}
+def est_r(f: dict, worst: int) -> dict:
+    """A forecast (forecast.py) in the shape the cards and projection panels use: mid, lo, hi, worst, days."""
+    if f["value"] is None:
+        return {"mid": None, "lo": 0, "hi": worst, "worst": worst, "days": 0, "method": f["method"], "f": f}
+    return {"mid": js_round(f["value"]), "lo": js_round(f["low"]), "hi": js_round(f["high"]), "worst": worst,
+            "days": len(f["days"]), "method": f["method"], "f": f}
 
 
 def project(ctx: Ctx, snap: Snap, T: int) -> dict:
     ck = ("proj", snap.t, T)
     if ck in ctx._cache:
         return ctx._cache[ck]
+    # UX fix 14a: every projection comes from forecast.py (other days of the week, never the projected day itself)
+    from .forecast import forecast
     D, t, day = ctx.D, snap.t, snap.day
     dT = day_of(T)
-    sh = dT - day
     pool = [i for i in snap.open if D.o_has_plan[i] and D.o_planned[i] < dT]
-    past = est_r(len(pool), ratio_est(t, T, "past", sh))
-    due = est_r(len(snap.due), ratio_est(t, T, "due")) if dT == day else None
+    past = est_r(forecast("past", t, T), len(pool))
+    due = est_r(forecast("due", t, T), len(snap.due)) if dT == day else None
     shipped = int((D.o_has_plan & (D.o_planned == day) & (D.o_hand <= t)).sum())
     Dn = len(snap.due)
     N = shipped + Dn
-    r_end = ship_rate_due(t, (day + 1) * 1440 - t)
     ontime = None
     if N >= 100:
-        ontime = {"lo": 100 * shipped / N, "hi": 100,
-                  "mid": 100 * (shipped + Dn * r_end["mean"]) / N if r_end else None,
-                  "mn": 100 * (shipped + Dn * r_end["min"]) / N if r_end else None,
-                  "mx": 100 * (shipped + Dn * r_end["max"]) / N if r_end else None,
-                  "shipped": shipped, "D": Dn, "N": N}
+        f = forecast("ontime", t, (day + 1) * 1440)
+        ok = f["value"] is not None
+        ontime = {"lo": 100 * shipped / N, "hi": 100, "mid": f["value"] if ok else None,
+                  "mn": f["low"] if ok else None, "mx": f["high"] if ok else None,
+                  "shipped": shipped, "D": Dn, "N": N, "method": f["method"], "f": f}
     dock_pass = sorted([{"i": i, "at": _num(int(D.a_dock[i]) + ctx.usual_min(i))} for i in snap.dock
                         if t < int(D.a_dock[i]) + ctx.usual_min(i) <= T and t - int(D.a_dock[i]) <= DQ_WAIT],
                        key=lambda x: x["at"])

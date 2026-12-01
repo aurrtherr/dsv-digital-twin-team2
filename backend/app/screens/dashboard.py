@@ -21,6 +21,7 @@ import numpy as np
 from ..engine import Ctx, DQ_WAIT, group_by, kpi_fns, on_time, project, prop_status, ROLES, Snap, snapshot, WEEK
 from ..fmt import day_n, day_of, dkey, fmt, hhmm, js_num, js_round, to_fixed, when
 from .common import avg, kpi_card, ratio_text, role_kpis, tip_cmp, tipd, trow
+from ..forecast import forecast, history_days, text as ftext, value_at
 
 from .common import STATE_WORD as ST_WORD   # UX fix 8: Act now / Coming up / OK / Info
 
@@ -78,16 +79,19 @@ def _over_status(v: float, base: float | None, ctx: Ctx) -> str:
 
 
 def _flow(ctx: Ctx, snap: Snap, fn, T: int, title: str, unit: str, labs: tuple[str, str, str], go: str,
-          pct: bool = False, target: float | None = None, target_lab: str | None = None) -> dict:
+          pct: bool = False, target: float | None = None, target_lab: str | None = None, key: str | None = None) -> dict:
     """Main chart through today: actual so far (solid), usual for each hour (dashed), projection to T (dotted).
-    Projection = now, plus the usual change from this hour to each later hour (this week's pace)."""
+    key: the forecast.py measure. Usual and projection both come from forecast.py (UX fix 14a): the other days of the
+    same kind, never today."""
     t, day = snap.t, snap.day
     t0 = min(day * 1440 + 360, t - 180)
     t1 = max(T, t + 60)
     actual, usual, proj = [], [], []
     u = math.ceil(t0 / 60) * 60
+    hist = history_days(day) if key else None
     while u <= t1:
-        b = _usual(snap, fn, u)
+        b = (sum(vs) / len(vs) if (vs := [x for d in hist if (x := value_at(key, d * 1440 + u - day * 1440)) is not None]) else None) \
+            if key else _usual(snap, fn, u)
         if b is not None:
             usual.append([u, b])
         if u <= t:
@@ -95,13 +99,19 @@ def _flow(ctx: Ctx, snap: Snap, fn, T: int, title: str, unit: str, labs: tuple[s
         u += 60
     v_now = fn(snap)
     actual.append([t, v_now])
-    b_now = _usual(snap, fn, t)
-    if T > t and b_now is not None:
+    b_now = (sum(vs) / len(vs) if (vs := [x for d in hist if (x := value_at(key, d * 1440 + t - day * 1440)) is not None]) else None) \
+        if key else _usual(snap, fn, t)
+    band, fT = [], None
+    if T > t and key:
         proj.append([t, v_now])
-        for u2, b in usual:
-            if u2 > t:
-                v = v_now + (b - b_now)
-                proj.append([u2, max(0.0, min(100.0, v) if pct else v)])
+        band.append([t, v_now, v_now])
+        for u2 in sorted({u for u, _ in usual if t < u < T} | {T}):
+            fc = forecast(key, t, u2)
+            if fc["value"] is None:
+                break
+            proj.append([u2, fc["value"]])
+            band.append([u2, fc["low"], fc["high"]])
+        fT = forecast(key, t, T)
     f = (lambda v: f"{to_fixed(v, 0)}%") if pct else (lambda v: fmt(js_round(v)))
     end = proj[-1][1] if proj else None
     # hover detail per hour (UX fix 5d): each series at that hour; after Now the projection is marked "projected"
@@ -124,8 +134,9 @@ def _flow(ctx: Ctx, snap: Snap, fn, T: int, title: str, unit: str, labs: tuple[s
             "actual": actual, "usual": usual, "proj": proj, "target": target, "targetLab": target_lab,
             "labs": {"actual": labs[0], "usual": labs[1], "proj": labs[2]},
             "ticks": [[t0, hhmm(t0)], [t, "Now" if ctx.mode != "past" else hhmm(t)], [t1, _at(snap, t1)]],
-            "nowText": f(v_now), "usualText": f(b_now) if b_now is not None else "–", "projText": f(end) if end is not None else "–",
-            "aria": aria, "go": go, "hover": hover}
+            "nowText": f(v_now), "usualText": f(b_now) if b_now is not None else "–",
+            "projText": ftext(fT) if fT else (f(end) if end is not None else "–"), "band": band,
+            "projMethod": fT["method"] if fT else None, "aria": aria, "go": go, "hover": hover}
 
 
 def _at(snap: Snap, T: int) -> str:
@@ -249,7 +260,7 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
     if role == "out":
         tiles = [_from_kpi(ctx, k, snap) for k in role_kpis(ctx, snap)]
         chart = _flow(ctx, snap, handed, cut_t, "Orders handed over today", "orders",
-                      ("Handed over so far", "Usual by this hour", f"Projection to {hhmm(cut_t)}"), "outbound")
+                      ("Handed over so far", "Usual by this hour", f"Projection to {hhmm(cut_t)}"), "outbound", key="handed")
         g = group_by(snap.past, lambda i: f"{D.o_country[i]}|{D.o_fwd[i]}")
         stuck = _bars([(lane(ids[0]), len(ids), fmt(len(ids))) for _, ids in g], cfg["fwd"],
                       f"Limit {js_num(cfg['fwd'])} (OUT-04)", "Overdue by country and forwarder", "orders", "outbound",
@@ -274,7 +285,7 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
         tiles += [left, props]
         chart = _flow(ctx, snap, K["packedDue"], max(chk_t, t + 60), "Share of today’s orders packed", "%",
                       ("Packed so far", "Usual by this hour", "Projection to 12:00" if t < chk_t else "Projection"), "priorities",
-                      pct=True, target=100, target_lab="12:00 check: all packed")
+                      pct=True, target=100, target_lab="12:00 check: all packed", key="packed")
         g = group_by(snap.notPacked, lambda i: f"{D.o_country[i]}|{D.o_fwd[i]}")
         stuck = _bars([(lane(ids[0]), len(ids), fmt(len(ids))) for _, ids in g], cfg["fwd"],
                       f"Limit {js_num(cfg['fwd'])} unpacked", "Unpacked by country and forwarder", "orders", "priorities", worse="soon",
@@ -312,8 +323,9 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                            tip=tipd("Dock-to-receipt time", [trow("Last 24 h (median)", f"{to_fixed(med, dec)} h" if med is not None else "–"),
                                                              trow("Week median", f"{to_fixed(med_wk, dec)} h" if med_wk is not None else "–")],
                                     f"{ratio_text(med / med_wk)}× week median" if med is not None and med_wk else None)))
-        chart = _flow(ctx, snap, K["dock"], max(cut_t, t + 60), "Deliveries at the dock", "deliveries",
-                      ("At the dock now", "Usual at each hour", f"Projection to {hhmm(max(cut_t, t + 60))}"), "inbound")
+        T_in = cut_t if t < cut_t else (day + 1) * 1440          # the same horizon as the inbound goal bar on Priorities
+        chart = _flow(ctx, snap, K["dock"], T_in, "Deliveries at the dock", "deliveries",
+                      ("At the dock now", "Usual at each hour", f"Projection to {_at(snap, T_in)}"), "inbound", key="dock")
         by_type: dict[str, list[float]] = {}
         for i in snap.dock:
             by_type.setdefault(D.types[D.a_type[i]], []).append((t - int(D.a_dock[i])) / ctx.usual_min(i) if ctx.usual_min(i) else 0)
@@ -339,11 +351,13 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
         on_tile = _from_kpi(ctx, k_on, snap, "trends") if wk is not None else _tile("On time this week", 0, "–", "info", "No full weekday yet", k_on["def"], _bullet(0, cfg["ontime"], 100, "target"), "trends")
         tiles = [on_tile, _from_kpi(ctx, ks["past"], snap), _from_kpi(ctx, ks["fwd20"], snap)]
         prod, pdays = lines_per_person(D, cfg)          # same lines per person and Settings choice as the What-if
-        today = day_lines(D, dkey(day))
+        # UX fix 14a: today's lines are projected to midnight (forecast.py), not read from today's own final total
+        fl = forecast("lines", t, mid_t)
+        today = fl["value"] if fl["value"] is not None else day_lines(D, dkey(day))
         need = _need(today, prod)
         tiles.append(_tile("People needed today", need, str(need), "ok" if need <= STAFF else "soon" if need <= STAFF + 2 else "act",
                            f"{'+' if need > STAFF else ''}{need - STAFF} vs {STAFF} on shift" if need != STAFF else f"Same as the {STAFF} on shift",
-                           f"Today’s inbound + outbound lines ({fmt(today)}) ÷ {fmt(round(prod))} lines per person "
+                           f"Today’s inbound + outbound lines, projected to midnight ({ftext(fl)}), ÷ {fmt(round(prod))} lines per person "
                            f"(this week’s average on {'all 7 days' if pdays == 7 else 'weekdays'}, as in the What-if).",
                            _bullet(need, STAFF, max(need, STAFF) * 1.25, "target"), "whatif", ref=STAFF, ref_name=f"the {STAFF} on shift"))
         actual = [[y, on_time(y)] for y in days]
@@ -392,9 +406,10 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                        "Limit 5 days (at the dock over 5 days = DQ-03)", "Age of the oldest record that still looks wrong.",
                        _bullet(oldest, 5, max(oldest, 5) * 1.25, "target"), "checks", ref=5, ref_name="the 5-day limit",
                        f=lambda x: f"{to_fixed(x, 1)} days")]
-        chart = _flow(ctx, snap, issues, max(cut_t, t + 60), "Open data issues", "records",
-                      ("Open now", "Usual at each hour", f"Projection to {hhmm(max(cut_t, t + 60))}"), "checks",
-                      target=0, target_lab="Target 0")
+        T_dq = cut_t if t < cut_t else (day + 1) * 1440          # the same horizon as the data owner's goal bar on Priorities
+        chart = _flow(ctx, snap, issues, T_dq, "Open data issues", "records",
+                      ("Open now", "Usual at each hour", f"Projection to {_at(snap, T_dq)}"), "checks",
+                      target=0, target_lab="Target 0", key="issues")
         cm = sum(1 for i in D.cm if D.o_hand[i] <= t)
         early = K["early"](snap)
         stuck = _bars([("DQ-02 · No planned date", len(snap.noPlan), fmt(len(snap.noPlan))),
