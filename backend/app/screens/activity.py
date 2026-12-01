@@ -85,6 +85,6 @@ def v_activity(ctx: Ctx, snap: Snap, p: dict) -> dict:
         "events": [{"at": hhmm(e[0]), "k": e[1], "what": label[e[1]], "unit": unit[e[1]], "id": e[2], "sub": e[3], "open": e[4], "i": e[5]} for e in ev],
         "chartRange": f"{when(t - CHART_HOURS * 60)} to {when(t)}",
         "charts": [{"k": k, "lab": lab, "unit": u, "note": note, **_hourly(src[k], t, CHART_HOURS, u)} for k, lab, u, note in CHARTS],
-        "foot": "Only what DSV’s reports recorded. A quiet hour does not prove no work was done, and records with no time never appear (DQ-07). "
-                "Counts are in different units (ASNs, orders, cartons), so don’t add them up. Inbound times are corrected +8 h to the outbound clock. A dash (—) means DSV’s report left that field blank.",
+        "foot": "Only what the source reports recorded. A quiet hour does not prove no work was done, and records with no time never appear (DQ-07). "
+                "Counts are in different units (ASNs, orders, cartons), so don’t add them up. Inbound times are corrected +8 h to the outbound clock. A dash (—) means the source report left that field blank.",
     }

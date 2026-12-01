@@ -37,5 +37,5 @@ def v_shift(ctx: Ctx, snap: Snap, p: dict) -> dict:
         "nMine": len(mine_c), "recs": recs(ctx, snap, mine_c), "others": [other_row(c) for c in other],
         "lookFirst": look_first(ctx, snap),
         "follow": {"toDo": len(to_do), "byMe": len(by_me), "waitProps": len(wait_props), "list": follow},
-        "foot": f"Replay of DSV’s Daily Inbound and Outbound reports, 17–24 Aug 2026. Inbound times are corrected to the same clock as outbound. {fmt(len(snap.noPlan))} open orders with no planned date are left out of past-due and due-today counts.",
+        "foot": f"Replay of the client’s Daily Inbound and Outbound reports, 17–24 Aug 2026. Inbound times are corrected to the same clock as outbound. {fmt(len(snap.noPlan))} open orders with no planned date are left out of past-due and due-today counts.",
     }

@@ -61,7 +61,7 @@ export function WakeUp() {
       <style>{CSS}</style>
       <div className="wk-box">
         <h1>Dymos</h1>
-        <p className="wk-sub">DSV · one week of operations, replayed</p>
+        <p className="wk-sub">One week of warehouse operations, replayed</p>
         <div className="wk-scene" aria-hidden="true">
           <div className="wk-parcel" style={{ animationDelay: '0s' }} />
           <div className="wk-parcel tall" style={{ animationDelay: '-1s' }} />

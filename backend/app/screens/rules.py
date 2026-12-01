@@ -37,7 +37,7 @@ def v_rules(ctx: Ctx, snap: Snap, p: dict) -> dict:
     firing = len(live)
     kpi_reg = [
         ["On time", "Share of orders planned for a day that were handed over on that calendar day", "Outbound sup., Ops manager", f"Target {j(cfg['ontime'])}% (proposed)"],
-        ["Late", "Handed over on a later calendar day than the Planned Post Date (working definition WA-05)", "All", "Waits on DSV (PC-01)"],
+        ["Late", "Handed over on a later calendar day than the Planned Post Date (working definition WA-05)", "All", "Waits on the client (PC-01)"],
         ["Past planned day", "Open orders whose planned day has passed", "Outbound sup., Planner, Ops manager", "Baseline: week average at that hour"],
         ["Due today, not packed", "Planned for today with cartons still to pack", "Outbound sup., Planner", "Baseline: week average at that hour"],
         ["Waiting longer than usual", "Docked, not received, past the time 90% of that delivery type finish within", "Inbound sup.", "Baseline: week average at that hour"],

@@ -15,6 +15,7 @@ This repo is a student prototype of a warehouse "digital twin" for DSV (SUTD 40.
 - New rules: add them in a new file (for example `backend/app/rules_inbound.py`) and wire them in with as small a change to `engine.py` as possible.
 
 ## Do not
+- Never show the client's name or logo in the UI; refer to 'the client'. Names in code and docs are fine. (Guards: `test_no_client_name_on_screen` in `backend/tests/test_engine.py`, and `npm run check:client-name` in `frontend/` with the app running.)
 - Do not edit `prototype/twin.html`. It is the frozen reference the app was ported from.
 - Do not rewrite, reorder or reformat whole files. Change only the lines the task needs; large rewrites cause merge conflicts for everyone else.
 - Do not rename or move existing files, functions or API fields unless the task asks for it.
