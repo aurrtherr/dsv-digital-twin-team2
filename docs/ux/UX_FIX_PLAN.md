@@ -253,6 +253,28 @@ Success criteria.
 • The Display section works for all 5 roles; "Off" stops Display mode, and the chosen time is still set after a page reload.
 • Display mode fits 1440 × 900 and a 1920 × 1080 screen with no scrolling.
 
+### Fix 5d: Hover values on charts
+
+**Why.** The charts show shapes and a few printed numbers. To read an exact value at a given hour, or how far a bar is from its usual or target, people had to guess from the axis.
+
+**Change.** One shared hover box in `components/charts.tsx`, used by every chart: Dashboard, Trends, What-if, Inbound and Outbound. The backend sends what the box says (value, usual or target, difference), so the frontend only places it.
+
+1. Line charts: on pointer move, a thin vertical guide snaps to the nearest hour, and one box lists each series at that hour with its legend colour and name, e.g. "14:00 · At the dock 38 · Usual 31 · +7 above usual". Points after Now say "projected".
+2. Bars, bullet bars and KPI tiles: the box shows the value, the usual or target, and the difference, or the ratio with 2 decimals when it rounds to 1.0 (e.g. "1.04× usual").
+3. Touch: a tap shows the box, a tap elsewhere hides it. Keyboard: each chart is focusable; left and right arrows step through the hours (or bars) and show the box; Esc hides it. The box has aria-live="polite".
+
+**Files.** `frontend/src/components/charts.tsx` (the box, the line guide, bars), `components/Kpi.tsx`, `views/Dashboard.tsx`, `views/Inbound.tsx` (its queue chart now uses the shared bars), `types.ts`, `styles.css`; `backend/app/screens/common.py` (`tip_cmp`, `kpi_tip`, `bars_spec` names and comparisons), `dashboard.py`, `trends.py`, `inbound.py`, `whatif.py`.
+
+**Success criteria** (checked in light and dark at 1440 × 900 for all 5 roles).
+
+- Line charts: the guide snaps to the nearest hour and the box lists every series at that hour with its legend colour and name; points after Now say "projected".
+- Bars, bullet bars and KPI tiles show the value, the usual or target, and the difference or ratio (2 decimals when it rounds to 1.0) wherever the chart has a usual or target.
+- The box stays inside the chart's panel (flipping left or up near the edges), never covers the hovered point, uses the theme colours, has text contrast of at least 4.5:1 in light and dark, and appears within 100 ms.
+- Touch: tap shows the box, tap elsewhere hides it. Keyboard: every chart can take focus, left and right arrows step through it and show the box, Esc hides it. The box has aria-live="polite".
+- Display mode shows no box and no guide line.
+- Every label printed before is still printed; the box only adds detail.
+- Hovering never opens the detail; clicking still opens it as before.
+
 ## Fix 6: Slim header, smooth and fast replay
 
 **Problem.** The navy header is about 110 px on every screen and is the first thing the eye lands on. It holds a full timeline with hatched projection shading, "Earlier…" and "Range…" buttons, a yellow "Now" chip, landmark labels and a line of keyboard instructions. Most visits never use it. But event replay is mandatory scope in the course addendum, so it cannot be hidden.

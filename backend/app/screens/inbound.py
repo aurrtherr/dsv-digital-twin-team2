@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..engine import Ctx, DQ_WAIT, Snap
-from ..fmt import day_label, day_n, day_of, fmt, hhmm, hrs, js_num, when
-from .common import bars_spec, hbars, page_cards, page_kpis, proj_panel, R
+from ..engine import Ctx, DQ_WAIT, Snap, WEEK
+from ..fmt import day_label, day_n, day_of, fmt, hhmm, hrs, js_num, js_round, when
+from .common import bars_spec, hbars, page_cards, page_kpis, proj_panel, R, tip_cmp
 
 
 def v_inbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
@@ -50,8 +50,13 @@ def v_inbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
     for k in range(24, -1, -1):
         m = t - k * 60
         n = int((D.a_has_dock & (D.a_dock <= m) & (m < D.a_gr)).sum())
+        # usual (UX fix 5d hover): the same hour on this week's other days
+        us = [int((D.a_has_dock & (D.a_dock <= mm) & (mm < D.a_gr)).sum()) for d in WEEK if d != day_of(m)
+              for mm in [d * 1440 + m % 1440]]
+        u = sum(us) / len(us) if us else None
         row = {"label": hhmm(m) if k % 4 == 0 else "", "vals": [n], "colors": ["var(--bar)"],
-               "tips": [f"{n} ASNs waiting at {when(m)}"], "time": when(m), "faint": False}
+               "tips": [f"{n} ASNs waiting at {when(m)}"], "time": when(m), "faint": False, "head": when(m),
+               "usual": [None if u is None else fmt(js_round(u))], "cmp": [tip_cmp(n, u, "usual at this hour")]}
         if k in (24, 0):
             row["sub"] = day_n(day_of(m))
         qrows.append(row)
@@ -59,7 +64,7 @@ def v_inbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
     qtop = max([r["vals"][0] for r in qrows] + [5])
     step = 5 if qtop <= 25 else 10 if qtop <= 60 else 20
     queue = bars_spec(qrows, "ASNs docked, not yet received, each hour", qtop * 1.15,
-                      list(range(0, qtop + step, step)), str)
+                      list(range(0, qtop + step, step)), str, names=["ASNs waiting"])
     return {
         "lead": lead, "proj": proj_panel(ctx, snap, "inbound"), "kpis": page_kpis(ctx, snap, ["dock", "dockOver", "linesIn", "stuck"], "inbound"),
         "rows": rows, "queue": queue, "queueRange": f"{when(t - 1440)} to {when(t)}", "got": fmt(len(got)),

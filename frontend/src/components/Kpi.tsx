@@ -1,10 +1,11 @@
 import type { Kpi, ProjCard, ProjKpis } from '../types';
 import { useApp } from '../ctx';
-import { DayChartView, DockStrip, OnTimeBar, ProjChartView, WeekBarsView } from './charts';
+import { DayChartView, DockStrip, OnTimeBar, ProjChartView, useHoverTip, WeekBarsView } from './charts';
 import { Pal, Status } from './common';
 
 export function KpiCard({ k, big = true }: { k: Kpi; big?: boolean }) {
   const { go } = useApp();
+  const tp = useHoverTip(k.tip, '.pchart');   // hover detail for the tile (UX fix 5d); the chart inside has its own
   const stat = <Status s={k.st}>{k.word}</Status>;
   const body = (
     <>
@@ -16,11 +17,12 @@ export function KpiCard({ k, big = true }: { k: Kpi; big?: boolean }) {
       )}
       {big && k.chart && <div className="pchart">{k.chart.type === 'day' ? <DayChartView c={k.chart} /> : <WeekBarsView c={k.chart} />}</div>}
       {k.go && <div className="go">{k.goLab} →</div>}
+      {tp.box}
     </>
   );
   return k.go
-    ? <button type="button" className={`kpi st-${k.st}`} onClick={() => go(k.go!)}>{body}</button>
-    : <div className={`kpi st-${k.st}`}>{body}</div>;
+    ? <button type="button" className={`kpi st-${k.st}`} onClick={() => go(k.go!)} {...tp.props}>{body}</button>
+    : <div className={`kpi st-${k.st}`} tabIndex={k.tip ? 0 : undefined} {...tp.props}>{body}</div>;
 }
 
 export const KpiGrid = ({ ks }: { ks: Kpi[] }) => <div className="kpis big">{ks.map((k, i) => <KpiCard key={i} k={k} />)}</div>;
