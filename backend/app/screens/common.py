@@ -470,6 +470,13 @@ def accuracy(ctx: Ctx) -> dict:
 
 
 # ================================================================ shared pieces
+SEV_RANK = {"late": 0, "due": 1, "dq": 2}   # I15 / WA-21: overdue first, then due soon, then data checks
+
+
+def urgency(c: dict) -> tuple:
+    """Card order (WA-21): most urgent first, then the soonest deadline, then the bigger group."""
+    return (SEV_RANK.get(c.get("sev"), 3), c.get("trig") or 0, -len(c["ids"]))
+
 def recs(ctx: Ctx, snap: Snap, mine_c: list[dict]) -> dict:
     t = snap.t
     if ctx.mode == "next":
@@ -481,7 +488,7 @@ def recs(ctx: Ctx, snap: Snap, mine_c: list[dict]) -> dict:
                 "next": {"rule": nx["c"]["rule"], "title": nx["c"]["title"], "t": nx["t"], "when": when(nx["t"])} if nx else None}
     tiers = []
     for k in TIER_ORDER.get(ctx.role, TIER_ORDER["out"]):
-        cs = sorted([c for c in mine_c if c.get("tier") == k], key=lambda c: c.get("trig") or 0)
+        cs = sorted([c for c in mine_c if c.get("tier") == k], key=urgency)
         if not cs:
             continue
         tiers.append({"k": k, "name": TIERS[k][0], "sub": TIERS[k][1], "n": len(cs), "open": k != "review" or ctx.role == "mgr",
