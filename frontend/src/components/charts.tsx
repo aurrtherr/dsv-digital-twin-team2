@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 // Charts. The backend sends the numbers; this file only turns them into SVG.
 import type { BarsSpec, BulletSpec, DayChart, DockChart, FlowChart as FlowSpec, GoalBar, OnTimeChart, ProjChart, WeekBars } from '../types';
 import { fmt, hhmm, when } from '../format';
@@ -221,8 +222,18 @@ export function BulletGraph({ g, compact, st, label }: { g: GoalBar | BulletSpec
 
 /** Dashboard main chart (UX fix 5): actual so far (solid), usual (dashed), projection (dotted), optional target line.
  *  kind "time": x = minutes, lines through the day. kind "days": x = day, actual per day as dots joined by a line. */
-export function FlowChart({ c, height = 220 }: { c: FlowSpec; height?: number }) {
-  const W = 640, H = height, L = 44, R = 12, T = 10, B = 24;
+export function FlowChart({ c, height = 220, fs = 12 }: { c: FlowSpec; height?: number; fs?: number }) {
+  // drawn at the panel's real width, so text stays its true size and the chart fills the panel at any screen size
+  const box = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(640);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(Math.max(320, Math.round(el.clientWidth))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const H = height, L = 4 * fs, R = 12, T = 10, B = 2 * fs;
   const ys = [...c.actual, ...c.usual, ...c.proj].map(p => p[1]).concat(c.target != null ? [c.target] : []);
   const raw = Math.max(1, ...ys) * 1.1, mag = 10 ** Math.floor(Math.log10(raw)), top = c.pct ? 100 : Math.ceil(raw / (mag / 2)) * (mag / 2);   // a round top value
   const bot = c.pct ? Math.max(0, Math.min(...ys, c.target ?? 100) - 10) : 0;
@@ -235,18 +246,18 @@ export function FlowChart({ c, height = 220 }: { c: FlowSpec; height?: number })
   const lastA = c.actual[c.actual.length - 1];
   const projPts: [number, number][] = c.kind === 'days' && lastA && c.proj.length ? [lastA, ...c.proj] : c.proj;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={c.aria} className="flow">
-      {grid.map(g => <g key={g}><line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="var(--line)" /><text x={L - 6} y={y(g) + 4} fontSize="12" textAnchor="end" fill="var(--muted)">{f(g)}</text></g>)}
+    <div ref={box}><svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={c.aria} className="flow">
+      {grid.map(g => <g key={g}><line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="var(--line)" /><text x={L - 6} y={y(g) + 4} fontSize={fs} textAnchor="end" fill="var(--muted)">{f(g)}</text></g>)}
       {c.target != null && <><line x1={L} x2={W - R} y1={y(c.target)} y2={y(c.target)} stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="10 4" />
-        <text x={W - R} y={y(c.target) - 5} fontSize="12" textAnchor="end" fill="var(--ink)">{c.targetLab}</text></>}
+        <text x={W - R} y={y(c.target) - 5} fontSize={fs} textAnchor="end" fill="var(--ink)">{c.targetLab}</text></>}
       {c.usual.length > 1 && <path d={path(c.usual)} fill="none" stroke="var(--muted)" strokeWidth="2.5" strokeDasharray="7 5" />}
       {projPts.length > 1 && <path d={path(projPts)} fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeDasharray="1.5 4" strokeLinecap="round" />}
       {c.actual.length > 1 && <path d={path(c.actual)} fill="none" stroke="var(--primary)" strokeWidth="2.5" />}
       {c.kind === 'days' && c.actual.map(([a, b]) => <circle key={a} cx={x(a)} cy={y(b)} r="4" fill="var(--primary)" />)}
       {c.kind === 'days' && c.proj.map(([a, b]) => <circle key={a} cx={x(a)} cy={y(b)} r="4" fill="var(--surface)" stroke="var(--primary)" strokeWidth="2" />)}
       {c.kind === 'time' && <line x1={x(c.now)} x2={x(c.now)} y1={T} y2={H - B} stroke="var(--ink)" strokeDasharray="2 3" opacity=".6" />}
-      {c.ticks.map(([a, l], k) => <text key={k} x={x(a)} y={H - 6} fontSize="12" fill="var(--muted)"
+      {c.ticks.map(([a, l], k) => <text key={k} x={x(a)} y={H - 6} fontSize={fs} fill="var(--muted)"
         textAnchor={c.kind === 'days' ? 'middle' : k === 0 ? 'start' : k === c.ticks.length - 1 ? 'end' : 'middle'}>{l}</text>)}
-    </svg>
+    </svg></div>
   );
 }

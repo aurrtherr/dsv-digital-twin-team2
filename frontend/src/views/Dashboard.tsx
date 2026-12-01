@@ -14,13 +14,16 @@ function State({ st, word }: { st: Status; word: string }) {
   return <span className={`dstate ${ic ? st : 'plain'}`}>{ic ? <StatusIcon s={ic} /> : st === 'ok' ? <Icon n="ok" size={16} /> : null}{word}</span>;
 }
 
-export default function Dashboard() {
-  const { frame, go } = useApp();
+// big: the Display mode variant (UX fix 5b): larger numbers for reading from a few metres away, chart sized to the window
+export default function Dashboard({ big = false }: { big?: boolean }) {
+  const { frame, go, displayNow } = useApp();
   const d = frame.data as D;
   const c = d.chart, s = d.stuck;
+  const chartH = big ? Math.max(200, Math.min(440, window.innerHeight - 650)) : 196;
   return (
-    <div className="dash">
-      <div className="dash-head"><h1>{d.title}</h1><span className="muted small">{d.at} · Click any part for its detail</span></div>
+    <div className={`dash${big ? ' big' : ''}`}>
+      <div className="dash-head"><h1>{d.title}</h1><span className="muted small">{d.at}{big ? '' : ' · Click any part for its detail'}</span>
+        {!big && displayNow && <button type="button" className="btn sm dash-disp" onClick={displayNow}>Display mode</button>}</div>
 
       <div className="dash-kpis">
         {d.tiles.map((k, i) => (
@@ -41,7 +44,7 @@ export default function Dashboard() {
             {c.labs.usual && <span><i className="l-usual" />{c.labs.usual} <b className="num">{c.usualText}</b></span>}
             {c.proj.length > 0 && <span><i className="l-proj" />{c.labs.proj} <b className="num">{c.projText}</b></span>}
           </div>
-          <FlowChart c={c} height={196} />
+          <FlowChart c={c} height={chartH} fs={big ? 15 : 12} />
         </section>
         <section className="panel dpanel dstuck">
           <div className="dp-head"><h2>Where it is stuck</h2><button type="button" className="lnk" onClick={() => go(s.go)}>Open detail</button></div>

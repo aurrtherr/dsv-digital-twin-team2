@@ -232,6 +232,24 @@ The Dashboard is for seeing, Priorities for deciding, Tasks for doing and checki
 - Colour appears only on values outside their limit, each with an icon and a word.
 - The 3-second test: shown the Dashboard for 3 seconds, at least 4 of 5 testers can say whether today is going well or badly, and name the biggest problem.
 
+Fix 5b: Dashboard as the idle screen
+Why. A twin often runs on a screen on the floor or in the supervisor's office. When nobody is using it, it should show how today is going, not whatever page was left open. This matches the at-a-glance purpose of a dashboard [1], [5].
+Change.
+1.  After 2 minutes with no mouse movement, click, key press, scroll or touch, switch to Display mode: the role's Dashboard filling the whole window, with no sidebar, header or prototype controls, and larger numbers for reading from a few metres away.
+2.  Do not start Display mode while a dialog, a form with typed text, the task side panel, the tour, or a slider drag is open.
+3.  In Display mode, keep updating as the replay clock moves, and show one quiet line at the bottom: "Display mode · move the mouse or press any key to return" with the time.
+4.  Any mouse movement, key press or touch returns to the exact screen and scroll position the person left. Nothing they had open is lost.
+5.  Browsers only allow true full screen after a click, so Display mode fills the window instead. A "Full screen" button in Display mode switches to true browser full screen for a wall screen.
+6.  Settings gets a Display section that every role can change (unlike the limits, which only the operations manager can change): "Show the Dashboard when idle" on or off (default on), and "After" with 1, 2, 5, 10 or 15 minutes (default 2). Saved per browser.
+Why 2 minutes. One minute is too short: people read a card or wait on a phone call without touching the mouse for longer than that, and the screen would flip mid-task. Five minutes is long enough that a forgotten page shows for a while. Two minutes is a common screensaver-style default, and the setting covers other needs.
+Files. frontend/src/App.tsx (idle timer and Display mode), new components/DisplayMode.tsx, views/Dashboard.tsx (large-type variant), views/Settings.tsx (Display section), ctx.ts (saved settings). No backend change.
+Success criteria.
+• With the default, Display mode starts 2 minutes (± 5 s) after the last input, for every role.
+• It never starts while a dialog, typed form, task panel, tour or drag is open.
+• Any input returns to the same screen and scroll position, with nothing lost.
+• The Display section works for all 5 roles; "Off" stops Display mode, and the chosen time is still set after a page reload.
+• Display mode fits 1440 × 900 and a 1920 × 1080 screen with no scrolling.
+
 ## Fix 6: Slim header, smooth and fast replay
 
 **Problem.** The navy header is about 110 px on every screen and is the first thing the eye lands on. It holds a full timeline with hatched projection shading, "Earlier…" and "Range…" buttons, a yellow "Now" chip, landmark labels and a line of keyboard instructions. Most visits never use it. But event replay is mandatory scope in the course addendum, so it cannot be hidden.

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { clampFont, FONT_SCALE, useApp } from '../ctx';
+import { IDLE_CHOICES } from '../components/DisplayMode';
 import { CheckMenu } from '../components/common';
 
 type TeamRow = { rule: string; lab: string; def: string[]; defText: string; now: string[]; nowText: string; changed: boolean };
@@ -58,6 +59,17 @@ function DisplayPanel() {
             <b className="num" aria-live="polite">{size}%</b>
             <button type="button" className="btn sm" disabled={size === FONT_SCALE.min} onClick={() => set({ fontScale: FONT_SCALE.min })}>Reset</button>
           </div></div>
+        {/* UX fix 5b: Dashboard as the idle screen (every role; this browser only) */}
+        <div className="disp-row"><span className="disp-lab" id="disp-idle">Show the Dashboard when idle</span>
+          <div className="seg" role="radiogroup" aria-labelledby="disp-idle">
+            <button type="button" role="radio" aria-checked={ui.idleOn !== false} onClick={() => set({ idleOn: true })}>On</button>
+            <button type="button" role="radio" aria-checked={ui.idleOn === false} onClick={() => set({ idleOn: false })}>Off</button>
+          </div></div>
+        <div className="disp-row"><label className="disp-lab" htmlFor="disp-after">After</label>
+          <div className="disp-size"><select id="disp-after" value={IDLE_CHOICES.includes(ui.idleMin) ? ui.idleMin : 2} disabled={ui.idleOn === false}
+            onChange={e => set({ idleMin: Number(e.target.value) })}>
+            {IDLE_CHOICES.map(m => <option key={m} value={m}>{m} minute{m > 1 ? 's' : ''}</option>)}</select>
+            <span className="muted small">with no mouse, key, scroll or touch, the Dashboard fills the window until someone moves the mouse or presses a key.</span></div></div>
       </div>
     </section>
   );
