@@ -13,8 +13,8 @@ from pydantic import BaseModel, Field
 
 from . import service as svc
 
-app = FastAPI(title="DSV Warehouse Twin API", version="1.0.0",
-              description="Backend for the DSV Digital Twin prototype (SUTD 40.318, Team 2). Replay of one week of DSV data.")
+app = FastAPI(title="Warehouse Twin API", version="1.0.0",
+              description="Backend for the warehouse digital twin prototype (SUTD 40.318, Team 2). Replay of one week of the client’s data.")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 

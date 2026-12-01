@@ -29,7 +29,7 @@ export default function Settings() {
             ))}</tbody></table></div>
           {d.can && <div className="row" style={{ marginTop: 14, display: 'flex', gap: 10 }}><button className="btn pri" type="submit">Save limits</button><button className="btn" type="button" onClick={resetCfg}>Back to defaults</button></div>}
         </form>
-        <p className="muted small" style={{ margin: '12px 0 0' }}>Defaults are our proposals from one week of data (appendix A4–A5). Targets are for DSV to confirm.</p>
+        <p className="muted small" style={{ margin: '12px 0 0' }}>Defaults are our proposals from one week of data (appendix A4–A5). Targets are for the client to confirm.</p>
       </section>
       <TeamsPanel key={`teams-${frame.version}`} rows={d.teams} opts={d.teamOpts} can={d.can} onSave={team => saveCfg({ team })} />
     </>

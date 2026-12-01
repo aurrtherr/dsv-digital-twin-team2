@@ -29,7 +29,7 @@ def v_checks(ctx: Ctx, snap: Snap, p: dict) -> dict:
     urg_t = int(D.o_urgent[made].sum()) if D.dq_t else q["urgent_y_rows"]
     rows = [
         ["DQ-01", "Planned date before order date", upto("early", q["planned_before_created"]), "orders",
-         f"Label; ask DSV which date is right · {wk(q['planned_before_created'])}"],
+         f"Label; ask the client which date is right · {wk(q['planned_before_created'])}"],
         ["DQ-02", "No planned date", int(no_plan.sum()), "orders",
          ", ".join(f"{k} {fmt(v)}" for k, v in sorted(by_type.items(), key=lambda kv: -kv[1])) + f" · {wk(q['no_planned_date'])}"],
         ["DQ-03", "Docked, no receipt for 120 h+", K["stuck"](snap), "ASNs", "Still at the dock at this time; raised live on Operations overview, not as a floor alert"],

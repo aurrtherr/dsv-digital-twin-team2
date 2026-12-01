@@ -32,7 +32,7 @@ ASSIGN = {**ROLES,
           "transport": {"name": "Transport desk (through the outbound supervisor)", "short": "Transport desk"},
           "packing": {"name": "Packing team (through the outbound supervisor)", "short": "Packing team"},
           "receiving": {"name": "Receiving team (through the inbound supervisor)", "short": "Receiving team"},
-          "admin": {"name": "DSV admin (through the inbound supervisor)", "short": "DSV admin"},
+          "admin": {"name": "Admin team (through the inbound supervisor)", "short": "Admin team"},
           "floor": {"name": "Floor team (through its supervisor)", "short": "Floor team"}}
 # Teams are ticked off by their supervisor (UX fix 1). "floor" depends on the rule, see floor_sup().
 TEAM_SUP = {"transport": "out", "packing": "out", "receiving": "in", "admin": "in"}
@@ -225,7 +225,7 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
         cards.append(dict(rule="IN-04", sev="due", owner="in", kind="cartons", check="linked", assign=["admin"],
                           title=f"{fmt(len(ids))} Milkrun cartons received {js_num(cfg['milk'] / 60)} h+ ago have no order yet",
                           why=f"From {n_asn} ASN(s). They cannot ship until an order exists.",
-                          action="Create the outbound orders for these cartons.", doer="DSV admin creates the order",
+                          action="Create the outbound orders for these cartons.", doer="Admin team creates the order",
                           ids=ids, done="Order linked to the carton"))
     # DQ-01 · planned before created / DQ-02 · no planned date
     ids = free("DQ-01", [i for i in snap.open if D.o_has_plan[i] and D.o_planned[i] < day_of(int(D.o_created[i]))])
@@ -233,13 +233,13 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
         cards.append(dict(rule="DQ-01", sev="dq", owner="dq", kind="orders", check="label", assign=["dq"],
                           title=f"{fmt(len(ids))} open orders have a planned date before their order date",
                           why="They count as past due the moment they are created. Late figures on this screen keep them, labelled.",
-                          action="Label these records; ask DSV which date is right.", doer="Data owner", ids=ids, done="Record labelled"))
+                          action="Label these records; ask the client which date is right.", doer="Data owner", ids=ids, done="Record labelled"))
     ids2 = free("DQ-02", snap.noPlan)
     if ids2:
         cards.append(dict(rule="DQ-02", sev="dq", owner="dq", kind="orders", check="label", assign=["dq"],
                           title=f"{fmt(len(ids2))} open orders have no planned date",
                           why="Mostly Milkrun to ABC. They cannot be past due or due today, so they are left out of those counts.",
-                          action="Label these records; confirm with DSV how they are planned.", doer="Data owner", ids=ids2, done="Record labelled"))
+                          action="Label these records; confirm with the client how they are planned.", doer="Data owner", ids=ids2, done="Record labelled"))
     
         # DQ-04 · Milkrun contents mismatch: received vs shipped by SKU + lot, shown once the order has been handed over
     ids4 = free("DQ-04", sorted(i for i in D.cm if D.o_hand[i] <= t))
@@ -247,7 +247,7 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
         dbl = sum(1 for i in ids4 if all(r[3] > 0 and r[2] == 2 * r[3] for r in D.cm[i]))
         cards.append(dict(rule="DQ-04", sev="dq", owner="dq", kind="orders", check="label", assign=["dq"],
                           title=f"{fmt(len(ids4))} Milkrun order{'s' if len(ids4) > 1 else ''}: received and shipped contents differ",
-                          why=f"Compared by SKU and vendor lot. On {fmt(dbl)} of them inbound is exactly 2× outbound, which points to how quantities were recorded (DSV Q25/Q30), not missing stock.",
+                          why=f"Compared by SKU and vendor lot. On {fmt(dbl)} of them inbound is exactly 2× outbound, which points to how quantities were recorded (client answers Q25/Q30), not missing stock.",
                           action="Open the orders and check the source rows; label them, never change them.", doer="Data owner", ids=ids4, done="Record labelled"))
     
     # MGR-01 · yesterday's on-time below target (only known once that day has ended)
@@ -267,7 +267,7 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
     if ids:
         cards.append(dict(rule="IN-02", sev="late", owner="in", kind="asns", check="received", assign=["receiving"],
                           title=f"High-value delivery {D.asns[ids[0]][0]} has waited {hrs(t - int(D.a_dock[ids[0]]))} h at the dock",
-                          why=f"Flagged high value in DSV’s inbound report. The limit for high-value deliveries is {js_num(cfg['hvWait'])} h.",
+                          why=f"Flagged high value in the inbound report. The limit for high-value deliveries is {js_num(cfg['hvWait'])} h.",
                           action="Receive it before other deliveries.", doer="Receiving team, through the inbound supervisor",
                           ids=ids, done="Receipt posted"))
     # IN-05 · returns (RMA) received in the last 24 h
@@ -607,7 +607,7 @@ def upcoming(ctx: Ctx, snap: Snap) -> list[dict]:
         cards.append(dict(tier="prevent", trig=first, rule="IN-04", sev="due", owner="in", kind="cartons", check="linked", assign=["admin"],
                           title=f"{fmt(len(ids))} Milkrun cartons pass {js_num(milk / 60)} h without an order from {hhmm(first)}",
                           why="They cannot ship until an order exists.", action="Get the outbound orders created now.",
-                          doer="DSV admin creates the order", ids=ids, done="Order linked to the carton"))
+                          doer="Admin team creates the order", ids=ids, done="Order linked to the carton"))
     if 16 <= day <= 20 and day not in ctx.covered("MGR-01", t):
         p = project(ctx, snap, mid_t)["ontime"]
         if p and p["mid"] is not None and p["mn"] < cfg["ontime"]:

@@ -324,7 +324,7 @@ export default function App() {
           <div className="clock">
             <div className="now"><small>Simulated now</small>{when(now)}</div>
             <button type="button" aria-label="Simulated now one hour back" onClick={() => step(-60)}>−1 h</button>
-            <input type="range" min={meta.T0} max={meta.T1} step={60} value={ui.t} aria-label="Simulated now (replay of DSV data)" onChange={e => setT(+e.target.value)} />
+            <input type="range" min={meta.T0} max={meta.T1} step={60} value={ui.t} aria-label="Simulated now (replay of the client’s data)" onChange={e => setT(+e.target.value)} />
             <button type="button" aria-label="Simulated now one hour forward" onClick={() => step(60)}>+1 h</button>
             <button type="button" onClick={() => setPlaying(p => !p)}>{playing ? 'Pause' : 'Play'}</button>
             <div className="days">{meta.days.map(([d, l]) => <button key={d} type="button" className={dayOf(ui.t) === d ? 'on' : ''} onClick={() => setT(d * 1440 + 540)}>{l}</button>)}</div>
@@ -363,7 +363,7 @@ export default function App() {
         {help && (
           <div className="help-panel" id="help-panel" role="region" aria-label="Help">
             <h2>Replay the week</h2>
-            <p>Dymos replays one real week of DSV data. Open <b>Replay the week</b> and drag the timeline: left of now is the past (real data, actions off), right of now is a projection from this week’s pace.</p>
+            <p>Dymos replays one real week of the client’s data. Open <b>Replay the week</b> and drag the timeline: left of now is the past (real data, actions off), right of now is a projection from this week’s pace.</p>
             <p><b>Keys on the timeline:</b> ← → one hour (Shift: 6 hours) · Page Up / Page Down: next landmark · Home / End · N: back to now.</p>
             <button type="button" className="btn sm" onClick={() => setHelp(false)}>Close</button>
           </div>
