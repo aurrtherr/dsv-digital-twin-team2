@@ -584,3 +584,31 @@ def test_projections_shown_one_way(store, monkeypatch):
             assert not re.search(r"\b(will|AI)\b", " ".join(re.findall(r'"(?:text|label|method|projText|projMethod|why)": "([^"]*)"', txt)))
     plan = svc.frame(20 * 1440 + 14 * 60, None, "plan", "dashboard", {})["data"]["chart"]["pj"]
     assert plan["done"] and plan["text"].startswith("12:00 check: ") and "orders short" in plan["text"]
+
+
+# ---------------------------------------------------------------- UX fix 14c: likely late
+def test_likely_late_is_a_lookup_on_other_days():
+    """The late share of similar orders on the other days: never today's own orders, hidden under 20 similar, only for
+    orders due today, explained in words without 'will' or a cause."""
+    import re
+    import numpy as np
+    from app.dataset import get_dataset
+    from app.forecast import MIN_SIMILAR, _similar, likely_late
+    D = get_dataset()
+    t = 20 * 1440 + 14 * 60
+    s = snapshot(t)
+    shown = [(i, likely_late(i, t)) for i in s.due]
+    assert any(x for _, x in shown) and all(x is None or x["n"] >= MIN_SIMILAR for _, x in shown)
+    assert all(likely_late(i, t) is None for i in s.past[:200])          # already past their planned day
+    i, x = next((i, x) for i, x in shown if x)
+    assert x["text"] == f"{round(x['pct'])}% · {x['n']} similar" or x["text"].endswith(f"· {x['n']} similar")
+    assert "similar orders were late" in x["why"] and not re.search(r"\b(will|because|AI)\b", x["why"])
+    # the groups are built from the other weekdays only: Friday's own orders are never counted
+    tot = sum(n for n, _ in _similar(t).values())
+    other = 0
+    for d in (16, 17, 18, 19):
+        td = d * 1440 + 14 * 60
+        other += int(((D.o_created <= td) & (D.o_hand > td) & D.o_has_plan & (D.o_planned == d)).sum())
+    assert tot == other
+    tb = svc.frame(t, None, "out", "outbound", {})["data"]["sel"]["table"]
+    assert tb.get("likelyCol") and "likely" in tb["rows"][0]

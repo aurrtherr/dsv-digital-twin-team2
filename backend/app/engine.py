@@ -540,7 +540,7 @@ def upcoming(ctx: Ctx, snap: Snap) -> list[dict]:
         ids = [i for i in snap.due if i not in c]
         if ids:
             e = project(ctx, snap, cut_t)["due"]
-            why = (f"Projected still open at {js_num(cfg['cut'])}:00: about {fmt(e['mid'])} ({fmt(e['lo'])}–{fmt(e['hi'])}). Those need escalation then."
+            why = (f"Orders still open at {js_num(cfg['cut'])}:00 need escalation then; the projection below says how many that usually leaves."
                    if e and e["mid"] is not None else f"Up to {fmt(len(ids))} would need escalation at {js_num(cfg['cut'])}:00.")
             pj = ({"label": f"Projected still open at {js_num(cfg['cut'])}:00", "text": f"about {fmt(e['mid'])} ({fmt(e['lo'])}–{fmt(e['hi'])})",
                    "method": e["method"]} if e and e["mid"] is not None else None)
@@ -573,7 +573,7 @@ def upcoming(ctx: Ctx, snap: Snap) -> list[dict]:
         p = project(ctx, snap, mid_t)["ontime"]
         if p and p["mid"] is not None and p["mn"] < cfg["ontime"]:
             cards.append(dict(tier="prevent", trig=mid_t, rule="MGR-01", sev="late", owner="mgr", kind="days", check="review", assign=["mgr", "out"],
-                              title=f"Today’s on time is projected near {to_fixed(p['mid'], 0)}% ({to_fixed(p['mn'], 0)}–{to_fixed(p['mx'], 0)}%) by midnight",
+                              title=f"Today’s on time is projected to end under the {js_num(cfg['ontime'])}% target",
                               why=f"Target {js_num(cfg['ontime'])}%. {fmt(p['shipped'])} of {fmt(p['N'])} orders planned today have left; {fmt(p['D'])} are still open.",
                               action="Ask the outbound supervisor to put today’s pickups first.", doer="Operations manager with the outbound supervisor",
                               ids=[day], done="Today’s on-time figure",

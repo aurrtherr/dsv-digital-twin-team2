@@ -1,15 +1,22 @@
 import type { OrderTable as T, ProjPanel } from '../types';
 import { useApp } from '../ctx';
 import { HBarsView, Rich, StatusIcon } from './common';
+import { useHoverTip } from './charts';
 
 const stateTag = (st: string) => (st === 'Past planned day' ? 'act' : st === 'Due today' ? 'soon' : 'info');
+
+// UX fix 14c: "82% · 41 similar", with the reason in words in the shared hover box
+function Likely({ l }: { l: { pct: number; text: string; why: string } }) {
+  const tp = useHoverTip({ head: 'Similar orders were late', rows: [{ name: 'Late share', val: l.text }], note: l.why });
+  return <span className={`likely${l.pct >= 50 ? ' hi' : ''}`} tabIndex={0} aria-label={`${l.text}. ${l.why}`} {...tp.props}>{l.text}{tp.box}</span>;
+}
 
 export function OrderTable({ tb }: { tb: T }) {
   const { openOrder } = useApp();
   return (
     <>
       <div className="tbl-wrap"><table>
-        <thead><tr><th>Order</th>{!tb.hideC && <th>Country</th>}{!tb.hideF && <th>Forwarder</th>}<th>Planned</th><th>Status</th><th>Packed</th><th className="r">Lines</th><th className="r">Cartons</th></tr></thead>
+        <thead><tr><th>Order</th>{!tb.hideC && <th>Country</th>}{!tb.hideF && <th>Forwarder</th>}<th>Planned</th><th>Status</th><th>Packed</th><th className="r">Lines</th><th className="r">Cartons</th>{tb.likelyCol && <th className="r">Likely late</th>}</tr></thead>
         <tbody>
           {tb.rows.map(o => (
             <tr key={o.i}>
@@ -18,11 +25,13 @@ export function OrderTable({ tb }: { tb: T }) {
               <td>{o.planned}</td><td><span className={`tag st-${stateTag(o.state)}`}>{o.state}</span></td>
               <td>{o.packed ? <span className="ico-lab"><StatusIcon s="ok" /> {o.packed}</span> : <span className="muted">not yet</span>}</td>
               <td className="r num">{o.lines}</td><td className="r num">{o.cartons}</td>
+              {tb.likelyCol && <td className="r num">{o.likely ? <Likely l={o.likely} /> : <span className="muted">–</span>}</td>}
             </tr>
           ))}
         </tbody>
       </table></div>
       {tb.more && <p className="muted small" style={{ margin: '8px 0 0' }}>{tb.more}</p>}
+      {tb.likelyNote && <p className="muted small" style={{ margin: '6px 0 0' }}>{tb.likelyNote} “–” = not due today, or too few similar orders.</p>}
     </>
   );
 }
