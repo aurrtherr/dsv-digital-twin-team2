@@ -616,3 +616,52 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
 .cguide{stroke:var(--ink);stroke-width:1;opacity:.55;pointer-events:none}
 .ctip-host:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 .display .ctip,.display .cguide{display:none !important}
+/* Trends · weekly review (UX fix 13) */
+.tr-filters{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;margin:12px 0 16px;padding:10px 14px;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
+.tr-filters label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-sm);color:var(--muted)}
+.tr-filters select{max-width:200px}
+.tr-seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.tr-seg button{border:0;background:transparent;color:var(--ink);padding:6px 10px;font:inherit;font-size:var(--fs-sm);cursor:pointer}
+.tr-seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent, #fff)}
+.tr-shown{flex-basis:100%;margin:2px 0 0;font-size:var(--fs-sm);color:var(--ink)}
+.tr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.tr-sec h2{margin:0 0 4px;font-size:var(--fs-md)}
+.tr-ans{margin:0 0 8px;font-weight:600;color:var(--ink);font-size:var(--fs-md);line-height:1.35}
+.tr-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}
+.tr-tabs button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:3px 10px;font:inherit;font-size:var(--fs-sm);cursor:pointer}
+.tr-tabs button.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.tr-foot{margin:6px 0 0}
+.tr-rank{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.tr-rank button{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);font:inherit;font-size:var(--fs-sm);padding:3px 4px;border-radius:6px;cursor:pointer}
+.tr-rank button:hover,.tr-rank button:focus-visible{background:var(--surface-2)}
+.tr-rank-bar{height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden}
+.tr-rank-bar span{display:block;height:100%;background:var(--late)}
+.tr-rank-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-mx td,.tr-mx th{padding:4px 6px;font-size:var(--fs-sm)}
+.bar-hit{cursor:pointer;outline:none}
+.bar-hit:hover,.bar-hit:focus-visible{fill:color-mix(in srgb, var(--ink) 8%, transparent)}
+.tr-drill{margin-top:16px}
+.tr-cards{margin-top:20px}
+.tr-cards>h2{font-size:var(--fs-md);margin:0 0 8px}
+.tr-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.tr-card{display:flex;flex-direction:column;gap:8px}
+.tr-card-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.tr-card-f{margin:0;color:var(--ink);font-size:var(--fs-md);line-height:1.4}
+.tr-card .btn{align-self:flex-start}
+.tr-mini{position:relative;display:flex;gap:6px;height:64px;margin-top:16px;border-bottom:1px solid var(--line)}
+.tr-mini-ref{position:absolute;left:0;right:0;border-top:2px dashed var(--ink);opacity:.6;z-index:1}
+.tr-mini-col{position:relative;flex:1;height:100%;min-width:0}
+.tr-mini-bar{position:absolute;bottom:0;left:15%;width:70%;background:var(--bar);border-radius:3px 3px 0 0}
+.tr-mini-bar.over{background:var(--late)}
+.tr-mini-v{position:absolute;left:0;right:0;text-align:center;font-size:11px;color:var(--ink);z-index:2}
+.tr-mini-l{position:absolute;left:0;right:0;bottom:-17px;text-align:center;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr-card .tr-mini{margin-bottom:16px}
+@media (max-width:1100px){.tr-grid{grid-template-columns:minmax(0,1fr)}}
+/* text printed inside a coloured bar: white on the dark light-mode bars, dark ink on the light dark-mode bars (≥ 4.5:1) */
+:root{--on-bar:#FFFFFF}
+[data-theme="dark"]{--on-bar:var(--canvas)}
+.tr-sec svg[role=img]{max-height:176px !important}
+.tr-tabs{margin:0 0 4px}
+.tr-ans{margin:0 0 6px}
+.tr-filters{margin:10px 0 12px;padding:8px 12px}

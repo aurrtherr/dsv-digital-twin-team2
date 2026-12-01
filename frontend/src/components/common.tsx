@@ -105,7 +105,7 @@ export const JOB: Record<string, string> = {
   outbound: 'Outbound: get today’s orders handed over on their planned day.',
   inbound: 'Inbound: get today’s deliveries received on time.',
   activity: 'See what happened in the warehouse in the last few hours.',
-  trends: 'See whether the week is getting better or worse.',
+  trends: 'Look back over the week, find what keeps going wrong and why, and decide what to change.',   // UX fix 13
   whatif: 'Plan the staff for a change in volume.',
   checks: 'Find the records that look wrong and mark them as checked.',
   rules: 'See every rule the twin watches, who acts on it and why.',
