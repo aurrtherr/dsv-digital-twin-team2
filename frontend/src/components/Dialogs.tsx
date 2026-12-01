@@ -203,7 +203,7 @@ export function AsnDialog({ a, onClose }: { a: AsnDetail; onClose: () => void })
       <div className="tbl-wrap" style={{ maxHeight: 300, overflow: 'auto' }}><table><thead><tr><th>Line</th><th>SKU</th><th>Packing</th><th className="r">Expected</th><th className="r">Received</th><th>Match</th><th>Zone</th></tr></thead>
         <tbody>{a.lines.map((r, i) => <tr key={i}><td className="num">{r.line}</td><td className="num">{r.sku}</td><td>{r.pack}</td><td className="r num">{r.exp}</td><td className="r num">{r.rcv}</td>
           <td>{r.match == null ? <span className="muted">—</span> : r.match ? <span className="ico-lab"><StatusIcon s="ok" /> match</span> : <b className="ico-lab" style={{ color: 'var(--late)' }}><StatusIcon s="action" /> differs</b>}</td><td>{r.zone}</td></tr>)}</tbody></table></div>
-      <p className="muted small" style={{ margin: 0 }}>Line = ASN + Ref Line + Functional Packing (DSV A5); received quantities summed across split receipts.</p>
+      <p className="muted small" style={{ margin: 0 }}>Line = ASN + Ref Line + Functional Packing (client answer A5); received quantities summed across split receipts.</p>
       <div className="row"><button className="btn pri" type="button" onClick={onClose}>Close</button></div>
     </Dialog>
   );

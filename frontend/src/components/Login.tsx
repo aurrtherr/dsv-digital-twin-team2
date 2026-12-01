@@ -30,6 +30,7 @@ main.lg{min-height:100vh;background:var(--canvas);color:var(--text);font-family:
 .lg-brand img{width:48px;height:48px}
 .lg-brand h1{font-family:var(--font-heading);font-weight:700;font-size:var(--fs-3xl);line-height:1;margin:0;color:var(--text)}
 .lg-tag{margin:16px 0 0;color:var(--text-2);font-size:var(--fs-md)}
+.lg-about{margin:6px 0 0;color:var(--text-2);font-size:var(--fs-sm)}
 .lg-h{font-family:var(--font-heading);font-weight:600;font-size:var(--fs-xl);margin:56px 0 8px;color:var(--text)}
 .lg-sub{margin:0;color:var(--text-2);font-size:calc(16px * var(--fs-scale))}
 .lg-roles{list-style:none;margin:32px 0 0;padding:0;width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
@@ -58,7 +59,8 @@ export function Login({ onLogin, last }: { onLogin: (u: User) => void; last?: st
           <img className="only-light" src={MARK_L} alt="" /><img className="only-dark" src={MARK_D} alt="" />
           <h1>Dymos</h1>
         </div>
-        <p className="lg-tag">A live twin of your warehouse, ready to act on</p>
+        <p className="lg-tag">A twin of your warehouse, ready to act on</p>
+        <p className="lg-about">A digital twin of one week in a warehouse run by a global logistics provider.</p>
         <h2 className="lg-h" id="lg-roles-h">Select your role</h2>
         <p className="lg-sub">Prototype: pick a role to continue. No sign-in needed.</p>
         <ul className="lg-roles" aria-labelledby="lg-roles-h">

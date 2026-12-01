@@ -64,15 +64,15 @@ def test_approve_sends_to_card_team(store, monkeypatch):
 
 
 def test_in04_goes_to_dsv_admin(store, monkeypatch):
-    """IN-04's card says "DSV admin creates the order": the dialog pre-selects DSV admin; the inbound supervisor ticks it."""
+    """IN-04's card says "Admin team creates the order": the dialog pre-selects the admin team; the inbound supervisor ticks it."""
     monkeypatch.setattr(svc, "get_store", lambda: store)
     t = 17 * 1440 + 15 * 60   # Mon 18 Aug 15:00, first hour IN-04 fires
     c = next(c for c in all_cards(Ctx(store=store, t=t), snapshot(t)) if c["rule"] == "IN-04")
-    assert c["assign"] == ["admin"] and c["doer"].startswith("DSV admin")
+    assert c["assign"] == ["admin"] and c["doer"].startswith("Admin team")
     x_id = svc.approve(t, "in", c["key"], c["assign"], None)["undo"]["id"]
     with pytest.raises(svc.ActionError):
         svc.tick(t, "dq", x_id, "admin")
-    assert svc.tick(t, "in", x_id, "admin")["toast"] == "IN-04 · DSV admin part marked done"
+    assert svc.tick(t, "in", x_id, "admin")["toast"] == "IN-04 · Admin team part marked done"
 
 
 def _out01(store):
@@ -316,3 +316,47 @@ def test_putaway_zone_shares_add_up_and_filter_inbound(store, monkeypatch):
     seq = svc.frame(FRI_0900, None, "in", "inbound", {"inZone": "SEQ"})["data"]
     assert full["zone"] is None and seq["zone"] == {"k": "SEQ", "lab": "SEQ"} and len(seq["list"]) <= len(full["list"])
     assert ratio_text(1.04) == "1.04" and ratio_text(1.5) == "1.5" and ratio_text(0.97) == "0.97"
+
+
+# ---------------------------------------------------------------- course rule: no client name on any screen
+def test_no_client_name_on_screen(store, monkeypatch):
+    """Everything the API sends to the screen, for every screen and role (now, looking back, projection), plus order,
+    ASN, What-if and meta, must not name the client. Code, comments and docs may. Checks the responses, not the code."""
+    import json
+    import re
+    from app.engine import ROLES
+    from app.screens import VIEWS
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    bad = re.compile(r"dsv", re.I)
+    hits = []
+
+    def scan(label, obj):
+        txt = json.dumps(obj, ensure_ascii=False)
+        hits.extend(f"{label}: …{txt[max(0, m.start() - 50):m.end() + 50]}…" for m in bad.finditer(txt))
+
+    for r in ("in", "out", "plan", "dq", "mgr"):                 # example tasks, so Tasks and task panels have content
+        try:
+            svc.seed(FRI_0900, r)
+        except svc.ActionError:
+            pass
+    for t in (16 * 1440 + 540, 18 * 1440 + 1200, FRI_0900, 23 * 1440 + 600):
+        for r in ROLES:
+            for v in VIEWS:
+                scan(f"{v}/{r}@{t}", svc.frame(t, None, r, v, {}))
+            scan(f"past/{r}@{t}", svc.frame(t, t - 600, r, "priorities", {}))
+            scan(f"projection/{r}@{t}", svc.frame(t, t + 300, r, "priorities", {}))
+    scan("meta", svc.meta())
+    scan("whatif", svc.get_whatif(20))
+    for i in range(0, 19000, 499):
+        scan(f"order {i}", svc.get_order(i, FRI_0900, None, "out"))
+    for i in range(0, 1500, 37):
+        scan(f"asn {i}", svc.get_asn(i, FRI_0900, None, "in"))
+    assert not hits, "\n".join(hits[:20])
+
+
+def test_no_client_name_in_page_head():
+    """index.html: the browser tab title and the meta tags (what a shared link or the tab shows)."""
+    import re
+    html = (Path(__file__).resolve().parents[2] / "frontend" / "index.html").read_text()
+    head = re.findall(r"<title>.*?</title>|<meta[^>]*>", html, re.S | re.I)
+    assert head and not [h for h in head if re.search(r"dsv", h, re.I)]

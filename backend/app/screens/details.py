@@ -17,7 +17,7 @@ def order_detail(ctx: Ctx, i: int) -> dict:
             "packed": when(int(D.o_ready[i])) if D.o_has_ready[i] and D.o_ready[i] <= t else "not yet",
             "handed": when(int(D.o_hand[i])) if D.o_hand[i] <= t else "not yet",
             "lines": [{"line": r[0], "sku": D.extra["skus"][r[1]], "qty": fmt(r[2]), "carton": cs[r[3]], "milk": cs[r[3]] in D.milk_ids} for r in rows],
-            "foot": f"{len(rows)} line{'s' if len(rows) > 1 else ''} · {len(cs)} carton{'s' if len(cs) > 1 else ''}. Lines and cartons come from DSV’s outbound report."}
+            "foot": f"{len(rows)} line{'s' if len(rows) > 1 else ''} · {len(cs)} carton{'s' if len(cs) > 1 else ''}. Lines and cartons come from the outbound report."}
 
 
 def asn_detail(ctx: Ctx, i: int) -> dict:
