@@ -37,13 +37,13 @@ def _get(path: str, q: dict) -> dict:
     if path == "/api/meta":
         return svc.meta()
     if path == "/api/frame":
-        params = {k: g(k) for k in ("obBy", "obSel", "arSel", "traceQ", "tlPast", "tlNext", "inZone")}
+        params = {k: g(k) for k in ("obBy", "obSel", "arSel", "traceQ", "tlPast", "tlNext", "inZone", "trF", "trSel")}
         params["obCap"] = _int(g("obCap"))
         params["trWk"] = g("trWk") in ("true", "1")
         params["wi"] = _int(g("wi"), 20)
         return svc.frame(int(g("t")), _int(g("at")), g("role", "out"), g("view", "shift"), params)
     if path == "/api/frames":
-        params = {k: g(k) for k in ("obBy", "obSel", "arSel", "traceQ", "tlPast", "tlNext", "inZone")}
+        params = {k: g(k) for k in ("obBy", "obSel", "arSel", "traceQ", "tlPast", "tlNext", "inZone", "trF", "trSel")}
         params["obCap"] = _int(g("obCap"))
         params["trWk"] = g("trWk") in ("true", "1")
         params["wi"] = _int(g("wi"), 20)

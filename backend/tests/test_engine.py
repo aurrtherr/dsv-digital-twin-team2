@@ -431,3 +431,71 @@ def test_hover_detail():
     after = [e for e in c["hover"] if e["x"] > c["now"]]
     assert after and all(e["rows"][0]["proj"] for e in after) and not any(e["rows"][0]["proj"] for e in c["hover"] if e["x"] <= c["now"])
     assert all(t["tip"]["rows"][0]["val"] == t["valText"] for t in d["tiles"] if t["tip"]["rows"][0]["name"] == "Now")
+
+
+# ---------------------------------------------------------------- UX fix 13: Trends as the weekly review
+from app.fmt import day_n, to_fixed  # noqa: E402
+from app.screens.dashboard import ratio_text  # noqa: E402
+
+
+def _trends(t, **p):
+    return svc.frame(t, None, "mgr", "trends", {"trWk": True, **p})["data"]
+
+
+def test_trends_numbers_match_the_rules(store, monkeypatch):
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    """On-time per day, forwarder late share, zone share and workload ratio equal what MGR-01..04 use."""
+    import numpy as np
+    from app.engine import fwd_late, on_time, work, WEEK
+    from app.screens.trends import late_by, parse_filters, zone_lines
+    from app.dataset import get_dataset
+    D = get_dataset()
+    t = 23 * 1440 + 600                                           # Mon 24 Aug 10:00: the whole week is in the past
+    d = _trends(t)
+    a = {r["label"]: r for r in d["sections"][0]["chart"]["rows"]}
+    for y in range(16, 21):                                       # MGR-01: on time per planned day
+        n, late = D.late_by_day[f"2026-08-{y + 1:02d}"]
+        assert a[day_n(y)]["valLabels"][0] == f"{to_fixed(on_time(y), 0)}%"
+        assert f"{late:,} late of {n:,} orders" in a[day_n(y)]["tips"][0]
+    f = parse_filters({"trWk": True}, 23)                         # MGR-02: forwarder late share = engine.fwd_late
+    assert {k: tuple(v) for k, v in late_by(D, f, t, 23, D.o_fwd).items()} == dict(fwd_late(23, t))
+    zl = zone_lines(D)                                            # MGR-03: SEQ + HBS lines = the rule's count
+    assert (zl["SEQ"] + zl["HBS"] == D.a_line_seq).all()
+    z = {r["label"]: r for r in d["sections"][1]["zones"]["rows"]}
+    for y in range(16, 23):
+        m = D.a_has_gr & (D.a_gr // 1440 == y)
+        assert z[day_n(y)]["valLabels"][0] == f"{to_fixed(100 * D.a_line_seq[m].sum() / D.a_line_n[m].sum(), 0)}%"
+    av = sum(work(x) for x in WEEK) / len(WEEK)                   # MGR-04: workload ratio against the weekday average
+    w = {r["label"]: r for r in d["sections"][2]["chart"]["rows"]}
+    for y in range(16, 23):
+        assert w[day_n(y)]["vals"][0] == work(y)
+        assert f"{ratio_text(work(y) / av)}×" == w[day_n(y)]["valLabels"][0]
+
+
+def test_trends_cards_follow_the_rules_and_filters(store, monkeypatch):
+    from app.engine import rules
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    t = 20 * 1440 + 540                                           # Fri 21 Aug 09:00
+    d = _trends(t)
+    cards = {c["rule"]: c for c in d["cards"]}
+    mgr02 = next(c for c in rules(Ctx(store=store, t=t), snapshot(t)) if c["rule"] == "MGR-02")
+    assert cards["MGR-02"]["finding"].startswith(f"{len(mgr02['ids'])} of ")   # same forwarders as the rule
+    for c in d["cards"]:                                          # rule, limit, evidence and one action on every card
+        assert c["rule"] and c["limit"] and c["finding"] and c["chart"]["bars"] and c["action"]["lab"]
+    words = " ".join([c["finding"] for c in d["cards"]] + [s["answer"] for s in d["sections"]]).lower()
+    assert not any(w in words for w in ("because", "bottleneck", "slowest", "due to", "caused", "root cause"))
+    assert all(int(r["pick"].split("|")[1]) <= 20 for r in d["sections"][2]["chart"]["rows"])   # nothing after the replay day
+    assert d["sections"][2]["chart"]["rows"][-1]["sub"] == "partial"                         # today so far is marked
+    milk = _trends(t, trF="16-23|milk|||A")                       # a filter changes every section
+    assert all(a["answer"] != b["answer"] for a, b in zip(d["sections"][:3], milk["sections"][:3]))
+    late_b = _trends(t, trF="16-23|all|||B")
+    assert late_b["sections"][0]["answer"] != d["sections"][0]["answer"]
+    dr = _trends(t, trSel="dl|19")["drill"]                       # a bar opens the orders behind it
+    assert dr["kind"] == "orders" and dr["n"] == 1213
+    import numpy as np                                            # I6 definitions A–D reproduce the analysis (Block 14d)
+    from app.dataset import get_dataset
+    from app.screens.trends import LATE_DEFS
+    D = get_dataset()
+    m = D.o_has_plan
+    lates = {k: int((D.o_hand[m] > np.array([f(int(x)) for x in D.o_planned[m]])).sum()) for k, (_, f) in LATE_DEFS.items()}
+    assert lates == {"A": 4436, "B": 1059, "C": 10775, "D": 3798}

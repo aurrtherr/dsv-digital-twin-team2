@@ -23,6 +23,7 @@ The order follows one rule: make the main job work (find the problem, act on it,
 | 10 | Plain language and tooltips | Best done once layouts are stable | 1 day |
 | 11 | Each role sees its own screens | Safe once each screen has a clear job | Half a day |
 | 12 | 3-step tour and ? help | Explains the finished interface | 1 day |
+| Fix 13 | Trends becomes the weekly review | The manager and planner find what keeps going wrong and decide what to change; do before the re-test | 1.5 days |
 | 13 | Re-test and compare | Evidence for the final presentation | 30 min |
 
 After every fix: run `pytest` in `backend/` and `npm run build` in `frontend/`, check the five role flows still work, and tick the fix in `WORK_SPLIT.md`.
@@ -448,7 +449,7 @@ Rule for charts: keep a chart only where the shape over time changes a decision 
    3. Approve button: "Approve sends the task to the right team. Follow-ups shows when we confirm it’s done."
 2. Write the text per role (the inbound supervisor’s step 2 points at dock waits; the data owner’s at records to check).
 3. Add a ? button in the header that opens a help panel: "Show the tour again", what each status means (Fix 8), what Late means, the keyboard keys (moved from the header in Fix 6).
-4. Show a one-line banner on first visit only: "A replay of one real week of DSV data. Nothing here changes DSV’s systems."
+4. Show a one-line banner on first visit only: "A replay of one real week of the client’s data. Nothing here changes DSV’s systems."
 5. Store "tour seen" per role in `whtwin.ui.v1`; Reset demo clears it.
 
 **Files.** New `frontend/src/components/Tour.tsx` and `Help.tsx`, `App.tsx`, `styles.css`. Build the popovers in-house (no new package), positioned from each target element’s `getBoundingClientRect()`.
@@ -460,6 +461,38 @@ Rule for charts: keep a chart only where the shape over time changes a decision 
 - The tour is keyboard accessible: Tab reaches Next and Skip, Esc closes it, and focus returns to the page.
 - It does not reappear after Skip or after the last step, until Reset demo or "Show the tour again".
 - In the re-test (run half the people with the tour), the tour group is not slower on Task 1 than the no-tour group. If they are, cut or shorten the tour.
+
+## Fix 13: Trends becomes the weekly review
+
+**Purpose (shown under the page title).** "Look back over the week, find what keeps going wrong and why, and decide what to change." Main users: operations manager and planner. Others can open it read-only.
+
+**Problem.** Trends was a set of week-level charts with no answer, did not follow the replay clock, and gave no way to act or to see the orders behind a bar.
+
+**Change.**
+
+1. Four sections, each a question with a one-line answer at the top worked out from the data:
+   - "Are we shipping on time?" On time by planned day against the on-time target (Settings), by forwarder and by country, and the I7 forwarder × country matrix of orders overdue now. Example answer: "On time 2 of 4 weekdays; Thu 20 lowest at 61% (target 70%). 6 forwarders left 90%+ late, most late orders: FORWARDER 112 (575)."
+   - "Is inbound keeping up?" Dock waits against usual by delivery type, receipts per day, and the SEQ / HBS share of received lines against the MGR-03 limit (with the AS / SEQ / HBS mix).
+   - "Is the workload above what 20 people can handle?" Lines per day against the MGR-04 limit (1.25× the weekday average), with people needed on the What-if basis and an "Open What-if" link.
+   - "Can we trust the data?" Data-check counts per day.
+2. Insight cards: one per manager rule that fires in the filtered period (MGR-01 to MGR-04), plus OUT-04 / OUT-05 groups over their limit at the end of 2 or more days. Each card: the finding in one sentence with numbers, a small chart, the rule ID and limit, and one action (Create task, filled in; Change limit for the manager; Open What-if). Cards and answers state patterns, never causes (DSV addendum): no "bottleneck", "because" or "slowest stage".
+3. A filter bar that stays at the top: dates (17–24 Aug), weekdays only or whole week, flow (Milkrun / Normal / other), forwarder, country and the definition of late (I6: A–D). Every section, chart and card follows it; forwarder and country apply to the outbound parts only. Kept in `whtwin.ui.v1`.
+4. Follows the replay clock: days after the current time are not shown; today so far is marked "partial" and is not judged.
+5. Click any bar, forwarder or country row to list the orders or deliveries behind it (each opens its dialog); a matrix cell opens that lane on Outbound.
+6. Uses the shared bar chart (`SvgBars`, now clickable). The Fix 5d hover box comes when that branch is merged.
+7. Stage timing (I4) and projection accuracy stay, under "More" at the bottom.
+
+**Files.** `backend/app/screens/trends.py`, `backend/app/main.py` and `dev_server.py` (two filter parameters), `backend/tests/test_engine.py`; `frontend/src/views/Trends.tsx`, `components/charts.tsx` (`SvgBars` `onPick`; bar labels readable in dark mode), `components/Dialogs.tsx` (New task can arrive filled in), `App.tsx`, `ctx.ts`, `api.ts`, `types.ts`, `styles.css`. `engine.py` is unchanged: the page reuses `fwd_late`, `on_time`, `work`, `WEEK` and the same fields as MGR-01..04.
+
+**Success criteria.**
+
+- A manager can answer "Which forwarder should we review this week, and why?" in under 30 s (test with a person in Step 13).
+- Each of the four sections shows its one-line answer above the fold at 1440 × 900.
+- Every insight card names the rule, the limit, the evidence and one action.
+- Changing any filter updates every section and card it applies to.
+- No card or answer line claims a cause.
+- Text contrast of at least 4.5:1 in light and dark.
+- On time per day, forwarder late share, zone share and workload ratio equal the values the rules use (tests).
 
 ## Step 13: Re-test and compare
 
@@ -479,6 +512,7 @@ Run the Step 0 test again with 3–5 new people (not the same ones; they would r
 | Dashboard 3-second test (Fix 5) | n/a | / 5 | at least 4 of 5 |
 | What-if answer found in 15 s (Fix 7) | missed (P3) | / 5 | at least 4 of 5 |
 | What-if: how many extra people on Tuesday if volume grows 20%? (Fix 7) | n/a | / 5 | under 10 s |
+| Trends: "Which forwarder should we review this week, and why?" (Fix 13, managers) | n/a | / 5 | under 30 s |
 | Replay described as jumping or slow | yes (P2) |  | nobody |
 
 **Success criteria for the whole plan:** every target in the table is met. Any target that is missed points back to its fix; note it as a next step in the presentation rather than hiding it.
