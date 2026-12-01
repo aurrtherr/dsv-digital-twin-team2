@@ -37,7 +37,7 @@ const SCREENS: Record<string, () => ReactElement> = {
 // UI preferences stay in this browser. Tasks, decisions and limits live on the backend.
 const KEY = 'whtwin.ui.v1';
 const DEFAULT_UI: UiState = {
-  t: 20 * 1440 + 540, at: null, role: 'out', view: 'priorities', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', tlOpen: false, protoHidden: false, idleOn: true, idleMin: 2,
+  t: 20 * 1440 + 540, at: null, role: 'out', view: 'priorities', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', tlOpen: false, protoHidden: false, idleOn: true, idleMin: 2, inZone: null,
   navOpen: {}, othersOpen: false, obBy: 'lane', obSel: null, obCap: 15, arSel: null, traceQ: '0000031762', trWk: false, wi: 20, acH: 3,
 };
 const loadUi = (): UiState => { try { return { ...DEFAULT_UI, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return DEFAULT_UI; } };
@@ -93,7 +93,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [pre, setPre] = useState<{ n: number; of: number }>({ n: 0, of: 0 });   // timeline hours cached so far
   const query = (p: Partial<FrameQuery> = {}): FrameQuery => ({ t: ui.t, at: ui.at, role: ui.role, view: ui.view, obBy: ui.obBy, obSel: ui.obSel,
-    obCap: ui.obCap, arSel: ui.arSel, traceQ: ui.traceQ, trWk: ui.trWk, wi: ui.wi, acH: ui.acH, tlPast: ui.tlPast, tlNext: ui.tlNext, ...p });
+    obCap: ui.obCap, arSel: ui.arSel, traceQ: ui.traceQ, trWk: ui.trWk, wi: ui.wi, acH: ui.acH, tlPast: ui.tlPast, tlNext: ui.tlNext, inZone: ui.inZone, ...p });
   const keyOf = (q: FrameQuery) => JSON.stringify({ ...q, wi: q.view === 'whatif' ? 0 : q.wi, rev });   // What-if fetches its own answer
   const cached = (q: FrameQuery): Frame | null => {
     const hit = cache.current.get(keyOf(q));

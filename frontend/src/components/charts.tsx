@@ -256,7 +256,8 @@ export function FlowChart({ c, height = 220, fs = 12 }: { c: FlowSpec; height?: 
       {c.kind === 'days' && c.actual.map(([a, b]) => <circle key={a} cx={x(a)} cy={y(b)} r="4" fill="var(--primary)" />)}
       {c.kind === 'days' && c.proj.map(([a, b]) => <circle key={a} cx={x(a)} cy={y(b)} r="4" fill="var(--surface)" stroke="var(--primary)" strokeWidth="2" />)}
       {c.kind === 'time' && <line x1={x(c.now)} x2={x(c.now)} y1={T} y2={H - B} stroke="var(--ink)" strokeDasharray="2 3" opacity=".6" />}
-      {c.ticks.map(([a, l], k) => <text key={k} x={x(a)} y={H - 6} fontSize={fs} fill="var(--muted)"
+      {c.ticks.map(([a, l], k) => (c.kind === 'time' && a !== c.now && Math.abs(x(a) - x(c.now)) < 40) ? null   // hide a tick label the Now marker would overlap (UX fix 5c)
+        : <text key={k} x={x(a)} y={H - 6} fontSize={fs} fill="var(--muted)"
         textAnchor={c.kind === 'days' ? 'middle' : k === 0 ? 'start' : k === c.ticks.length - 1 ? 'end' : 'middle'}>{l}</text>)}
     </svg></div>
   );
