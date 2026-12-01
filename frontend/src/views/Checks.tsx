@@ -41,7 +41,7 @@ export default function Checks() {
                     <td className="num">{j === 0 ? o.handed : ''}</td>
                     <td className="num">{l.sku}</td><td className="num">{l.lot}</td>
                     <td className="r num">{l.rcv}</td><td className="r num">{l.shp}</td>
-                    <td className="r num">{l.diff}{l.dbl && <> <span className="tag wait">2×</span></>}</td>
+                    <td className="r num">{l.diff}{l.dbl && <> <span className="tag st-info">2×</span></>}</td>
                   </tr>)))}</tbody></table></div>
             </details>
           ) : <div className="empty">None of these orders has left the warehouse yet at this time.</div>}
