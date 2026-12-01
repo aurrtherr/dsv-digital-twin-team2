@@ -91,12 +91,25 @@ def whatif(ctx: Ctx, wi: int) -> dict:
          "value": f"{money(extra(nw))} a day"},
     ]
 
+    # UX fix 7: the answer first. Same numbers as before; the difference from today's 20 is split into what this week's
+    # own workload already needs (the figure at 0%) and what the volume change adds on top.
+    n0 = _need(sum(load[:5]) / 5, prod)                 # typical weekday at 0% (this week's actual workload)
+    diff = lambda n: "same as" if n == STAFF else f"{abs(n - STAFF)} {'more' if n > STAFF else 'fewer'} than"
+    vol = "today’s volume" if wi == 0 else f"{sign}{wi}% volume"
+    headline = f"At {vol}: {nw} people on a typical weekday ({diff(nw)} today’s {STAFF})"
+    base = f"This week already needs {n0} ({diff(n0)} today’s {STAFF})"
+    adds = ("No volume change, so nothing is added" if wi == 0
+            else f"{sign}{wi}% volume adds {nw - n0}" if nw >= n0 else f"{wi}% volume removes {n0 - nw}")
+
     cost_parts = ([" The extra manpower costs ", (f"{money(extra(nw))} on a typical weekday", True),
                    " and ", (money(peak_cost), True), " on the busiest day."]
                   if peak_cost or extra(nw) else [" No additional manpower is needed."])
 
     return {
         "wi": wi,
+        "headline": headline, "base": base, "adds": adds, "n0": n0,
+        "costText": (f"Extra manpower costs {money(extra(nw))} on a typical weekday and {money(peak_cost)} on the busiest day"
+                     if peak_cost or extra(nw) else "No additional manpower is needed"),
         "sentence": R("At ", (f"{sign}{wi}% volume", True), " a typical weekday needs ", (f"{nw} people", True),
                       f" ({_signed(nw - STAFF)} vs today) and the busiest day ", (str(need[peak_i]), True),
                       f". {over} of 5 weekdays go over {STAFF}.", *cost_parts),
@@ -110,7 +123,7 @@ def whatif(ctx: Ctx, wi: int) -> dict:
                  "note": "Basic monthly wage, set on the Settings screen"},
         "avgLoad": f"{fmt(js_round(av))} lines a day (Mon–Sun)",
         "prod": f"{fmt(js_round(prod))} lines per person a day ({prod_hr:.1f} an hour)",
-        "chart": bars_spec(rows, "People needed each day", max([45] + need) * 1.1, [0, 10, 20, 30, 40], str,
+        "chart": bars_spec(rows, f"{headline}. People needed each day", max([45] + need) * 1.1, [0, 10, 20, 30, 40], str,
                            STAFF, f"Today: {STAFF} people"),
         "table": table,
         "linesHead": f"Lines at {sign}{wi}%",

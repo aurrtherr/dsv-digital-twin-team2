@@ -360,3 +360,14 @@ def test_no_client_name_in_page_head():
     html = (Path(__file__).resolve().parents[2] / "frontend" / "index.html").read_text()
     head = re.findall(r"<title>.*?</title>|<meta[^>]*>", html, re.S | re.I)
     assert head and not [h for h in head if re.search(r"dsv", h, re.I)]
+
+
+def test_whatif_answer_first():
+    """UX fix 7: the answer as a headline, split into this week's own need and what the volume change adds."""
+    w = svc.get_whatif(20)
+    assert w["headline"] == f"At +20% volume: {w['typical']['n']} people on a typical weekday ({w['typical']['n'] - 20} more than today’s 20)"
+    assert w["base"] == f"This week already needs {w['n0']} ({w['n0'] - 20} more than today’s 20)"
+    assert w["adds"] == f"+20% volume adds {w['typical']['n'] - w['n0']}"
+    z = svc.get_whatif(0)
+    assert z["typical"]["n"] == z["n0"] and z["headline"].startswith("At today’s volume:") and "nothing is added" in z["adds"]
+    assert w["headline"] in w["chart"]["label"]
