@@ -1,7 +1,7 @@
 import { useApp } from '../ctx';
 import { KpiGrid } from '../components/Kpi';
 import { RuleCard } from '../components/Card';
-import { LateChip, Rich } from '../components/common';
+import { JOB, LateChip, Rich } from '../components/common';
 import { OrderTable, ProjPanelView } from '../components/OrderTable';
 
 export default function AtRisk() {
@@ -9,7 +9,7 @@ export default function AtRisk() {
   const d = frame.data;
   return (
     <>
-      <div className="head"><div><h1>Packing priorities</h1><p className="sub"><Rich r={d.lead} /></p></div><div className="chips"><LateChip /></div></div>
+      <div className="head"><div><h1>Packing priorities</h1><p className="sub"><b>{JOB.atrisk}</b> <Rich r={d.lead} /></p></div><div className="chips"><LateChip /></div></div>
       <ProjPanelView p={d.proj} />
       <KpiGrid ks={d.kpis} />
       <div className="grid2">

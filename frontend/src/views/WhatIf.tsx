@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../ctx';
 import { api } from '../api';
 import { SvgBars } from '../components/charts';
+import { JOB } from '../components/common';
 
 export default function WhatIf() {
   const { frame, ui, set } = useApp();
@@ -18,7 +19,7 @@ export default function WhatIf() {
   };
   return (
     <>
-      <div className="head"><div><h1>What-if: volume vs people</h1><p className="sub">If volume changes, how many people would the warehouse need, with each person handling the same work as today?</p></div>
+      <div className="head"><div><h1>What-if: volume vs people</h1><p className="sub"><b>{JOB.whatif}</b> If volume changes, how many people would the warehouse need, with each person handling the same work as today?</p></div>
         <span className="chip">Today: <b>20 people</b></span></div>
       <div className="wi">
         <section className="panel"><h2>Volume change</h2>

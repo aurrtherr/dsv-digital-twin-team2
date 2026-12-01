@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../ctx';
-import { Empty, Rich } from '../components/common';
+import { Empty, JOB, Rich } from '../components/common';
 
 // I5 part 2: hourly bars with a hover box showing the exact count (same look as the Inbound receiving-queue chart)
 function HourChart({ spec, unit }: { spec: any; unit: string }) {
@@ -50,7 +50,7 @@ export default function Activity() {
   const open = (e: any) => (e.open === 'asn' ? openAsn(e.i) : openOrder(e.i));
   return (
     <>
-      <div className="head"><div><h1>Recent activity</h1><p className="sub"><Rich r={d.lead} /></p></div></div>
+      <div className="head"><div><h1>Recent activity</h1><p className="sub"><b>{JOB.activity}</b> <Rich r={d.lead} /></p></div></div>
       <section className="panel"><h2>Recent warehouse events <span className="muted small">({d.range})</span></h2>
         <p className="sec-sub">Pick how far back to look and which event types to show. To look at an earlier time, move the timeline back.</p>
         <div className="chips" role="group" aria-label="Look back" style={{ marginBottom: 8 }}>

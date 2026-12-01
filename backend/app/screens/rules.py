@@ -16,7 +16,7 @@ RULES = [
     ["OUT-05", "Country with many overdue", "out", "live"], ["OUT-06", "Due today, not fully packed (planner proposes)", "out", "live"],
     ["DQ-01", "Planned before created", "dq", "live"], ["DQ-02", "No planned date", "dq", "live"], ["DQ-03", "Dock with no receipt (120 h+)", "dq", "live"],
     ["DQ-04", "Contents mismatch", "dq", "live"], ["DQ-05", "Clock drift (+8 h)", "dq", "Resolved on load"],
-    ["DQ-06", "Identical rows: label, never delete", "dq", "Count on Data checks"], ["DQ-07", "Missing fields", "dq", "Counts on Data checks"],
+    ["DQ-06", "Identical rows: mark as checked, nothing is deleted", "dq", "Count on Data checks"], ["DQ-07", "Missing fields", "dq", "Counts on Data checks"],
     ["MGR-01", "On-time below target", "mgr", "live"], ["MGR-02", "Forwarder with a high late share", "mgr", "live"],
     ["MGR-03", "Receipts to SEQ / HBS above limit", "mgr", "live"], ["MGR-04", "Workload above limit", "mgr", "live"],
 ]

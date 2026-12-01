@@ -1,13 +1,13 @@
 import { Fragment } from 'react';
 import { useApp } from '../ctx';
-import { Rich } from '../components/common';
+import { JOB, Rich } from '../components/common';
 
 export default function Rules() {
   const { frame, go } = useApp();
   const d = frame.data;
   return (
     <>
-      <div className="head"><div><h1>Rules</h1><p className="sub"><Rich r={d.lead} /></p></div>
+      <div className="head"><div><h1>Rules</h1><p className="sub"><b>{JOB.rules}</b> <Rich r={d.lead} /></p></div>
         <div className="chips"><button type="button" className="btn" onClick={() => go('settings')}>Open Settings →</button></div></div>
       <section className="panel"><h2>All rules</h2>
         <div className="tbl-wrap"><table><thead><tr><th>Rule</th><th>When this happens</th><th>Limit</th><th>In this prototype</th><th className="r">Cards now</th></tr></thead>

@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import type { CSSProperties } from 'react';
 import type { ReactNode } from 'react';
+import { useId } from 'react';
 import type { HBars, Rich as RichT, Tag as TagT } from '../types';
 
 export const Rich = ({ r }: { r: RichT }) => (
@@ -75,9 +76,42 @@ export const Empty = ({ children, card }: { children: ReactNode; card?: boolean 
   <div className={`${card ? 'empty-card' : 'empty'} has-pal`}><Pal /><div>{children}</div></div>
 );
 
-export const LateChip = () => (
-  <span className="chip"><b>Late</b> = handed over on a later calendar day than planned</span>
-);
+// ---------- UX fix 10: plain words. One tooltip component (an ⓘ next to a word) and one glossary.
+export const GLOSSARY: Record<string, string> = {
+  'Late': 'Handed over on a later calendar day than planned.',
+  'Planned day': 'The day the order is planned to leave the warehouse (Planned Post Date in DSV’s report).',
+  'Expected': 'What the twin expects from this week’s pace at this hour. It is not real data.',
+  'Milkrun': 'A regular shuttle between DSV sites. It is the one flow where an inbound carton keeps its ID when it leaves, so it can be followed from dock to forwarder.',
+  'ASN': 'Advance shipping notice: one inbound delivery and the lines DSV expects in it.',
+  'LPN': 'Licence plate number: the ID on an inbound carton or pallet. For Milkrun it is also the outbound carton ID.',
+  'Coming up': 'Will become a problem today if nothing changes. The time says when.',
+  'Priorities': 'What needs you now, biggest first. Approving one turns it into a task.',
+};
+/** A word with an ⓘ that explains it on hover or keyboard focus. */
+export function Term({ w, children }: { w: string; children?: ReactNode }) {
+  const id = useId();
+  return (
+    <span className="term">{children ?? w}<button type="button" className="ti" aria-label={`What does “${w}” mean?`} aria-describedby={id}>ⓘ</button>
+      <span role="tooltip" id={id} className="ti-tip">{GLOSSARY[w] ?? w}</span></span>
+  );
+}
+export const LateChip = () => <span className="chip"><Term w="Late" /></span>;
+
+/** UX fix 10: each screen's subtitle starts with its job. */
+export const JOB: Record<string, string> = {
+  dashboard: 'See how today is going.',
+  priorities: 'Decide what to act on now.',
+  tasks: 'Get the agreed work done and confirmed.',
+  outbound: 'Outbound: get today’s orders handed over on their planned day.',
+  inbound: 'Inbound: get today’s deliveries received on time.',
+  activity: 'See what happened in the warehouse in the last few hours.',
+  trends: 'See whether the week is getting better or worse.',
+  whatif: 'Plan the staff for a change in volume.',
+  checks: 'Find the records that look wrong and mark them as checked.',
+  rules: 'See every rule the twin watches, who acts on it and why.',
+  settings: 'Set how the app looks, the alert limits and who gets each rule’s tasks.',
+  atrisk: 'Pack today’s orders in the right order.',
+};
 
 export function HBarsView({ h }: { h: HBars }) {
   return (
