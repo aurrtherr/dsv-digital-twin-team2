@@ -1,140 +1,126 @@
 """Screen: Staffing what-if (view id "whatif").
 If volume changes by X%, how many people are needed each day and what does
-that manpower cost?
+the extra manpower cost?
 """
 from __future__ import annotations
 
 import math
+import re
 
 from ..engine import Ctx, Snap
-from ..fmt import day_label, day_n, fmt, js_round
-from .common import bars_spec, R
+from ..fmt import day_n, fmt, js_round
+from .common import bars_spec
 
 
 WI_DAYS = ["2026-08-17", "2026-08-18", "2026-08-19", "2026-08-20", "2026-08-21", "2026-08-22", "2026-08-23"]
 
 STAFF = 20            # people on shift per day today
-SHIFT_HOURS = 8.0     # hours per shift
-PROD_BAND = 0.10      # +/-10% productivity for the low/high range
-NORMAL_WEEK_HOURS = 44     # MOM normal working hours per week
-DEFAULT_WAGE = 2200        # fallback only; live value comes from Settings ("wage")
+PROD_BAND = 0.10      # people working 10% faster or slower, for the range in Details
+WI_MIN, WI_MAX = -30, 60
+DEFAULT_DAY_RATE = 92      # S$ per extra person-day; fallback only, the live value comes from Settings ("dayRate")
+PROD_DAYS = {5: "weekdays (Mon–Fri)", 7: "all 7 days (Mon–Sun)"}   # Settings "prodDays": which days set lines per person
 
 
 def money(v: float) -> str:
     return f"S${js_round(v):,}"
 
 
-def _signed(n: int) -> str:
-    return f"+{n}" if n > 0 else str(n)
-
-
 def _need(lines: float, prod: float) -> int:
     """People needed. 1e-9 stops float noise (20.0000001) rounding up to 21."""
     return math.ceil(lines / prod - 1e-9)
 
-def whatif(ctx: Ctx, wi: int) -> dict:
+
+def day_lines(D, day: str) -> int:
+    """Inbound + outbound lines on one day ("2026-08-18")."""
+    return D.in_lines_day.get(day, 0) + D.out_lines_day.get(day, 0)
+
+
+def lines_per_person(D, cfg: dict | None) -> tuple[float, int]:
+    """Lines one person handles a day: this week's average lines a day ÷ today's STAFF, on weekdays (default) or all 7
+    days (Settings "Base productivity on"). Shared by the What-if and the manager Dashboard's "People needed today".
+    Returns (lines per person, days used)."""
+    days = 7 if (cfg or {}).get("prodDays", 5) == 7 else 5
+    return sum(day_lines(D, d) for d in WI_DAYS[:days]) / days / STAFF, days
+
+
+def parse_wi(raw, prev: int = 0) -> int:
+    """The volume change as typed, dragged or clicked: '-20', '−20', '+20', '20%' or 20. Clamped to -30…+60.
+    Text that holds no number keeps the previous value. Every control goes through here, so all give the same answer."""
+    if isinstance(raw, (int, float)):
+        v = float(raw)
+    else:
+        m = re.fullmatch(r"\s*([+-]?)\s*(\d+(?:\.\d*)?|\.\d+)\s*%?\s*", str(raw).replace("\u2212", "-").replace("\u2013", "-"))
+        if not m:
+            return max(WI_MIN, min(WI_MAX, int(prev)))
+        v = float(m.group(2)) * (-1 if m.group(1) == "-" else 1)
+    return max(WI_MIN, min(WI_MAX, js_round(v)))
+
+
+def whatif(ctx: Ctx, wi) -> dict:
+    """UX fix 7 (redesign): one sentence that holds the control, a chart of people needed at 0% and with the change,
+    and the busiest day's sum. Every number on the page comes from this one call for one parsed value of wi."""
     D = ctx.D
+    wi = parse_wi(wi)
     x = wi / 100
-    sign = "+" if wi > 0 else ""
+    cfg = getattr(ctx, "cfg", {}) or {}
+    rate = float(cfg.get("dayRate", DEFAULT_DAY_RATE))
 
-    # 1-4. Manpower
-    load = [D.in_lines_day.get(d, 0) + D.out_lines_day.get(d, 0) for d in WI_DAYS]
-    av = sum(load) / len(load)
-    prod = av / STAFF
-    prod_hr = prod / SHIFT_HOURS
+    load = [day_lines(D, d) for d in WI_DAYS]
     load_x = [v * (1 + x) for v in load]
+    # Lines per person: average lines a day ÷ today's people. On weekdays by default, so 0% = today's 20 on a typical weekday.
+    prod, days_base = lines_per_person(D, cfg)
+    need0 = [_need(v, prod) for v in load]
     need = [_need(v, prod) for v in load_x]
-    need_lo = lambda v: _need(v, prod * (1 + PROD_BAND))
-    need_hi = lambda v: _need(v, prod * (1 - PROD_BAND))
+    wk0 = sum(load[:5]) / 5
+    wk = wk0 * (1 + x)
+    nw = _need(wk, prod)
+    peak = max(range(5), key=lambda k: need[k] * 1e7 + load_x[k])     # busiest weekday after the change
+    labs = [day_n(int(d[8:]) - 1) for d in WI_DAYS]
+    pk = labs[peak].split()[0]                                         # "Tue", for the sentence and the sum
 
-    peak_i = load.index(max(load))
-    wk_lines = sum(load_x[:5]) / 5
-    nw = _need(wk_lines, prod)
-    over = sum(1 for n in need[:5] if n > STAFF)
+    def gap(n: int) -> str:
+        return "even" if n == STAFF else f"short {n - STAFF}" if n > STAFF else f"spare {STAFF - n}"
 
-    # 5-6. Additional cost per day
-    wage = float(getattr(ctx, "cfg", {}).get("wage", DEFAULT_WAGE))
-    hr = 12 * wage / (52 * NORMAL_WEEK_HOURS)
-    extra = lambda people: max(0, people - STAFF) * SHIFT_HOURS * hr
-    costs = [extra(n) for n in need]
-    peak_cost = costs[peak_i]
-
+    more = "the same as" if nw == STAFF else f"{abs(nw - STAFF)} {'more' if nw > STAFF else 'fewer'} than"
+    pct = f"+{wi}" if wi > 0 else str(wi)
     rows, table = [], []
-    for k, d in enumerate(WI_DAYS):
-        n = need[k]
-        lab = day_n(int(d[8:]) - 1)
-        tip = f"{n} people" + (f" · +{money(costs[k])}" if costs[k] else "")
-        rows.append({"label": lab, "vals": [n], "faint": k > 4,
-                     "colors": ["var(--due)" if n > STAFF else "var(--bar)"],
-                     "tips": [tip],
-                     "valLabels": [f"{n} ({_signed(n - STAFF)})" if n > STAFF else str(n)]})
-        table.append({"day": lab, "lines": fmt(load[k]), "linesX": fmt(js_round(load_x[k])),
-                      "people": n, "delta": _signed(n - STAFF), "over": n > STAFF,
-                      "extraCost": money(costs[k])})
+    for k in range(7):
+        wkend = k > 4
+        solid = ("color-mix(in srgb, var(--muted) 45%, transparent)" if wkend
+                 else "var(--due)" if need[k] > STAFF else "var(--bar)")
+        faint = f"color-mix(in srgb, var(--bar) {12 if wkend else 28}%, transparent)"
+        rows.append({"label": labs[k], "vals": [need0[k], need[k]], "colors": [faint, solid],
+                     "tips": [f"At today’s volume: {need0[k]} people", f"At {pct}%: {need[k]} people ({gap(need[k])})"],
+                     "valLabels": ["", str(need[k])], "sub": "" if wkend else gap(need[k])})
+        table.append({"day": labs[k], "weekend": wkend, "lines": fmt(load[k]), "linesX": fmt(js_round(load_x[k])),
+                      "people0": need0[k], "people": need[k], "gap": gap(need[k]), "over": need[k] > STAFF})
 
-    derivation = [
-        {"step": "1. Average daily load", "formula": f"({' + '.join(fmt(v) for v in load)}) / 7",
-         "value": f"{fmt(js_round(av))} lines a day"},
-        {"step": "2. Productivity", "formula": f"{fmt(js_round(av))} lines / {STAFF} people / {SHIFT_HOURS:g} h",
-         "value": f"{fmt(js_round(prod))} lines a person a day = {prod_hr:.1f} an hour",
-         "check": f"WERC median is 35 lines/hour outbound and 22 inbound; ours is "
-                  f"{'below' if prod_hr < 22 else 'within' if prod_hr <= 35 else 'above'} that band."},
-        {"step": "3. Typical weekday load", "formula": f"{fmt(js_round(wk_lines / (1 + x)))} x (1 {'+' if x >= 0 else '-'} {abs(wi)}%)",
-         "value": f"{fmt(js_round(wk_lines))} lines"},
-        {"step": "4. Manpower needed", "formula": f"ceil({fmt(js_round(wk_lines))} / {fmt(js_round(prod))})",
-         "value": f"{nw} people ({_signed(nw - STAFF)} vs today)"},
-        {"step": "5. Cost of one staff hour",
-         "formula": f"12 x {money(wage)} / (52 x {NORMAL_WEEK_HOURS})",
-         "value": f"S${hr:.2f} an hour"},
-        {"step": "6. Additional cost of a typical weekday",
-         "formula": f"{max(0, nw - STAFF)} extra people x {SHIFT_HOURS:g} h x S${hr:.2f}",
-         "value": f"{money(extra(nw))} a day"},
-    ]
-
-    # UX fix 7: the answer first. Same numbers as before; the difference from today's 20 is split into what this week's
-    # own workload already needs (the figure at 0%) and what the volume change adds on top.
-    n0 = _need(sum(load[:5]) / 5, prod)                 # typical weekday at 0% (this week's actual workload)
-    diff = lambda n: "same as" if n == STAFF else f"{abs(n - STAFF)} {'more' if n > STAFF else 'fewer'} than"
-    vol = "today’s volume" if wi == 0 else f"{sign}{wi}% volume"
-    headline = f"At {vol}: {nw} people on a typical weekday ({diff(nw)} today’s {STAFF})"
-    base = f"This week already needs {n0} ({diff(n0)} today’s {STAFF})"
-    adds = ("No volume change, so nothing is added" if wi == 0
-            else f"{sign}{wi}% volume adds {nw - n0}" if nw >= n0 else f"{wi}% volume removes {n0 - nw}")
-
-    cost_parts = ([" The extra manpower costs ", (f"{money(extra(nw))} on a typical weekday", True),
-                   " and ", (money(peak_cost), True), " on the busiest day."]
-                  if peak_cost or extra(nw) else [" No additional manpower is needed."])
-
+    lo, hi = _need(wk, prod * (1 + PROD_BAND)), _need(wk, prod * (1 - PROD_BAND))
+    extra = max(0, nw - STAFF) * rate
     return {
-        "wi": wi,
-        "headline": headline, "base": base, "adds": adds, "n0": n0,
-        "costText": (f"Extra manpower costs {money(extra(nw))} on a typical weekday and {money(peak_cost)} on the busiest day"
-                     if peak_cost or extra(nw) else "No additional manpower is needed"),
-        "sentence": R("At ", (f"{sign}{wi}% volume", True), " a typical weekday needs ", (f"{nw} people", True),
-                      f" ({_signed(nw - STAFF)} vs today) and the busiest day ", (str(need[peak_i]), True),
-                      f". {over} of 5 weekdays go over {STAFF}.", *cost_parts),
-        "typical": {"n": nw, "range": f"range {need_lo(wk_lines)}–{need_hi(wk_lines)}",
-                    "extraCost": money(extra(nw))},
-        "busiest": {"lab": f"Busiest day ({day_label(int(WI_DAYS[peak_i][8:]) - 1)})", "n": need[peak_i],
-                    "range": f"range {need_lo(load_x[peak_i])}–{need_hi(load_x[peak_i])}",
-                    "extraCost": money(peak_cost)},
-        "rate": f"S${hr:.2f} an hour",
-        "wage": {"value": money(wage), "placeholder": wage == DEFAULT_WAGE,
-                 "note": "Basic monthly wage, set on the Settings screen"},
-        "avgLoad": f"{fmt(js_round(av))} lines a day (Mon–Sun)",
-        "prod": f"{fmt(js_round(prod))} lines per person a day ({prod_hr:.1f} an hour)",
-        "chart": bars_spec(rows, f"{headline}. People needed each day", max([45] + need) * 1.1, [0, 10, 20, 30, 40], str,
-                           STAFF, f"Today: {STAFF} people"),
+        "wi": wi, "pct": pct,
+        # the sentence around the % box: before + [box] + after
+        "before": "If volume goes", "after": f"%, you need {nw} people on a typical weekday: {more} today’s {STAFF}. "
+                                             f"Busiest day: {pk}, {need[peak]}.",
+        "answer": f"If volume goes {pct}%, you need {nw} people on a typical weekday: {more} today’s {STAFF}. "
+                  f"Busiest day: {pk}, {need[peak]}.",
+        "staff": STAFF,
+        "typical": {"n": nw, "range": f"{lo}–{hi}"},
+        "busiest": {"day": pk, "n": need[peak]},
+        "sum": f"{pk}: {fmt(js_round(load_x[peak]))} lines ÷ {fmt(js_round(prod))} per person = {need[peak]} people",
+        "speed": f"If people work 10% faster / slower: {lo}–{hi} people on a typical weekday",
+        "cost": (f"≈ {money(extra)} extra a day at {money(rate)} per person-day (assumption)" if extra
+                 else f"No extra cost a day: no more than today’s {STAFF} people needed (at {money(rate)} per person-day, assumption)"),
+        "prodText": f"{fmt(js_round(prod))} lines per person a day: this week’s average on {PROD_DAYS[days_base]} ÷ {STAFF} people",
+        "prodDays": days_base,
+        "legend": {"base": "Today’s volume", "now": f"At {pct}%", "ref": f"Today’s {STAFF} people"},
+        "chart": bars_spec(rows, f"People needed each day at today’s volume and at {pct}%; dashed line: today’s {STAFF} people",
+                           max([45] + need + need0) * 1.1, [0, 10, 20, 30, 40], str, STAFF, f"Today’s {STAFF} people") | {"above": True},
         "table": table,
-        "linesHead": f"Lines at {sign}{wi}%",
-        "derivation": derivation,
-        "caveats": [
-            "Additional people are costed at basic pay only; CPF, on-costs, overtime and temp premiums are not included.",
-            "The basic wage is a placeholder until changed on the Settings screen.",
-        ],
+        "linesHead": f"Lines at {pct}%",
+        "peopleHead": f"People at {pct}%",
     }
 
 
 def v_whatif(ctx: Ctx, snap: Snap, p: dict) -> dict:
-    return whatif(ctx, int(p.get("wi", 20)))
-
+    return whatif(ctx, p.get("wi", 0))

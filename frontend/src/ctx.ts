@@ -6,7 +6,7 @@ export interface UiState {
   t: number; at: number | null; role: string; view: string; theme: string | null; fontScale: number;
   // tlOpen: Replay the week expanded (UX fix 6)
   tlPast: string; tlNext: string; tlOpen: boolean; protoHidden: boolean; navOpen: Record<string, boolean>; othersOpen: boolean;
-  obBy: string; obSel: string | null; obCap: number; arSel: string | null; traceQ: string; trWk: boolean; wi: number; acH: number;
+  obBy: string; obSel: string | null; obCap: number; arSel: string | null; traceQ: string; trWk: boolean; wi: number; wiPicked?: boolean; acH: number;
   // UX fix 5b: show the Dashboard when idle (per browser), after idleMin minutes
   idleOn: boolean; idleMin: number;
   inZone: string | null;   // UX fix 5c: Inbound received list filtered to one putaway zone (from the Dashboard)

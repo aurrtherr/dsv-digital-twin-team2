@@ -24,7 +24,9 @@ export default function Settings() {
           <div className="tbl-wrap"><table><thead><tr><th>Limit</th><th>Used by</th><th className="r">Value</th><th>Default</th></tr></thead>
             <tbody>{d.rows.map((r: any) => (
               <tr key={r.k}><td><label htmlFor={`cfg_${r.k}`}>{r.lab}</label></td><td><span className="rid">{r.rule}</span></td>
-                <td className="r"><input id={`cfg_${r.k}`} name={r.k} type="number" min={r.min} max={r.max} step={r.step} defaultValue={r.value} disabled={!d.can} style={{ width: 90 }} /> <span className="muted small">{r.unit}</span></td>
+                <td className="r">{r.opts
+                  ? <select id={`cfg_${r.k}`} name={r.k} defaultValue={r.value} disabled={!d.can}>{r.opts.map(([v, lab]: [number, string]) => <option key={v} value={v}>{lab}</option>)}</select>
+                  : <><input id={`cfg_${r.k}`} name={r.k} type="number" min={r.min} max={r.max} step={r.step} defaultValue={r.value} disabled={!d.can} style={{ width: 90 }} /> <span className="muted small">{r.unit}</span></>}</td>
                 <td className="muted num">{r.def}{r.changed && <> · <b style={{ color: 'var(--due)' }}>changed</b></>}</td></tr>
             ))}</tbody></table></div>
           {d.can && <div className="row" style={{ marginTop: 14, display: 'flex', gap: 10 }}><button className="btn pri" type="submit">Save limits</button><button className="btn" type="button" onClick={resetCfg}>Back to defaults</button></div>}

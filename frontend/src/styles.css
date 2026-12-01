@@ -575,12 +575,16 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
 .prop-steps span.st-info{background:var(--accent-soft);color:var(--accent);font-weight:600}
 
 /* ---------- UX fix 7: What-if states its answer first */
-.wi-answer{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-.wi-head{font-family:var(--font-head);font-size:calc(28px * var(--fs-scale));font-weight:700;line-height:1.2;margin:0 0 10px;color:var(--ink)}
-.wi-split{margin:0 0 10px;padding-left:18px;font-size:var(--fs-md);color:var(--ink)}
-.wi-split li{margin:2px 0}
-.wi-details{font-size:var(--fs-sm)}
-.wi-chart-h{font-size:var(--fs-md)}
+/* UX fix 7 (redesign): one sentence holds the % box and the answer */
+.wi-sentence{font-family:var(--font-head);font-size:calc(24px * var(--fs-scale));font-weight:600;line-height:1.45;margin:0 0 14px;color:var(--ink)}
+.wi-sentence input{font:inherit;width:3.6em;padding:0 6px;text-align:right;border:1.5px solid var(--accent);border-radius:6px;background:var(--panel);color:var(--ink)}
+.wi-sentence b{font-weight:700}
+.wi-details{font-size:var(--fs-sm);margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+.wi-details p{margin:4px 0}
+.wi-key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:var(--fs-sm);color:var(--muted);margin-bottom:2px}
+.wi-key i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.wi-sum{font-size:var(--fs-md);margin:8px 0 0;color:var(--ink)}
+.wi tr.wkend td{color:var(--muted)}
 
 /* ---------- UX fix 10: ⓘ tooltips (one component, Term) and rule IDs as small grey tags at the end of the card meta line */
 .term{position:relative;display:inline-flex;align-items:baseline;gap:2px;white-space:nowrap}

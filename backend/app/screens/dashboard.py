@@ -299,7 +299,7 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                 _stage("Received today", received_today(snap), _usual(snap, received_today, t), "Goods receipt (GR) since midnight.", "inbound"),
                 zone_stage(D, snap)]
     elif role == "mgr":
-        from .whatif import STAFF, WI_DAYS, _need
+        from .whatif import STAFF, _need, day_lines, lines_per_person
         n = ok = 0
         days = []
         for y in WEEK:
@@ -313,13 +313,13 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                 "def": f"Orders planned on this week’s earlier weekdays that left on their planned day. Target {js_num(cfg['ontime'])}%."}
         on_tile = _from_kpi(ctx, k_on, snap, "trends") if wk is not None else _tile("On time this week", 0, "–", "info", "No full weekday yet", k_on["def"], _bullet(0, cfg["ontime"], 100, "target"), "trends")
         tiles = [on_tile, _from_kpi(ctx, ks["past"], snap), _from_kpi(ctx, ks["fwd20"], snap)]
-        load = [D.in_lines_day.get(d, 0) + D.out_lines_day.get(d, 0) for d in WI_DAYS]
-        prod = (sum(load) / len(load)) / STAFF
-        today = D.in_lines_day.get(dkey(day), 0) + D.out_lines_day.get(dkey(day), 0)
+        prod, pdays = lines_per_person(D, cfg)          # same lines per person and Settings choice as the What-if
+        today = day_lines(D, dkey(day))
         need = _need(today, prod)
         tiles.append(_tile("People needed today", need, str(need), "ok" if need <= STAFF else "soon" if need <= STAFF + 2 else "act",
                            f"{'+' if need > STAFF else ''}{need - STAFF} vs {STAFF} on shift" if need != STAFF else f"Same as the {STAFF} on shift",
-                           f"Today’s inbound + outbound lines ({fmt(today)}) at this week’s average work per person (What-if).",
+                           f"Today’s inbound + outbound lines ({fmt(today)}) ÷ {fmt(round(prod))} lines per person "
+                           f"(this week’s average on {'all 7 days' if pdays == 7 else 'weekdays'}, as in the What-if).",
                            _bullet(need, STAFF, max(need, STAFF) * 1.25, "target"), "whatif"))
         actual = [[y, on_time(y)] for y in days]
         proj = [[day, o["mid"]]] if o and o.get("mid") is not None else []

@@ -56,7 +56,7 @@ def _get(path: str, q: dict) -> dict:
     if path == "/api/lookup":
         return svc.get_lookup(g("q", ""))
     if path == "/api/whatif":
-        return svc.get_whatif(_int(g("wi"), 20))
+        return svc.get_whatif(g("wi", "0"), _int(g("prev"), 0))
     raise KeyError(path)
 
 

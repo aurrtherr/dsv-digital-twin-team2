@@ -38,9 +38,10 @@ const SCREENS: Record<string, () => ReactElement> = {
 const KEY = 'whtwin.ui.v1';
 const DEFAULT_UI: UiState = {
   t: 20 * 1440 + 540, at: null, role: 'out', view: 'priorities', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', tlOpen: false, protoHidden: false, idleOn: true, idleMin: 2, inZone: null,
-  navOpen: {}, othersOpen: false, obBy: 'lane', obSel: null, obCap: 15, arSel: null, traceQ: '0000031762', trWk: false, wi: 20, acH: 3,
+  navOpen: {}, othersOpen: false, obBy: 'lane', obSel: null, obCap: 15, arSel: null, traceQ: '0000031762', trWk: false, wi: 0, acH: 3,
 };
-const loadUi = (): UiState => { try { return { ...DEFAULT_UI, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return DEFAULT_UI; } };
+// What-if opens at 0% unless this browser's user picked a value (UX fix 7): an older saved wi of 20 was only the default
+const loadUi = (): UiState => { try { const u = { ...DEFAULT_UI, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; return u.wiPicked ? u : { ...u, wi: 0 }; } catch { return DEFAULT_UI; } };
 // Prototype log-in: the role chosen on this browser (no sign-in; see components/Login.tsx).
 const USER_KEY = 'whtwin.user.v1';
 const LAST_KEY = 'whtwin.lastRole.v1';   // shown as "Last used" on the role page
