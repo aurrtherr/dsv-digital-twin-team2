@@ -573,3 +573,11 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
 .sbars :is(.st-act,.st-soon) .sb-fill{background:var(--st)}
 .prop-steps span:is(.st-ok,.st-act){background:var(--st-soft);color:var(--st);font-weight:600}
 .prop-steps span.st-info{background:var(--accent-soft);color:var(--accent);font-weight:600}
+
+/* ---------- UX fix 7: What-if states its answer first */
+.wi-answer{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.wi-head{font-family:var(--font-head);font-size:calc(28px * var(--fs-scale));font-weight:700;line-height:1.2;margin:0 0 10px;color:var(--ink)}
+.wi-split{margin:0 0 10px;padding-left:18px;font-size:var(--fs-md);color:var(--ink)}
+.wi-split li{margin:2px 0}
+.wi-details{font-size:var(--fs-sm)}
+.wi-chart-h{font-size:var(--fs-md)}

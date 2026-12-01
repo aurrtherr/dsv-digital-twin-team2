@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../ctx';
 import { api } from '../api';
-import { Rich } from '../components/common';
 import { SvgBars } from '../components/charts';
 
 export default function WhatIf() {
@@ -33,16 +32,20 @@ export default function WhatIf() {
             {[10, 20, 50].map(v => <button key={v} type="button" className="btn sm" onClick={() => change(v)}>+{v}%</button>)}
             <button type="button" className="btn sm" onClick={() => change(0)}>Reset</button>
           </div>
-          <div>
-            <p style={{ fontSize: 'var(--fs-md)', lineHeight: 1.45, margin: '4px 0 16px' }}><Rich r={d.sentence} /></p>
-            <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap' }}>
-              <div><div className="muted small">Typical weekday</div><div className="big">{d.typical.n}</div><div className="muted small">{d.typical.range}</div></div>
-              <div><div className="muted small">{d.busiest.lab}</div><div className="big">{d.busiest.n}</div><div className="muted small">{d.busiest.range}</div></div>
-            </div>
-            <dl className="kv" style={{ marginTop: 18 }}><dt>Average load</dt><dd className="num">{d.avgLoad}</dd><dt>Productivity</dt><dd className="num">{d.prod}</dd><dt>Range</dt><dd>if productivity is 10% better or worse</dd></dl>
+          {/* UX fix 7: the answer first, as the largest text; then where the difference from today comes from; the rest in Details */}
+          <div className="wi-answer" aria-live="polite">
+            <p className="wi-head">{d.headline}</p>
+            <ul className="wi-split"><li>{d.base}</li><li>{d.adds}</li></ul>
+            <details className="others wi-details"><summary>Details: busiest day, range, cost and productivity</summary>
+              <dl className="kv" style={{ marginTop: 8 }}>
+                <dt>{d.busiest.lab}</dt><dd className="num">{d.busiest.n} people ({d.busiest.range})</dd>
+                <dt>Typical weekday range</dt><dd className="num">{d.typical.range}, if productivity is 10% better or worse</dd>
+                <dt>Cost</dt><dd>{d.costText}</dd>
+                <dt>Average load</dt><dd className="num">{d.avgLoad}</dd><dt>Productivity</dt><dd className="num">{d.prod}</dd>
+              </dl></details>
           </div>
         </section>
-        <section className="panel"><h2>People needed each day</h2><p className="sec-sub">Amber = more than today’s 20. Weekend bars are faint: far less work.</p>
+        <section className="panel"><h2 className="wi-chart-h">{d.headline}</h2><p className="sec-sub">People needed each day. Amber = more than today’s 20. Weekend bars are faint: far less work.</p>
           <SvgBars spec={d.chart} />
           <details className="others" style={{ marginTop: 10 }}><summary>View as table</summary>
             <div className="tbl-wrap" style={{ marginTop: 8 }}><table><thead><tr><th>Day</th><th className="r">Lines today</th><th className="r">{d.linesHead}</th><th className="r">People</th><th className="r">vs 20</th></tr></thead>
