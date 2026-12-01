@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Select } from './Select';
 // Modal dialogs (native <dialog>): approve, dismiss, new task, look back, timeline range, order and ASN detail.
 import { useEffect, useRef, useState } from 'react';
 import type { AsnDetail, Card, Meta, OrderDetail } from '../types';
@@ -36,11 +37,9 @@ function DueSelect({ t, pick }: { t: number; pick?: number }) {
   const p = pick ?? ((t % 1440) < 16 * 60 ? 2 : 1);
   const opts = dueOptions(t);
   return (
-    <label className="small muted">Due
-      <select name="due" defaultValue={String(opts[Math.min(p, opts.length - 1)][0])}>
-        {opts.map(([v, l]) => <option key={String(v) + l} value={String(v)}>{l}{v !== '' ? ` (${when(+v)})` : ''}</option>)}
-      </select>
-    </label>
+    <Select label="Due" name="due" defaultValue={String(opts[Math.min(p, opts.length - 1)][0])}>
+      {opts.map(([v, l]) => <option key={String(v) + l} value={String(v)}>{l}{v !== '' ? ` (${when(+v)})` : ''}</option>)}
+    </Select>
   );
 }
 
@@ -93,10 +92,10 @@ export function ApproveDialog({ c, t, meta, onClose, onSubmit }: { c: Card; t: n
           {c.assign.map(a => <input key={a} type="hidden" name="a" value={a} />)}</div>
       )}
       {early ? (
-        <label className="small muted">Due<select name="due" defaultValue={String(before)}>
+        <Select label="Due" name="due" defaultValue={String(before)}>
           <option value={String(before)}>Before it becomes a problem ({when(before)})</option>
           <option value={String(trig)}>When it would fire ({when(trig)})</option>
-        </select></label>
+        </Select>
       ) : <DueSelect t={t} pick={c.rule === 'IN-01' ? 0 : undefined} />}
       <label className="small muted">Note (optional)<textarea name="note" rows={2} /></label>
       <div className="muted small">The twin will check: {c.done} · {c.nIds.toLocaleString('en-US')} record{c.nIds > 1 ? 's' : ''}</div>
@@ -113,9 +112,9 @@ export function DismissDialog({ c, onClose, onSubmit }: { c: Card; onClose: () =
         return onSubmit(r, d);
       }}>
       <p className="muted" style={{ margin: 0 }}>{c.title}</p>
-      <label className="small muted">Reason<select name="r">
+      <Select label="Reason" name="r">
         <option>Already handled outside the twin</option><option>Data issue, not a real problem</option><option>Not a priority today</option><option>Other</option>
-      </select></label>
+      </Select>
       <label className="small muted">Details<textarea name="d" rows={2} /></label>
     </FormDialog>
   );
@@ -156,10 +155,10 @@ export function EarlierDialog({ t, at, T0, onClose, onGo }: { t: number; at: num
       }}>
       <p className="muted" style={{ margin: 0 }}>Pick any hour in the replay week before now.</p>
       <div style={{ display: 'flex', gap: 10 }}>
-        <label className="small muted" style={{ flex: 1 }}>Day<select name="d" defaultValue={String(dayOf(cur))}>
-          {Array.from({ length: d1 - d0 + 1 }, (_, k) => d0 + k).map(d => <option key={d} value={d}>{dayLabel(d)}</option>)}</select></label>
-        <label className="small muted" style={{ flex: 1 }}>Hour<select name="h" defaultValue={String(Math.floor((cur % 1440) / 60))}>
-          {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}</select></label>
+        <Select label="Day" wrap="fld-grow" name="d" defaultValue={String(dayOf(cur))}>
+          {Array.from({ length: d1 - d0 + 1 }, (_, k) => d0 + k).map(d => <option key={d} value={d}>{dayLabel(d)}</option>)}</Select>
+        <Select label="Hour" wrap="fld-grow" name="h" defaultValue={String(Math.floor((cur % 1440) / 60))}>
+          {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}</Select>
       </div>
     </FormDialog>
   );
