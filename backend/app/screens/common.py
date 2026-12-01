@@ -233,9 +233,24 @@ def day_chart(ctx: Ctx, k: dict, snap: Snap, st: str) -> dict:
             after.append([u, fn(snapshot(u))])
             u += 60
     aria = f"{k['lab']} through the day: now {fmt(js_round(k['val']))}" + (f", usual at this hour {fmt(js_round(k['base']))}" if base else "")
+    # hover detail per hour (UX fix 5d): today, usual, and in the past view what happened next
+    f = (lambda v: to_fixed(v, 1) + "%") if k.get("pct") else (lambda v: fmt(js_round(v)))
+    col = {"act": "var(--late)", "soon": "var(--due)", "ok": "var(--ok)"}.get(st, "var(--accent)")
+    T_, B_, A_ = dict(p for p in today if p[0] % 60 == 0), dict(base), dict(after)
+    hover = []
+    for u, b in (base or [[u2, None] for u2, _ in today]):
+        rows, v = [], None
+        if u in T_:
+            v = T_[u]; rows.append(trow("Today", f(v), col))
+        elif u in A_:
+            v = A_[u]; rows.append(trow("What happened next", f(v), "var(--muted)"))
+        if b is not None:
+            rows.append(trow("Usual this week, same hour", f(b), "var(--muted)"))
+        if rows:
+            hover.append({"x": u, **tipd(hhmm(u), rows, tip_cmp(v, b, "usual", f, pct=bool(k.get("pct"))))})
     t1_lab = hhmm(t1 - 1 if t1 % 1440 == 0 else t1).replace("23:59", "24:00")
     return {"type": "day", "t0": t0, "t1": t1, "t": t, "val": k["val"], "today": today, "base": base, "after": after, "st": st,
-            "aria": aria, "t0Lab": hhmm(t0), "nowLab": hhmm(t) if ctx.mode == "past" else "Now", "t1Lab": t1_lab}
+            "aria": aria, "t0Lab": hhmm(t0), "nowLab": hhmm(t) if ctx.mode == "past" else "Now", "t1Lab": t1_lab, "hover": hover}
 
 
 def week_bars(ctx: Ctx, k: dict) -> dict:
@@ -252,7 +267,12 @@ def week_bars(ctx: Ctx, k: dict) -> dict:
         mx = max(vals + [ref or 0]) * 1.12
     good = lambda v: v >= k["target"] if k["kind"] == "ontime" else (v <= ctx.cfg["load"] * k["base"] if k.get("dir") == "down" else True)
     lab = lambda v: to_fixed(v, 0) + "%" if k.get("pct") else fmt(v)
-    bars = [{"label": day_n(d), "valText": lab(v), "frac": v / mx if mx else 0, "good": good(v), "current": d == k["yd"]} for d, v in zip(days, vals)]
+    ref_name = "target" if k["kind"] == "ontime" else "week average"
+    ref_row = lambda: trow(f"Target" if k["kind"] == "ontime" else "Week average", lab(ref) if ref is not None else "–")
+    bars = [{"label": day_n(d), "valText": lab(v), "frac": v / mx if mx else 0, "good": good(v), "current": d == k["yd"],
+             "tip": tipd(day_n(d), [trow(k["lab"], lab(v)), ref_row()],
+                         tip_cmp(v, ref, ref_name, lambda x: fmt(js_round(x)), pct=bool(k.get("pct")), ratio=not k.get("pct")))}
+            for d, v in zip(days, vals)]
     return {"type": "week", "bars": bars, "refFrac": (ref / mx) if (ref is not None and mx) else None, "info": k.get("dir") == "info",
             "aria": f"{k['lab']} by day: " + ", ".join(f"{b['label']} {b['valText']}" for b in bars),
             "refLab": f"Target {js_num(k['target'])}%" if k["kind"] == "ontime" else "Week average",
@@ -280,7 +300,19 @@ def kpi_card(ctx: Ctx, k: dict, snap: Snap, big: bool = True) -> dict:
     if big:
         chart = day_chart(ctx, k, snap, st) if k.get("key") else week_bars(ctx, k)
     return {"lab": k["lab"], "valText": f(k["val"]), "st": st, "icon": ic, "word": word, "cmp": cmp, "def": k["def"],
-            "go": k.get("go"), "goLab": k.get("goLab"), "chart": chart}
+            "go": k.get("go"), "goLab": k.get("goLab"), "chart": chart, "tip": kpi_tip(k, f)}
+
+
+def kpi_tip(k: dict, f: Callable) -> dict:
+    """Hover detail for a KPI tile (UX fix 5d): value, target or usual, and the difference."""
+    rows = [trow("Now", f(k["val"]))]
+    if k.get("mode") == "target":
+        rows.append(trow("Target", f"{js_num(k['target'])}%"))
+        return tipd(k["lab"], rows, tip_cmp(k["val"], k["target"], "target", pct=True))
+    if k.get("base") is not None and k.get("mode") != "review":
+        rows.append(trow(k.get("baseLab", "usual").capitalize(), f(k["base"])))
+        return tipd(k["lab"], rows, tip_cmp(k["val"], k["base"], k.get("baseLab", "usual"), f, pct=bool(k.get("pct")), ratio=True))
+    return tipd(k["lab"], rows)
 
 
 def role_kpis(ctx: Ctx, snap: Snap, pick: list[str] | None = None, view: str | None = None) -> list[dict]:
@@ -599,5 +631,51 @@ def order_table(ctx: Ctx, ids: list[int], t: int, cap: int = 60, hide: str = "")
             "more": f"Showing {cap} of {fmt(len(ids))}, oldest planned day first." if len(ids) > cap else None}
 
 
-def bars_spec(rows: list[dict], label: str, mx: float, grid: list, gfmt: Callable, ref=None, ref_label=None) -> dict:
-    return {"label": label, "max": mx, "grid": [[g, gfmt(g)] for g in grid], "rows": rows, "ref": ref, "refLabel": ref_label}
+def bars_spec(rows: list[dict], label: str, mx: float, grid: list, gfmt: Callable, ref=None, ref_label=None,
+              names: list[str] | None = None, ref_name: str | None = None, vf: Callable | None = None, pct: bool = False,
+              refs: list[float] | None = None) -> dict:
+    """Grouped bars. Hover detail (UX fix 5d): names = one name per series; each bar is compared with the reference line
+    (ref, called ref_name) or with its own series' reference (refs, e.g. the week average); vf formats a value.
+    A row that already has "cmp" keeps it."""
+    vf = vf or (lambda v: fmt(js_round(v)))
+    for r in rows:
+        if "cmp" in r:
+            continue
+        rs = refs if refs is not None else [ref] * len(r["vals"]) if ref is not None else None
+        if rs is not None:
+            r["cmp"] = [tip_cmp(v, b, ref_name or ref_label or "the line", vf, pct=pct) for v, b in zip(r["vals"], rs)]
+    return {"label": label, "max": mx, "grid": [[g, gfmt(g)] for g in grid], "rows": rows, "ref": ref, "refLabel": ref_label,
+            "names": names}
+
+
+# ================================================================ hover detail on charts (UX fix 5d)
+def ratio_text(v: float, limit: float = 1.0) -> str:
+    """A ratio shown next to a status word (UX fix 5c): one decimal, but two when it would round to the limit,
+    so a flagged 1.04× never reads as exactly usual ("1.0×")."""
+    return to_fixed(v, 2) if to_fixed(v, 1) == to_fixed(limit, 1) else to_fixed(v, 1)
+
+
+def tip_cmp(v: float | None, ref: float | None, name: str, f: Callable = lambda x: fmt(js_round(x)),
+            pct: bool = False, ratio: bool = False) -> str | None:
+    """'+7 above usual', '3.1 pts below target', 'Same as usual'; ratio adds '(1.04×)', two decimals when it would
+    round to 1.0. None when there is nothing to compare with."""
+    if v is None or ref is None:
+        return None
+    d = v - ref
+    mag = f"{to_fixed(abs(d), 1)} pts" if pct else f(abs(d))
+    if mag in (f(0), "0.0 pts", "0 pts"):
+        s = f"Same as {name}"
+    else:
+        s = f"{'+' if d > 0 else '−'}{mag} {'above' if d > 0 else 'below'} {name}"
+    if ratio and not pct and ref > 0:
+        s += f" ({ratio_text(v / ref)}×)"
+    return s
+
+
+def trow(name: str, val: str, col: str | None = None, proj: bool = False) -> dict:
+    """One line of a hover box: legend colour, series name, value; proj marks a point after Now."""
+    return {"name": name, "val": val, "col": col, "proj": proj}
+
+
+def tipd(head: str, rows: list[dict], cmp: str | None = None) -> dict:
+    return {"head": head, "rows": rows, "cmp": cmp}

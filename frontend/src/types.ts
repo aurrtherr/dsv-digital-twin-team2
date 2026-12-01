@@ -22,13 +22,17 @@ export interface Meta {
 }
 
 // ---------- charts
+/** Hover detail on charts (UX fix 5d): a head, one row per series (legend colour, name, value), the comparison. */
+export interface Tip { head: string; rows: { name: string; val: string; col?: string | null; proj?: boolean }[]; cmp?: string | null; note?: string }
+export type TipAt = Tip & { x: number };
+
 export interface DayChart {
   type: 'day'; t0: number; t1: number; t: number; val: number; st: Status;
   today: [number, number][]; base: [number, number][]; after: [number, number][];
-  aria: string; t0Lab: string; nowLab: string; t1Lab: string;
+  aria: string; t0Lab: string; nowLab: string; t1Lab: string; hover?: TipAt[];
 }
 export interface WeekBars {
-  type: 'week'; bars: { label: string; valText: string; frac: number; good: boolean; current: boolean }[];
+  type: 'week'; bars: { label: string; valText: string; frac: number; good: boolean; current: boolean; tip?: Tip }[];
   refFrac: number | null; info: boolean; aria: string; refLab: string; badLab: string;
 }
 export interface ProjChart {
@@ -40,13 +44,14 @@ export interface DockChart { type: 'dock'; points: { asn: string; atHH: string; 
 
 export interface Kpi {
   lab: string; valText: string; st: Status; icon: string; word: string; cmp: string; def: string;
-  go: string | null; goLab: string | null; chart: DayChart | WeekBars | null;
+  go: string | null; goLab: string | null; chart: DayChart | WeekBars | null; tip?: Tip;
 }
 export interface ProjCard { lab: string; val: { main: string; sub: string | null }; foot: string; st: Status; chart: ProjChart | OnTimeChart | DockChart | null }
 export interface ProjKpis { cards: ProjCard[]; legend: string }
 
-export interface BarsRow { label: string; sub?: string; vals: number[]; faint?: boolean; hl?: boolean; colors: string[]; tips: string[]; valLabels?: string[] }
-export interface BarsSpec { label: string; max: number; grid: [number, string][]; rows: BarsRow[]; ref: number | null; refLabel: string | null; above?: boolean }
+export interface BarsRow { label: string; sub?: string; vals: number[]; faint?: boolean; hl?: boolean; colors: string[]; tips: string[]; valLabels?: string[];
+  head?: string; usual?: (string | null)[]; cmp?: (string | null)[] }
+export interface BarsSpec { label: string; max: number; grid: [number, string][]; rows: BarsRow[]; ref: number | null; refLabel: string | null; names?: string[] | null; above?: boolean }
 
 export interface HBars { kind: 'hbars'; rows: { nm: string; n: number; nText: string; frac: number }[]; cls: string }
 
@@ -112,18 +117,19 @@ export interface AsnDetail {
 
 // ---------- Dashboard (UX fix 5); all numbers, words and statuses come from backend/app/screens/dashboard.py
 export interface BulletSpec { now: number | null; target: number | null; proj: number | null; lo: number | null; hi: number | null; refKind?: string }
-export interface DashTile { lab: string; valText: string; st: Status; word: string; cmp: string; def: string; bullet: BulletSpec; go: string | null; aria: string }
+export interface DashTile { lab: string; valText: string; st: Status; word: string; cmp: string; def: string; bullet: BulletSpec; go: string | null; aria: string; tip?: Tip }
 export interface FlowChart {
   kind: 'time' | 'days'; title: string; unit: string; pct: boolean; x0: number; x1: number; now: number;
   actual: [number, number][]; usual: [number, number][]; proj: [number, number][]; target: number | null; targetLab: string | null;
   labs: { actual: string; usual: string; proj: string }; ticks: [number, string][]; nowText: string; usualText: string; projText: string; aria: string; go: string;
+  hover?: TipAt[];
 }
 export interface StuckBars {
-  title: string; unit: string; rows: { nm: string; n: number; nText: string; frac: number; over: boolean; st: Status | null }[];
+  title: string; unit: string; rows: { nm: string; n: number; nText: string; frac: number; over: boolean; st: Status | null; tip?: Tip }[];
   limitFrac: number | null; limitLab: string; nOver: number; empty: string; go: string; aria: string;
 }
 export interface PipeStage { lab: string; n: number | null; nText: string; cmp: string; bullet: BulletSpec | null; st: Status; word: string; def: string; go: string | null;
-  kind?: 'zones'; segs?: { k: string; lab: string; pct: number; pctText: string }[] }   // kind zones: inbound "Going to (putaway zone)" (UX fix 5c)
+  kind?: 'zones'; segs?: { k: string; lab: string; pct: number; pctText: string }[]; tip?: Tip }   // kind zones: inbound "Going to (putaway zone)" (UX fix 5c)
 export interface Dashboard {
   title: string; at: string; tiles: DashTile[]; chart: FlowChart; stuck: StuckBars; pipe: PipeStage[];
   need: { n: number; items: { rule: string; title: string; word: string; sev: string; affects: string; when?: string }[] };

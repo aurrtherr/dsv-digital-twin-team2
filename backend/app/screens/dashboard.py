@@ -20,7 +20,7 @@ import numpy as np
 
 from ..engine import Ctx, DQ_WAIT, group_by, kpi_fns, on_time, project, prop_status, ROLES, Snap, snapshot, WEEK
 from ..fmt import day_n, day_of, dkey, fmt, hhmm, js_num, js_round, to_fixed, when
-from .common import avg, kpi_card, role_kpis
+from .common import avg, kpi_card, ratio_text, role_kpis, tip_cmp, tipd, trow
 
 from .common import STATE_WORD as ST_WORD   # UX fix 8: Act now / Coming up / OK / Info
 
@@ -40,9 +40,14 @@ def _bullet(val: float, ref: float | None, mx: float | None = None, kind: str = 
     return {"now": pos(val), "target": pos(ref), "proj": None, "lo": None, "hi": None, "refKind": kind}
 
 
-def _tile(lab: str, val: float, text: str, st: str, cmp: str, defn: str, bullet: dict, go: str | None) -> dict:
+def _tile(lab: str, val: float, text: str, st: str, cmp: str, defn: str, bullet: dict, go: str | None,
+          ref: float | None = None, ref_name: str = "usual", f=lambda x: fmt(js_round(x)), tip: dict | None = None) -> dict:
+    """tip: hover detail (UX fix 5d); by default the value, the reference (ref, called ref_name) and the difference."""
+    if tip is None:
+        rows = [trow("Now", text)] + ([trow(ref_name.capitalize(), f(ref))] if ref is not None else [])
+        tip = tipd(lab, rows, tip_cmp(val, ref, ref_name, f, ratio=True) if ref is not None else (cmp or None))
     return {"lab": lab, "valText": text, "st": st, "word": ST_WORD[st], "cmp": cmp, "def": defn, "bullet": bullet, "go": go,
-            "aria": f"{lab}: {text}. {cmp}. {ST_WORD[st]}."}
+            "aria": f"{lab}: {text}. {cmp}. {ST_WORD[st]}.", "tip": tip}
 
 
 def _from_kpi(ctx: Ctx, k: dict, snap: Snap, go: str | None = None) -> dict:
@@ -53,7 +58,7 @@ def _from_kpi(ctx: Ctx, k: dict, snap: Snap, go: str | None = None) -> dict:
         b = _bullet(k["val"], k["target"], 100, "target")
     else:
         b = _bullet(k["val"], k.get("base"), 100 if k.get("pct") else None)
-    return _tile(c["lab"], k["val"], c["valText"], st, c["cmp"], c["def"], b, go or k.get("go"))
+    return _tile(c["lab"], k["val"], c["valText"], st, c["cmp"], c["def"], b, go or k.get("go"), tip=c["tip"])
 
 
 def _cmp(v: float, base: float | None, f=lambda x: fmt(js_round(x)), lab: str = "usual") -> str:
@@ -99,6 +104,20 @@ def _flow(ctx: Ctx, snap: Snap, fn, T: int, title: str, unit: str, labs: tuple[s
                 proj.append([u2, max(0.0, min(100.0, v) if pct else v)])
     f = (lambda v: f"{to_fixed(v, 0)}%") if pct else (lambda v: fmt(js_round(v)))
     end = proj[-1][1] if proj else None
+    # hover detail per hour (UX fix 5d): each series at that hour; after Now the projection is marked "projected"
+    A, U, P = {u: v for u, v in actual if u % 60 == 0}, dict(usual), {u: v for u, v in proj if u > t}
+    hover = []
+    for u in sorted(set(A) | set(U) | set(P)):
+        rows, v = [], None
+        if u in A:
+            v = A[u]; rows.append(trow(labs[0], f(v), "var(--primary)"))
+        elif u in P:
+            v = P[u]; rows.append(trow(labs[2], f(v), "var(--primary)", proj=True))
+        if u in U:
+            rows.append(trow(labs[1], f(U[u]), "var(--muted)"))
+        if target is not None:
+            rows.append(trow("Target", f(target), "var(--ink)"))
+        hover.append({"x": u, **tipd(hhmm(u), rows, tip_cmp(v, U.get(u), "usual", f, pct=pct))})
     aria = (f"{title}: now {f(v_now)}" + (f", usual at this hour {f(b_now)}" if b_now is not None else "")
             + (f", projected {f(end)} by {_at(snap, t1)}" if end is not None else ""))
     return {"kind": "time", "title": title, "unit": unit, "pct": pct, "x0": t0, "x1": t1, "now": t,
@@ -106,17 +125,11 @@ def _flow(ctx: Ctx, snap: Snap, fn, T: int, title: str, unit: str, labs: tuple[s
             "labs": {"actual": labs[0], "usual": labs[1], "proj": labs[2]},
             "ticks": [[t0, hhmm(t0)], [t, "Now" if ctx.mode != "past" else hhmm(t)], [t1, _at(snap, t1)]],
             "nowText": f(v_now), "usualText": f(b_now) if b_now is not None else "–", "projText": f(end) if end is not None else "–",
-            "aria": aria, "go": go}
+            "aria": aria, "go": go, "hover": hover}
 
 
 def _at(snap: Snap, T: int) -> str:
     return "24:00" if T == (snap.day + 1) * 1440 else hhmm(T) if day_of(T) == snap.day else when(T)
-
-
-def ratio_text(v: float, limit: float = 1.0) -> str:
-    """A ratio shown next to a status word (UX fix 5c): one decimal, but two when it would round to the limit,
-    so a flagged 1.04× never reads as exactly usual ("1.0×")."""
-    return to_fixed(v, 2) if to_fixed(v, 1) == to_fixed(limit, 1) else to_fixed(v, 1)
 
 
 def _bars(rows: list[tuple[str, float, str]], limit: float | None, limit_lab: str, title: str, unit: str, go: str,
@@ -126,7 +139,12 @@ def _bars(rows: list[tuple[str, float, str]], limit: float | None, limit_lab: st
     rows = sorted(rows, key=lambda r: -r[1])[:5]
     mx = max([r[1] for r in rows] + [limit or 0, 1]) * 1.08
     over = lambda v: limit is not None and (v > limit if strict else v >= limit)
-    out = [{"nm": nm, "n": v, "nText": txt, "frac": v / mx, "over": over(v), "st": worse if over(v) else None}
+    ratio = unit.startswith("×")
+    lim = None if limit is None else "1× (the usual time)" if ratio else fmt(js_round(limit))
+    out = [{"nm": nm, "n": v, "nText": txt, "frac": v / mx, "over": over(v), "st": worse if over(v) else None,
+            "tip": tipd(nm, [trow("Now", txt)] + ([trow(limit_lab, lim)] if lim else []),
+                        None if limit is None else (f"{'Over' if over(v) else 'Within'} the usual time" if ratio
+                                                    else tip_cmp(v, limit, "the limit")))}
            for nm, v, txt in rows]
     n_over = sum(1 for r in out if r["over"])
     return {"title": title, "unit": unit, "rows": out, "limitFrac": (limit / mx) if limit is not None else None, "limitLab": limit_lab,
@@ -138,8 +156,10 @@ def _stage(lab: str, v: float, base: float | None, defn: str, go: str | None, wo
     st = "info"
     if worse_up is True and ctx is not None:
         st = _over_status(v, base, ctx)
+    rows = [trow("Now", fmt(js_round(v)))] + ([trow("Usual by this hour", fmt(js_round(base)))] if base is not None else [])
     return {"lab": lab, "n": v, "nText": fmt(js_round(v)), "cmp": _cmp(v, base) if base is not None else "No usual level",
-            "bullet": _bullet(v, base), "st": st, "word": ST_WORD[st], "def": defn, "go": go}
+            "bullet": _bullet(v, base), "st": st, "word": ST_WORD[st], "def": defn, "go": go,
+            "tip": tipd(lab, rows, tip_cmp(v, base, "usual", ratio=True) if base is not None else "No usual level")}
 
 
 # ---------------------------------------------------------------- putaway zones (UX fix 5c)
@@ -246,7 +266,8 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
         tiles = [_from_kpi(ctx, k_due, snap, "outbound"), _from_kpi(ctx, k_pk, snap, "priorities")]
         left = _tile("Left to pack by 12:00", np_n, fmt(np_n), "ok" if np_n == 0 else "act" if t >= chk_t else "soon",
                      "The 12:00 packing check has passed" if t >= chk_t else f"{fmt(np_n)} of {fmt(due_n)} due today still to pack",
-                     "Due today with cartons still to pack, before the 12:00 packing check.", _bullet(np_n, 0, max(due_n, 1), "target"), "priorities")
+                     "Due today with cartons still to pack, before the 12:00 packing check.", _bullet(np_n, 0, max(due_n, 1), "target"), "priorities",
+                     ref=0, ref_name="the 12:00 target")
         props = _tile("Proposals waiting", len(waiting), fmt(len(waiting)), "ok" if not waiting else "soon",
                       "Waiting for the outbound supervisor" if waiting else "None waiting",
                       "Your proposals the outbound supervisor has not decided yet.", _bullet(len(waiting), 0, max(3, len(waiting)), "target"), "tasks")
@@ -267,7 +288,8 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
         rec = _received_between(D, t - 1440, t)
         rec_b = _usual(snap, rec_fn, t)
         tiles.append(_tile("Received in the last 24 h", len(rec), fmt(len(rec)), "info", _cmp(len(rec), rec_b),
-                           "Deliveries received (GR) in the 24 hours before now.", _bullet(len(rec), rec_b), "inbound"))
+                           "Deliveries received (GR) in the 24 hours before now.", _bullet(len(rec), rec_b), "inbound",
+                           ref=rec_b, ref_name="usual by this hour"))
         w = [int(D.a_gr[i]) - int(D.a_dock[i]) for i in rec if D.a_has_dock[i] and 0 <= int(D.a_gr[i]) - int(D.a_dock[i]) <= DQ_WAIT]
         wk = [int(D.a_gr[i]) - int(D.a_dock[i]) for i in range(len(D.asns)) if D.a_has_dock[i] and D.a_has_gr[i]
               and day_of(int(D.a_gr[i])) in WEEK and 0 <= int(D.a_gr[i]) - int(D.a_dock[i]) <= DQ_WAIT]
@@ -286,7 +308,10 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
             sub = f"Act now: over {to_fixed(cfg['load'] * med_wk, 2)} h ({js_num(cfg['load'])}× week median {to_fixed(med_wk, dec)} h)"
         tiles.append(_tile("Dock-to-receipt time", med or 0, f"{to_fixed(med, dec)} h" if med is not None else "–", st, sub,
                            "Median hours from docking to goods receipt for deliveries received in the last 24 hours.",
-                           _bullet(med or 0, med_wk), "inbound"))
+                           _bullet(med or 0, med_wk), "inbound",
+                           tip=tipd("Dock-to-receipt time", [trow("Last 24 h (median)", f"{to_fixed(med, dec)} h" if med is not None else "–"),
+                                                             trow("Week median", f"{to_fixed(med_wk, dec)} h" if med_wk is not None else "–")],
+                                    f"{ratio_text(med / med_wk)}× week median" if med is not None and med_wk else None)))
         chart = _flow(ctx, snap, K["dock"], max(cut_t, t + 60), "Deliveries at the dock", "deliveries",
                       ("At the dock now", "Usual at each hour", f"Projection to {hhmm(max(cut_t, t + 60))}"), "inbound")
         by_type: dict[str, list[float]] = {}
@@ -320,7 +345,7 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                            f"{'+' if need > STAFF else ''}{need - STAFF} vs {STAFF} on shift" if need != STAFF else f"Same as the {STAFF} on shift",
                            f"Today’s inbound + outbound lines ({fmt(today)}) ÷ {fmt(round(prod))} lines per person "
                            f"(this week’s average on {'all 7 days' if pdays == 7 else 'weekdays'}, as in the What-if).",
-                           _bullet(need, STAFF, max(need, STAFF) * 1.25, "target"), "whatif"))
+                           _bullet(need, STAFF, max(need, STAFF) * 1.25, "target"), "whatif", ref=STAFF, ref_name=f"the {STAFF} on shift"))
         actual = [[y, on_time(y)] for y in days]
         proj = [[day, o["mid"]]] if o and o.get("mid") is not None else []
         chart = {"kind": "days", "title": "On-time share by planned day", "unit": "%", "pct": True,
@@ -331,7 +356,12 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                  "nowText": f"{to_fixed(wk, 0)}%" if wk is not None else "–", "usualText": f"{js_num(cfg['ontime'])}%",
                  "projText": f"{to_fixed(o['mid'], 0)}%" if proj else "–", "go": "trends",
                  "aria": "On-time share by planned day: " + ", ".join(f"{day_n(y)} {to_fixed(v, 0)}%" for y, v in actual)
-                         + (f"; today projected {to_fixed(o['mid'], 0)}%" if proj else "") + f"; target {js_num(cfg['ontime'])}%"}
+                         + (f"; today projected {to_fixed(o['mid'], 0)}%" if proj else "") + f"; target {js_num(cfg['ontime'])}%",
+                 # hover detail per day (UX fix 5d)
+                 "hover": [{"x": y, **tipd(day_n(y), [trow("On time" if pr is None else "Today", f"{to_fixed(v, 1)}%", "var(--primary)", proj=pr is not None),
+                                                      trow("Target", f"{js_num(cfg['ontime'])}%", "var(--ink)")],
+                                          tip_cmp(v, cfg["ontime"], "target", pct=True))}
+                           for y, v, pr in [(y, v, None) for y, v in actual] + [(y, v, 1) for y, v in proj]]}
         g = group_by(snap.past, lambda i: int(D.o_fwd[i]))
         stuck = _bars([(D.fwds[k], len(ids), fmt(len(ids))) for k, ids in g], cfg["fwd"],
                       f"Limit {js_num(cfg['fwd'])} (OUT-04)", "Forwarders by overdue orders", "orders", "outbound",
@@ -352,14 +382,16 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
         oldest = max(ages) / 1440 if ages else 0
         tiles = [_tile("Open data issues", open_n, fmt(open_n), "ok" if open_n == 0 else "soon", _cmp(open_n, base),
                        "Records that look wrong now: no planned date, planned before created, or at the dock over 5 days.",
-                       _bullet(open_n, base), "checks"),
+                       _bullet(open_n, base), "checks", ref=base, ref_name="usual by this hour"),
                  _tile("New today", new_fn(snap), fmt(new_fn(snap)), "info", _cmp(new_fn(snap), _usual(snap, new_fn, t)),
-                       "Issues on records created or docked since midnight.", _bullet(new_fn(snap), _usual(snap, new_fn, t)), "checks"),
+                       "Issues on records created or docked since midnight.", _bullet(new_fn(snap), _usual(snap, new_fn, t)), "checks",
+                       ref=_usual(snap, new_fn, t), ref_name="usual by this hour"),
                  _tile("Labelled today", lab_today, fmt(lab_today), "info", f"{len(lab_tasks)} labelling task{'s' if len(lab_tasks) != 1 else ''} so far",
                        "Records put into a labelling task since midnight.", _bullet(lab_today, open_n or 1), "tasks"),
                  _tile("Oldest open issue", oldest, f"{to_fixed(oldest, 1)} days", "soon" if oldest > 5 else "info",
                        "Limit 5 days (at the dock over 5 days = DQ-03)", "Age of the oldest record that still looks wrong.",
-                       _bullet(oldest, 5, max(oldest, 5) * 1.25, "target"), "checks")]
+                       _bullet(oldest, 5, max(oldest, 5) * 1.25, "target"), "checks", ref=5, ref_name="the 5-day limit",
+                       f=lambda x: f"{to_fixed(x, 1)} days")]
         chart = _flow(ctx, snap, issues, max(cut_t, t + 60), "Open data issues", "records",
                       ("Open now", "Usual at each hour", f"Projection to {hhmm(max(cut_t, t + 60))}"), "checks",
                       target=0, target_lab="Target 0")
