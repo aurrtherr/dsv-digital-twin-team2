@@ -273,7 +273,8 @@ def test_dashboard_per_role(store, monkeypatch):
                 assert k["bullet"]["now"] is not None and k["bullet"]["target"] is not None, (role, k["lab"])
                 assert k["word"] and (k["st"] in ("ok", "info") or k["word"] in ("Coming up", "Act now")), (role, k["lab"])
             c = d["chart"]
-            assert c["actual"] and c["proj"] and (c["usual"] or c["target"] is not None), role
+            # a projection, or (UX fix 14d) the usual level when the projection did not beat both benchmarks
+            assert c["actual"] and (c["proj"] or (c.get("pj") or {}).get("fallback")) and (c["usual"] or c["target"] is not None), role
             ns = [r["n"] for r in d["stuck"]["rows"]]
             assert ns == sorted(ns, reverse=True) and len(ns) <= 5, role
             lim = d["stuck"]["limitFrac"]
@@ -429,7 +430,7 @@ def test_hover_detail():
     assert tip_cmp(104, 100, "usual", ratio=True) == "+4 above usual (1.04×)"      # 2 decimals when it rounds to 1.0
     assert tip_cmp(150, 100, "usual", ratio=True) == "+50 above usual (1.5×)"
     assert tip_cmp(61.1, 70, "target", pct=True) == "−8.9 pts below target" and tip_cmp(5, None, "usual") is None
-    d = svc.frame(FRI_0900, None, "in", "dashboard", {})["data"]
+    d = svc.frame(FRI_0900, None, "out", "dashboard", {})["data"]
     c = d["chart"]
     assert all(e["x"] % 60 == 0 for e in c["hover"])                                  # snapped to whole hours
     after = [e for e in c["hover"] if e["x"] > c["now"]]
@@ -575,7 +576,9 @@ def test_projections_shown_one_way(store, monkeypatch):
             goal = svc.frame(t, None, r, "priorities", {})["data"]["goal"]
             pj = dash["chart"]["pj"]
             assert pj and pj["method"] and goal["projMethod"]
-            assert pj["label"].startswith(("Projected", "Result"))
+            assert pj["label"].startswith(("Projected", "Result", "Usual"))
+            if pj.get("fallback"):              # UX fix 14d: says why it is not a projection
+                assert "did not beat both simple benchmarks" in pj["method"]
             if not pj.get("done"):
                 assert re.match(r"about .+ \(.+–.+\)$", pj["text"]), pj
             if r in ("plan", "dq"):          # the same measure on both screens
@@ -612,3 +615,22 @@ def test_likely_late_is_a_lookup_on_other_days():
     assert tot == other
     tb = svc.frame(t, None, "out", "outbound", {})["data"]["sel"]["table"]
     assert tb.get("likelyCol") and "likely" in tb["rows"][0]
+
+
+# ---------------------------------------------------------------- UX fix 14d: how good are our projections?
+def test_projection_backtest():
+    """Every projection the screens make, from 09:00, 12:00 and 15:00 on every day, scored both ways against both
+    benchmarks; the outbound cut-off projection beats both; a projection that does not falls back to the usual level."""
+    from app.forecast import ORIGINS, TARGETS, backtest, forecast, quality
+    for ob in (False, True):
+        rows = backtest(ob)
+        assert {(r["key"], r["origin"]) for r in rows} == {(k, o) for k, T, _ in TARGETS for o in ORIGINS if o < T}
+    cut = [r for r in backtest(False) if r["key"] == "due"]
+    assert cut and all(r["beatsUsual"] and r["beatsNow"] for r in cut) and quality("due")["ok"]
+    for k, T, _ in TARGETS:
+        f = forecast(k, FRI_0900, 20 * 1440 + min(T, 18 * 60))
+        if f["value"] is None or f.get("done"):
+            continue
+        assert bool(f.get("fallback")) == (not quality(k)["ok"])
+    q = svc.frame(23 * 1440 + 600, None, "mgr", "trends", {})["data"]["projQuality"]
+    assert len(q["rows"]) == len(backtest(False)) and "benchmarks" in q["answer"]

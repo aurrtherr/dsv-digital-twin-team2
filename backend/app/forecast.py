@@ -69,17 +69,19 @@ def _issues(s) -> float:
     return float(len(s.noPlan) + early + stuck)
 
 
-# key: (label used on screen, value of a snapshot, "ratio" for counts / "diff" for shares, unit)
+# key: (label used on screen, value of a snapshot, mode, unit). Mode by what the measure is:
+#   "ratio" = a stock that drains in proportion to what is left (orders due today still open): usual × today ÷ usual now
+#   "diff"  = counts that build up or move through the day, and shares: today now + the usual change to the target time
 MEASURES: dict[str, tuple[str, Callable, str, str]] = {
-    "handed": ("orders handed over today", lambda s: float(((get_dataset().o_hand > s.day * 1440) & (get_dataset().o_hand <= s.t)).sum()), "ratio", "orders"),
-    "past": ("open orders past their planned day", lambda s: float(len(s.past)), "ratio", "orders"),
+    "handed": ("orders handed over today", lambda s: float(((get_dataset().o_hand > s.day * 1440) & (get_dataset().o_hand <= s.t)).sum()), "diff", "orders"),
+    "past": ("open orders past their planned day", lambda s: float(len(s.past)), "diff", "orders"),
     "due": ("orders planned for today still open", lambda s: float(len(s.due)), "ratio", "orders"),
     "packed": ("share of today’s open orders packed", lambda s: 100 * (len(s.due) - len(s.notPacked)) / len(s.due) if s.due else 100.0, "diff", "%"),
     "ontime": ("share of today’s orders on time", _ontime_share, "diff", "%"),
-    "dock": ("deliveries at the dock", lambda s: float(len(s.dock)), "ratio", "deliveries"),
+    "dock": ("deliveries at the dock", lambda s: float(len(s.dock)), "diff", "deliveries"),
     "inusual": ("share of today’s receipts within their usual time", _within_usual, "diff", "%"),
-    "issues": ("open data issues", _issues, "ratio", "records"),
-    "lines": ("inbound + outbound lines today", _lines_today, "ratio", "lines"),
+    "issues": ("open data issues", _issues, "diff", "records"),
+    "lines": ("inbound + outbound lines today", _lines_today, "diff", "lines"),
 }
 
 
@@ -150,8 +152,21 @@ def _forecast(key: str, t: int, T: int, only_before: bool) -> dict:
 
 
 def forecast(key: str, t: int, T: int, only_before: bool = False) -> dict:
-    """Project measure `key` from time t to time T. See the module docstring for the method."""
-    return dict(_forecast(key, int(t), int(T), only_before))
+    """Project measure `key` from time t to time T. See the module docstring for the method.
+    A measure whose projection did not beat both benchmarks in the backtest shows the usual level instead (UX fix 14d)."""
+    f = dict(_forecast(key, int(t), int(T), only_before))
+    q = quality(key)
+    if not only_before and not f.get("done") and f["value"] is not None and q and not q["ok"]:
+        lab, _, _, unit = MEASURES[key]
+        day = int(t) // 1440
+        ub = [value_at(key, d * 1440 + int(T) - day * 1440) for d in f["days"]]
+        ub = [x for x in ub if x is not None]
+        f.update(value=f["usual"], low=min(_pct(ub, 10), f["usual"]), high=max(_pct(ub, 90), f["usual"]), fallback=True,
+                 method=(f"Usual level, not a projection: usual {lab} at {f['at']} on the other days. In the backtest the projection "
+                         f"did not beat both simple benchmarks (average error {_fmt(key, q['mae'])} against "
+                         f"{_fmt(key, q['maeUsual'])} for “usual for this hour” and {_fmt(key, q['maeNow'])} for “same as now”), "
+                         f"so the screen shows the usual level. Range: 10th to 90th percentile of those days."))
+    return f
 
 
 def text(f: dict) -> str:
@@ -169,6 +184,8 @@ def shown(f: dict, label: str) -> dict:
     Once the target time has passed it is the result instead."""
     if f.get("done"):
         return {"label": f"Result: {label}", "text": text(f), "method": f["method"], "done": True}
+    if f.get("fallback"):
+        return {"label": f"Usual {label}", "text": text(f), "method": f["method"], "done": False, "fallback": True}
     return {"label": f"Projected {label}", "text": text(f), "method": f["method"], "done": False}
 
 
@@ -215,3 +232,67 @@ def likely_late(i: int, t: int) -> dict | None:
            f"created {'before' if early else 'after'} 12:00, {'packed' if packed else 'not packed'} by {hhmm(t)}, "
            f"due on their own day. Late = released after the planned day.")
     return {"pct": pct, "n": n, "late": late, "text": f"{to_fixed(pct, 0)}% · {n} similar", "why": why}
+
+
+# ---------------------------------------------------------------- how good are our projections? (UX fix 14d)
+# The projections the screens make: measure, target time of day (minutes; 1440 = midnight), where it is shown
+TARGETS = [
+    ("handed", 18 * 60, "Outbound Dashboard: handed over by 18:00"),
+    ("due", 18 * 60, "Outbound: still open at the 18:00 cut-off (OUT-03 card)"),
+    ("ontime", 1440, "Outbound and manager: on time by midnight"),
+    ("past", 1440, "Projection mode and timeline: past planned day at midnight"),
+    ("packed", 12 * 60, "Planner: packed at the 12:00 check"),
+    ("dock", 18 * 60, "Inbound Dashboard: at the dock at 18:00"),
+    ("inusual", 18 * 60, "Inbound goal: within usual time by 18:00"),
+    ("issues", 18 * 60, "Data owner: open data issues at 18:00"),
+    ("lines", 1440, "Manager: lines today (People needed)"),
+]
+ORIGINS = (9 * 60, 12 * 60, 15 * 60)
+ALL_DAYS = list(range(16, 24))       # Mon 17 – Mon 24
+
+
+@lru_cache(maxsize=4)
+def backtest(only_before: bool) -> tuple:
+    """Every projection made at 09:00, 12:00 and 15:00 on every day, scored against what happened.
+    only_before=False: leave-one-day-out (the app's method); True: rolling origin (only days before that day).
+    Per (measure, origin): n, average error, share inside the range, and the errors of the two benchmarks
+    ("usual for this hour" and "same as now")."""
+    rows = []
+    for key, off_T, where in TARGETS:
+        for off_t in ORIGINS:
+            if off_t >= off_T:
+                continue
+            err, inside, e_usual, e_now = [], 0, [], []
+            for day in ALL_DAYS:
+                t, T = day * 1440 + off_t, day * 1440 + off_T
+                if T > T1:
+                    continue
+                f = _forecast(key, t, T, only_before)
+                actual = value_at(key, T)
+                if f["value"] is None or actual is None or f["usual"] is None:
+                    continue
+                err.append(abs(f["value"] - actual))
+                inside += int(f["low"] <= actual <= f["high"])
+                e_usual.append(abs(f["usual"] - actual))
+                e_now.append(abs(f["now"] - actual))
+            if not err:
+                rows.append({"key": key, "where": where, "origin": off_t, "target": off_T, "n": 0})
+                continue
+            m = lambda xs: sum(xs) / len(xs)
+            rows.append({"key": key, "where": where, "origin": off_t, "target": off_T, "n": len(err), "mae": m(err),
+                         "inside": inside / len(err), "maeUsual": m(e_usual), "maeNow": m(e_now),
+                         "beatsUsual": m(err) < m(e_usual), "beatsNow": m(err) < m(e_now)})
+    return tuple(rows)
+
+
+@lru_cache(maxsize=32)
+def quality(key: str) -> dict | None:
+    """The app's projection for `key` against the two benchmarks, over all origins (leave-one-day-out backtest).
+    ok = it beats both "usual for this hour" and "same as now"."""
+    rows = [r for r in backtest(False) if r["key"] == key and r["n"]]
+    if not rows:
+        return None
+    n = sum(r["n"] for r in rows)
+    w = lambda k: sum(r[k] * r["n"] for r in rows) / n
+    mae, mu, mn = w("mae"), w("maeUsual"), w("maeNow")
+    return {"mae": mae, "maeUsual": mu, "maeNow": mn, "inside": w("inside"), "ok": mae < mu and mae < mn}

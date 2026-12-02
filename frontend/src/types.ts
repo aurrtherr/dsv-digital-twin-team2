@@ -75,7 +75,7 @@ export interface Card {
   proj?: Projection | null;   // UX fix 14b
 }
 /** UX fix 14b: one way to show a projection: 'Projected <what>', 'about 1,927 (1,696–2,158)', the method on hover. */
-export interface Projection { label: string; text: string; method: string; done?: boolean }
+export interface Projection { label: string; text: string; method: string; done?: boolean; fallback?: boolean }
 // Priorities goal bar: a bullet graph; positions are 0–100 along the scale, worked out in the backend
 export interface GoalBar {
   lab: string; unit: string; better: 'up' | 'down'; st: 'ok' | 'soon' | 'act' | 'info'; word: string; sentence: string; note: string;
@@ -83,7 +83,7 @@ export interface GoalBar {
   nowText: string; targetText: string; projText: string; scaleText: [string, string];
   statusText: string;   // "On track: heading for 76% by midnight (target 70%)" (UX fix 2b)
   nowWhat: string; targetWhat: string; projWhat: string;   // words after each value, e.g. "handed over so far"
-  projMethod?: string | null; projDone?: boolean;   // UX fix 14b: how the projection was made (hover); true = the target time has passed
+  projMethod?: string | null; projDone?: boolean; projFallback?: boolean;   // UX fix 14b: how the projection was made (hover); true = the target time has passed
 }
 export interface OtherRow { rule: string; sevCls: string; sevLab: string; title: string; ownerShort: string; ownerName: string }
 export interface PageCards { title: string; n: number; sub: string; mine: Card[]; rest: OtherRow[] }

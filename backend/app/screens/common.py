@@ -526,25 +526,6 @@ def hindsight(ctx: Ctx, snap: Snap) -> dict:
             "pastThen": fmt(len(snap.past)), "gone": fmt(gone)}
 
 
-def accuracy(ctx: Ctx) -> dict:
-    rows = []
-    for d in range(16, 23):
-        mid, made = (d + 1) * 1440, d * 1440 + 540
-        if mid > ctx.t:
-            break
-        e = project(ctx, snapshot(made), mid)["past"]
-        act = len(snapshot(mid).past)
-        rows.append({"day": day_n(d), "mid": e["mid"], "lo": e["lo"], "hi": e["hi"], "act": act, "ok": e["lo"] <= act <= e["hi"],
-                     "err": act - e["mid"] if e["mid"] is not None else None})
-    early = [x for x in ctx.store.tasks if x.get("early") and x["created"] <= ctx.t]
-    avoided = sum(1 for x in early if (s := task_status(ctx, x, ctx.t))["st"] == "done" and s.get("at") is not None and s["at"] <= x["trig"])
-    scored = [r for r in rows if r["mid"] is not None]
-    hits = sum(1 for r in scored if r["ok"])
-    return {"rows": [{**r, "midText": fmt(r["mid"]) if r["mid"] is not None else "–", "rangeText": f"{fmt(r['lo'])}–{fmt(r['hi'])}",
-                      "actText": fmt(r["act"]), "errText": fmt(abs(r["err"])) if r["err"] is not None else None} for r in rows],
-            "hits": hits, "scored": len(scored), "early": len(early), "avoided": avoided, "lesson": bool(scored) and hits * 2 < len(scored)}
-
-
 # ================================================================ shared pieces
 SEV_RANK = {"late": 0, "due": 1, "dq": 2}   # I15 / WA-21: overdue first, then due soon, then data checks
 

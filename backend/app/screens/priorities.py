@@ -28,7 +28,8 @@ def _pct(x: float | None) -> str:
     return "–" if x is None else f"{to_fixed(x, 0)}%"
 
 
-def goal_status(proj, target, better: str, margin_setting: float, by: str, count: tuple[str, str] | None = None) -> dict:
+def goal_status(proj, target, better: str, margin_setting: float, by: str, count: tuple[str, str] | None = None,
+                usual: bool = False) -> dict:
     """Status of a goal from its projection (UX fix 2b).
     On track: the projection meets the target. At risk: it misses by no more than the margin. Behind: it misses by more.
     Margin: the at-risk setting in points for % goals; for count goals 10% of the target or the setting in items,
@@ -42,31 +43,32 @@ def goal_status(proj, target, better: str, margin_setting: float, by: str, count
     st = "ok" if miss <= 0 else "soon" if miss <= margin else "act"
     word = {"ok": "On track", "soon": "At risk", "act": "Behind"}[st]
     when = f" {by}" if by else ""
+    head = "usually at" if usual else "heading for"   # UX fix 14d: the usual level is not a projection
     if count is not None:
-        text = f"{word}: heading for {fmt(pr)} {count[0] if pr == 1 else count[1]}{when} (target {fmt(tg)})"
+        text = f"{word}: {head} {fmt(pr)} {count[0] if pr == 1 else count[1]}{when} (target {fmt(tg)})"
     elif st == "ok":
-        text = f"{word}: heading for {pr}%{when} (target {js_num(tg)}%)"
+        text = f"{word}: {head} {pr}%{when} (target {js_num(tg)}%)"
     else:
-        text = f"{word}: heading for {pr}%, {miss} point{'s' if miss != 1 else ''} short of {js_num(tg)}%"
+        text = f"{word}: {head} {pr}%, {miss} point{'s' if miss != 1 else ''} short of {js_num(tg)}%"
     return {"st": st, "word": word, "text": text}
 
 
 def _bar(lab: str, now, target, proj, unit: str, better: str, now_text: str, target_text: str, proj_text: str,
          sentence: str, note: str, mx: float = 100, lo=None, hi=None, what: tuple[str, str, str] = ("", "", ""),
          margin: float = 5, by: str = "", count: tuple[str, str] | None = None, method: str | None = None,
-         done: bool = False) -> dict:
+         done: bool = False, fallback: bool = False) -> dict:
     """Bullet graph spec. Positions are 0–100 along the scale so the frontend only lays them out.
     what = the words after each value (now, target, projection), so "3%" reads "3% handed over so far".
     by = when the projection is for ("by 18:00"); the status sentence is added to the end of sentence."""
     pos = lambda v: None if v is None else max(0.0, min(100.0, 100 * v / mx)) if mx else 0.0
-    gs = goal_status(proj, target, better, margin, by, count)
+    gs = goal_status(proj, target, better, margin, by, count, usual=fallback)
     st, word = gs["st"], gs["word"]
     return {"lab": lab, "unit": unit, "better": better, "st": st, "word": word, "statusText": gs["text"],
             "sentence": f"{sentence} · {gs['text']}", "note": note,
             "now": pos(now), "target": pos(target), "proj": pos(proj), "lo": pos(lo), "hi": pos(hi),
             "nowText": now_text, "targetText": target_text, "projText": proj_text,
             "nowWhat": what[0], "targetWhat": what[1], "projWhat": what[2], "scaleText": [f"0{unit}", f"{js_num(mx)}{unit}"],
-            "projMethod": method, "projDone": done}
+            "projMethod": method, "projDone": done, "projFallback": fallback}
 
 
 def goal_bar(ctx: Ctx, snap: Snap) -> dict:
@@ -86,7 +88,7 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
         return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), _pct(target_ot), ftext(o["f"]),
                     f"Hand over {js_num(target_ot)}% of today’s orders on their planned day · {_pct(now)} handed over so far",
                     f"{fmt(o['shipped'])} of {fmt(o['N'])} orders planned today have left.",
-                    lo=o["mn"], hi=o["mx"], what=w, margin=m, by="by midnight", method=o["method"])
+                    lo=o["mn"], hi=o["mx"], what=w, margin=m, by="by midnight", method=o["method"], fallback=bool(o["f"].get("fallback")))
     if role == "plan":
         due, npk = len(snap.due), len(snap.notPacked)
         now = 100 * (due - npk) / due if due else 100.0
@@ -102,7 +104,7 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
                     f"{fmt(due - npk)} of {fmt(due)} orders due today are packed; {fmt(npk)} still to pack. "
                     + ("" if pj is not None else "No other day to compare with yet."),
                     what=("packed so far", "packed", "" if t >= chk else f"packed {when_txt}"), margin=m, by=when_txt,
-                    lo=None if t >= chk else fc["low"], hi=None if t >= chk else fc["high"], method=fc["method"], done=t >= chk)
+                    lo=None if t >= chk else fc["low"], hi=None if t >= chk else fc["high"], method=fc["method"], done=t >= chk, fallback=t < chk and bool(fc.get("fallback")))
     if role == "in":
         T = cut_t if t < cut_t else mid_t
         rec = [i for i in range(len(D.asns)) if D.a_has_dock[i] and D.a_has_gr[i] and int(D.a_gr[i]) // 1440 == day
@@ -119,7 +121,7 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
                     f"{ok} of {len(rec)} deliveries received today were within their usual time. Of the {len(act)} now at the dock, "
                     f"{len(act) - safe} pass their usual time by {at} if they are not received first. Usual time = 90% of that type finish within it.",
                     what=("within usual time so far today", "within usual time", f"within usual time by {at}"), margin=m, by=f"by {at}",
-                    lo=fc["low"], hi=fc["high"], method=fc["method"])
+                    lo=fc["low"], hi=fc["high"], method=fc["method"], fallback=bool(fc.get("fallback")))
     if role == "mgr":
         n = ok = 0
         for y in WEEK:
@@ -156,7 +158,7 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
                 f"Label every record with a data issue · {fmt(tot)} open, {fmt(open_n)} not yet labelled",
                 f"{fmt(tot)} records look wrong now; {fmt(tot - open_n)} are already in a labelling task. Records only clear when they are labelled.",
                 mx=mx, lo=fc["low"], hi=fc["high"], what=("open now", "open", f"open {dq_by}"),
-                margin=m, by=dq_by, count=("open issue", "open issues"), method=fc["method"])
+                margin=m, by=dq_by, count=("open issue", "open issues"), method=fc["method"], fallback=bool(fc.get("fallback")))
 
 
 def _my_rules(role: str) -> list[list[str]]:
