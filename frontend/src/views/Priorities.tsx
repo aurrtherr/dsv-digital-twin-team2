@@ -63,6 +63,7 @@ export default function Priorities() {
           return (
             <div key={g.k} className="pgroup">
               <h3 className="tier-h">{g.k === 'soon' ? <Term w="Coming up">{g.name}</Term> : g.name} <span className="muted small">({g.cards.length})</span> <span className="tsub">· {g.sub}</span></h3>
+              {g.k === 'now' && g.cards.length > 0 && <p className="muted small" style={{ margin: '0 0 8px' }}><Status s="act">Act now</Status> already late · <Status s="soon">Act next</Status> not late yet</p>}   {/* I34: colour legend */}
               {g.cards.length > 0 && <div className="cards">{g.cards.map((c: Card) => <RuleCard key={c.key} c={c} />)}</div>}
               {packHere && <Packing p={pk} open={pk.where === 'main'} />}
             </div>
