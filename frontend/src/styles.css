@@ -759,3 +759,4 @@ html[data-tour] .asst,html[data-tour] .asst-scrim,html[data-tour] .asst-btn{disp
 .asst-foot textarea{flex:1;resize:none;font:inherit;font-size:var(--fs-sm);padding:8px 10px;border:1px solid var(--control-border);border-radius:var(--r-md);background:var(--surface);color:var(--ink)}
 .asst-left{margin:0}
 .asst-warn{margin:10px 0 0}
+.asst-pick{margin-bottom:16px}

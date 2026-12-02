@@ -149,4 +149,5 @@ export interface AsstAnswer {
   ok: boolean; answer: string; numbers: AsstNumber[]; task: { title: string; note: string } | null;
   left?: number; setup?: boolean; limit?: boolean; consulted?: { tool: string; screen?: string; record?: string }[];
 }
-export interface AsstStatus { serverKey: boolean; model: string; perSession: number; suggest: string[] }
+export interface AsstProvider { id: string; name: string; models: [string, string][]; serverKey: boolean }
+export interface AsstStatus { serverKey: boolean; provider: string; model: string; perSession: number; providers: AsstProvider[]; suggest: string[] }

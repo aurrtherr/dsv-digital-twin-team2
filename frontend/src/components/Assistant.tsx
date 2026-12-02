@@ -6,22 +6,39 @@ import { api, ApiError } from '../api';
 import { useApp } from '../ctx';
 import type { AsstAnswer, AsstStatus } from '../types';
 import { Icon } from './common';
+import { Select } from './Select';
 
-// ---- the user's own key: this browser only, until "Forget key" (never sent anywhere but our backend, per question)
-const KEY_STORE = 'whtwin.asstKey.v1';
+// ---- provider, model and the user's own key per provider: this browser only (the key until "Forget key").
+// The key is never sent anywhere but our backend, with each question.
+const KEY_STORE = 'whtwin.asstKey.v1';            // + '.<provider>'; the plain name is an older Claude key
+const CHOICE_STORE = 'whtwin.asstChoice.v1';      // { provider, model }
 const KEY_EVENT = 'whtwin-asst-key';
-export const loadKey = (): string => { try { return localStorage.getItem(KEY_STORE) || ''; } catch { return ''; } };
-export const saveKey = (k: string) => { try { localStorage.setItem(KEY_STORE, k.trim()); } catch { /* storage off */ } window.dispatchEvent(new Event(KEY_EVENT)); };
-export const forgetKey = () => { try { localStorage.removeItem(KEY_STORE); } catch { /* storage off */ } window.dispatchEvent(new Event(KEY_EVENT)); };
+const keyName = (p: string) => `${KEY_STORE}.${p}`;
+const ping = () => window.dispatchEvent(new Event(KEY_EVENT));
+export const loadKey = (p: string): string => {
+  try { return localStorage.getItem(keyName(p)) || (p === 'anthropic' ? localStorage.getItem(KEY_STORE) || '' : ''); } catch { return ''; }
+};
+export const saveKey = (p: string, k: string) => { try { localStorage.setItem(keyName(p), k.trim()); } catch { /* storage off */ } ping(); };
+export const forgetKey = (p: string) => {
+  try { localStorage.removeItem(keyName(p)); if (p === 'anthropic') localStorage.removeItem(KEY_STORE); } catch { /* storage off */ } ping();
+};
 export const maskKey = (k: string) => (k ? `•••• ${k.slice(-4)}` : '');
-export function useUserKey(): string {
-  const [k, setK] = useState(loadKey);
+const loadChoice = (): { provider?: string; model?: string } => { try { return JSON.parse(localStorage.getItem(CHOICE_STORE) || '{}'); } catch { return {}; } };
+export const saveChoice = (c: { provider: string; model: string }) => { try { localStorage.setItem(CHOICE_STORE, JSON.stringify(c)); } catch { /* storage off */ } ping(); };
+/** The provider and model chosen in Settings (or the server's default), whether the server has a key for it, and this browser's key. */
+export function useChoice(st: AsstStatus | null) {
+  const [n, setN] = useState(0);
   useEffect(() => {
-    const on = () => setK(loadKey());
+    const on = () => setN(x => x + 1);
     window.addEventListener(KEY_EVENT, on); window.addEventListener('storage', on);
     return () => { window.removeEventListener(KEY_EVENT, on); window.removeEventListener('storage', on); };
   }, []);
-  return k;
+  void n;
+  const c = loadChoice();
+  const prov = st?.providers.find(p => p.id === c.provider) ?? st?.providers.find(p => p.id === st.provider);
+  const provider = prov?.id ?? 'anthropic';
+  const model = prov?.models.some(m => m[0] === c.model) ? c.model! : (prov?.models[0]?.[0] ?? '');
+  return { provider, model, name: prov?.name ?? '', models: prov?.models ?? [], server: !!prov?.serverKey, key: loadKey(provider) };
 }
 // A pasted key only travels over HTTPS (or to a backend on this computer)
 const BASE: string = (import.meta as any).env?.VITE_API_BASE ?? '';
@@ -64,8 +81,9 @@ export function Assistant() {
   const app = useApp();
   const { ui, set, meta, frame } = app;
   const open = !!ui.asstOpen;
-  const key = useUserKey();
   const st = useAsstStatus(ui.view, ui.role);
+  const ch = useChoice(st);
+  const key = ch.key;
   const [turns, setTurns] = useState<Turn[]>([]);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
@@ -97,8 +115,8 @@ export function Assistant() {
     return () => { window.removeEventListener('scroll', fit); window.removeEventListener('resize', fit); ro.disconnect(); };
   }, [open]);
 
-  const ready = !!st && (st.serverKey || !!key);
-  const keyBlocked = !!st && !st.serverKey && !!key && !secureLink();
+  const ready = !!st && (ch.server || !!key);
+  const keyBlocked = !!st && !ch.server && !!key && !secureLink();
   const viewName = (v: string) => SCREEN_NAME[v] || meta.views.find(x => x[0] === v)?.[1] || v;
 
   const ask = async (text: string) => {
@@ -109,8 +127,8 @@ export function Assistant() {
     const params = { obBy: ui.obBy, obSel: ui.obSel, arSel: ui.arSel, traceQ: ui.traceQ, inZone: ui.inZone, trF: ui.trF, trSel: ui.trSel, wi: ui.wi };
     let res: Turn = { q: question };
     try {
-      const a = await api.ask({ question, role: ui.role, view: ui.view, t: ui.t, at: ui.at, params, session: sessionId() },
-        !st?.serverKey && key && secureLink() ? key : undefined);
+      const a = await api.ask({ question, role: ui.role, view: ui.view, t: ui.t, at: ui.at, params, session: sessionId(), provider: ch.provider, model: ch.model },
+        !ch.server && key && secureLink() ? key : undefined);
       res = { q: question, a: { ...a, answer: noClientName(a.answer), numbers: (a.numbers || []).map(n => ({ ...n, what: noClientName(n.what) })),
         task: a.task ? { title: noClientName(a.task.title), note: noClientName(a.task.note) } : null } };
       if (typeof a.left === 'number') setLeft(a.left);
@@ -131,17 +149,17 @@ export function Assistant() {
       <aside ref={panel} id="asst-panel" className={`asst${open ? ' open' : ''}`} aria-label="Ask Dymos" aria-hidden={!open} inert={!open}>
         <div className="asst-head">
           <h2>Ask Dymos</h2>
-          <span className="muted small">{viewName(frame.view)} · {meta.roles[ui.role]?.name}</span>
+          <span className="muted small">{viewName(frame.view)} · {meta.roles[ui.role]?.name}{ready && ch.model ? ` · ${ch.models.find(m => m[0] === ch.model)?.[1] ?? ch.model}` : ''}</span>
           <button type="button" className="asst-x" aria-label="Close Ask Dymos" onClick={close}><Icon n="close" size={20} /></button>
         </div>
         <div className="asst-body" ref={box}>
           {!st && <p className="muted small">Checking the assistant…</p>}
           {st && !ready && (
             <div className="asst-setup" role="status">
-              <p><b>Ask Dymos is not set up yet.</b> It needs an API key for the AI provider.</p>
+              <p><b>Ask Dymos is not set up yet.</b> It needs an API key for {ch.name || 'the AI provider'}.</p>
               <ul>
-                <li>The team can set <code>ANTHROPIC_API_KEY</code> on the server (Render → Environment). Then it works for everyone.</li>
-                <li>Or paste your own key in <button type="button" className="lnk" onClick={() => app.go('settings')}>Settings › Assistant</button>. It stays in this browser only.</li>
+                <li>The team can set <code>{ch.provider === 'gemini' ? 'GEMINI_API_KEY' : 'ANTHROPIC_API_KEY'}</code> on the server (Render → Environment). Then it works for everyone.</li>
+                <li>Or choose a provider and paste your own key in <button type="button" className="lnk" onClick={() => app.go('settings')}>Settings › Assistant</button>. It stays in this browser only.</li>
               </ul>
             </div>
           )}
@@ -196,33 +214,47 @@ export function Assistant() {
   );
 }
 
-// Settings › Assistant (every role)
+// Settings › Assistant (every role): provider, model, and the server key or your own key for that provider
 export function AssistantSettings() {
   const { ui } = useApp();
   const st = useAsstStatus('settings', ui.role);
-  const key = useUserKey();
+  const ch = useChoice(st);
+  const key = ch.key;
   const [draft, setDraft] = useState('');
   return (
     <section className="panel" aria-labelledby="set-asst">
       <h2 id="set-asst">Assistant</h2>
       {!st && <p className="sec-sub">Checking…</p>}
-      {st?.serverKey && <p className="sec-sub"><b>Using the server key.</b> Ask Dymos works for everyone; no key is needed here.</p>}
-      {st && !st.serverKey && (
+      {st && (
         <>
-          <p className="sec-sub">The server has no key. Paste your own API key to use Ask Dymos in this browser. It is sent with each question over HTTPS and is never stored or logged on the server.</p>
-          {key ? (
-            <div className="disp-row"><span className="disp-lab">Your key</span>
-              <span className="num">{maskKey(key)}</span>
-              <button type="button" className="btn sm" onClick={forgetKey}>Forget key</button></div>
-          ) : (
-            <form className="disp-row" onSubmit={e => { e.preventDefault(); if (draft.trim()) { saveKey(draft); setDraft(''); } }}>
-              <label className="disp-lab" htmlFor="asst-key">Your API key</label>
-              <input className="ctl" id="asst-key" type="password" autoComplete="off" spellCheck={false} value={draft} onChange={e => setDraft(e.target.value)} style={{ width: 280 }} />
-              <button type="submit" className="btn pri sm" disabled={!draft.trim()}>Save key</button>
-            </form>
+          <p className="sec-sub">Choose the AI that answers in Ask Dymos. Saved in this browser only.</p>
+          <div className="disp asst-pick">
+            <div className="disp-row"><label className="disp-lab" htmlFor="asst-prov">Provider</label>
+              <Select id="asst-prov" value={ch.provider} onChange={e => { const p = st.providers.find(x => x.id === e.target.value)!; saveChoice({ provider: p.id, model: p.models[0][0] }); setDraft(''); }}>
+                {st.providers.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></div>
+            <div className="disp-row"><label className="disp-lab" htmlFor="asst-model">Model</label>
+              <Select id="asst-model" value={ch.model} disabled={ch.models.length < 2} onChange={e => saveChoice({ provider: ch.provider, model: e.target.value })}>
+                {ch.models.map(([id, lab]) => <option key={id} value={id}>{lab}</option>)}</Select></div>
+          </div>
+          {ch.server && <p className="sec-sub"><b>Using the server key.</b> Ask Dymos works for everyone with {ch.name}; no key is needed here.</p>}
+          {!ch.server && (
+            <>
+              <p className="sec-sub">The server has no key for {ch.name}. Paste your own API key to use Ask Dymos in this browser. It is sent with each question over HTTPS and is never stored or logged on the server.</p>
+              {key ? (
+                <div className="disp-row"><span className="disp-lab">Your {ch.name} key</span>
+                  <span className="num">{maskKey(key)}</span>
+                  <button type="button" className="btn sm" onClick={() => forgetKey(ch.provider)}>Forget key</button></div>
+              ) : (
+                <form className="disp-row" onSubmit={e => { e.preventDefault(); if (draft.trim()) { saveKey(ch.provider, draft); setDraft(''); } }}>
+                  <label className="disp-lab" htmlFor="asst-key">Your {ch.name} key</label>
+                  <input className="ctl" id="asst-key" type="password" autoComplete="off" spellCheck={false} value={draft} onChange={e => setDraft(e.target.value)} style={{ width: 280 }} />
+                  <button type="submit" className="btn pri sm" disabled={!draft.trim()}>Save key</button>
+                </form>
+              )}
+              <p className="muted small asst-warn"><b>Anyone using this browser can read this key. Use it only on your own computer.</b></p>
+              {key && !secureLink() && <p className="asst-err small">This page is not on HTTPS, so the key is not sent.</p>}
+            </>
           )}
-          <p className="muted small asst-warn"><b>Anyone using this browser can read this key. Use it only on your own computer.</b></p>
-          {key && !secureLink() && <p className="asst-err small">This page is not on HTTPS, so the key is not sent.</p>}
         </>
       )}
     </section>
