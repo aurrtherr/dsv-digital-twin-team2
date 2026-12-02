@@ -10,6 +10,11 @@ from ..fmt import fmt, pct, to_fixed, when
 from .common import page_cards, page_kpis, R
 import numpy as np
 
+# I16: the identical outbound rows, measured in the source report (Daily_Outbound_Report.xlsx, 2 Dec 2026). They sit in
+# 62 orders, 142 of them Milkrun. No total in the app depends on them (lines, cartons, Qty Shipped and times are counted
+# once), so they stay "mark as checked" until the client answers whether they are duplicate postings (Q30, PC-18).
+IDENTICAL_ORDERS = 62
+
 
 def v_checks(ctx: Ctx, snap: Snap, p: dict) -> dict:
     q, K = ctx.D.dq, kpi_fns(ctx)
@@ -36,7 +41,8 @@ def v_checks(ctx: Ctx, snap: Snap, p: dict) -> dict:
         ["DQ-03", M("checks.b.c.dock", "Docked, no receipt for 120 h+"), K["stuck"](snap), "ASNs", M("checks.b.c.dockNote", "Still at the dock at this time; raised live on Operations overview, not as a floor alert")],
         ["DQ-04", M("checks.b.c.contents", "Milkrun contents differ (received vs shipped, by SKU + lot)"), len(seen) if "contents_mismatch" in q else None, "orders",
          M("checks.b.c.contentsNote", f"{wk(q['contents_mismatch'])} · of {fmt(q['contents_checked'])} fully traced Milkrun orders", n=wk(q['contents_mismatch']), of=q['contents_checked']) if "contents_mismatch" in q else M("checks.b.c.rebuild", "Rebuild twin_data.json to count")],
-        ["DQ-06", M("checks.b.c.identical", "Identical outbound rows"), upto("identical", q["identical_rows"]), "rows", M("checks.b.c.identicalNote", f"Mark as checked; nothing is deleted · {wk(q['identical_rows'])}", n=wk(q['identical_rows']))],
+        ["DQ-06", M("checks.b.c.identical", "Identical outbound rows"), upto("identical", q["identical_rows"]), "rows", M("checks.b.c.identicalNote", f"In {IDENTICAL_ORDERS} orders, mostly Milkrun. No total in the app changes either way; waiting for the client to say whether they are duplicate postings. Mark as checked; nothing is deleted · {wk(q['identical_rows'])}",
+                                                                                         orders=IDENTICAL_ORDERS, n=wk(q['identical_rows']))],
         ["DQ-07", M("checks.b.c.noDock", "Inbound rows with no dock time"), upto("no_dock", q["rows_no_dock"]), "rows", M("checks.b.c.noDockNote", f"{wk(q['rows_no_dock'])} ({fmt(q['asns_no_dock'])} ASNs)", n=wk(q['rows_no_dock']), asns=q['asns_no_dock'])],
         ["DQ-07", M("checks.b.c.noZone", "Inbound rows with no putaway zone"), upto("no_zone", q["rows_no_zone"]), "rows", wk(q["rows_no_zone"])],
         ["DQ-07", M("checks.b.c.placeholder", "Placeholder carton size (“X X”)"), upto("placeholder", q["placeholder_sizes"]), "rows", M("checks.b.c.placeholderNote", f"No usable dimensions · {wk(q['placeholder_sizes'])}", n=wk(q['placeholder_sizes']))],

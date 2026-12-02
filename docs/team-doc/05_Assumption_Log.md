@@ -61,7 +61,7 @@ The course asks every team to state its working definitions in an assumption log
 | PC-15 | What is the required shipment timing for an order, and are customer holds or flight changes recorded anywhere? | WA-05 | Not yet sent (raised by DSV's 11 Nov answer) | Whether "released after the planned date" can become a real lateness KPI. | Q27 |
 | PC-16 | What are the forwarder pickup or cut-off times? | WA-05 | Not yet sent | Lateness option C (18:00 cut-off) and how the batched handover is read (24% of cartons in the 18:00 hour, 36% on Mondays). | Q28 |
 | PC-17 | What does the Urgent Flag mean, when it is "Y" on every outbound row? | WA-07, WA-21 | Not yet sent | Which orders count as urgent, and the priority order. | Q29 |
-| PC-18 | Are the 148 identical outbound rows duplicate postings? | DI-10 | Not yet sent | Shipped-quantity totals. | Q30 |
+| PC-18 | Are the 148 identical outbound rows duplicate postings? | DI-10 | Not yet sent | The order pop-up (shows each copy) and the DQ-06 wording; no total changes (checked 2 Dec, I16). | Q30 |
 | PC-19 | Are there targets or thresholds for each alert (on-time target, "not ready" window, capacity)? | WA-20 | Not yet sent | Alert thresholds, which are our own for now. | Q31 |
 | PC-20 | How much work does one person handle per shift, and how are the 20 people split? | WA-19 | Not yet sent | The staffing what-if result and its range. | Q32 |
 | PC-21 | Should supervisors use the ASN when Shipment Ref is blank? | WA-22 | Not yet sent | Shift-start view for Normal, RMA and AIFTA flows. | Q33 |
@@ -82,7 +82,7 @@ DSV answered PC-01 to PC-07 on 11 Nov (course addendum, version 11 Nov); PC-01 s
 | DI-07 | Orders with no Planned Post Date. | 513 orders: all Milkrun to ABC and Scrap. | Internal movements, not judged late (WA-06; DSV 11 Nov). | Explained (DSV 11 Nov) |
 | DI-08 | Planned Post Date before order creation. | 181 orders. | Tag as urgent (WA-07). | Explained |
 | DI-09 | Qty Shipped repeats on each carton row of an order line. | 10,684 multi-carton lines, all with identical quantity per row. | Count once per order line (WA-16). | Handled |
-| DI-10 | Identical duplicate rows. | Inbound 12,738 rows; outbound 148 extra rows (mostly Milkrun). | Inbound kept as split boxes (WA-17); outbound duplicates need review before quantity totals. | Open (outbound) |
+| DI-10 | Identical duplicate rows. | Inbound 12,738 rows; outbound 148 extra rows in 62 orders (142 Milkrun). | Inbound kept as split boxes (WA-17). Outbound: kept and labelled by DQ-06; every total counts lines, cartons and quantities once, so they change nothing (I16). | Open (outbound), waiting for Q30 |
 | DI-11 | Shipment Ref missing, so DSV's first supervisor check is not always possible. | Blank on 95% of Normal rows and all RMA and AIFTA rows; present on Milkrun and Stock Transfer. | Fall back to ASN for Normal flow in the shift-start view. | Accepted limit |
 | DI-12 | Fields with no signal. | Urgent Flag = Y on every outbound row; Strategic Goods Flag always N; High Value Flag Y on 5 inbound rows; Storer is always IXX. | Not used for prioritisation or filtering. | Accepted limit |
 | DI-13 | Missing dock times. | 867 inbound rows (676 Stock Transfer, 191 RMA). | Dock-to-GR not computed for these ASNs. | Accepted limit |
