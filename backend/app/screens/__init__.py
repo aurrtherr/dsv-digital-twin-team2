@@ -33,10 +33,12 @@ from .timeline import TL_NEXT, TL_PAST, timeline, tl_window
 from .trace import v_trace
 from .trends import v_trends
 from .whatif import v_whatif, whatif
+from .work import v_work, work_badge
 
 VIEWS: dict[str, Callable[[Ctx, Snap, dict], dict]] = {
     "dashboard": v_dashboard, "priorities": v_priorities, "shift": v_shift, "atrisk": v_atrisk, "outbound": v_outbound, "inbound": v_inbound, "trace": v_trace, "trends": v_trends,
     "whatif": v_whatif, "checks": v_checks, "rules": v_rules, "settings": v_settings, "tasks": v_tasks, "activity": v_activity,
+    "work": v_work,   # UX fix 17: Priorities and Tasks on one page (both stay as data sources and routes)
 }
 
-__all__ = ["VIEWS", "RULES", "TL_NEXT", "TL_PAST", "asn_detail", "lookup", "order_detail", "timeline", "tl_window", "whatif"]
+__all__ = ["VIEWS", "RULES", "TL_NEXT", "TL_PAST", "asn_detail", "lookup", "order_detail", "timeline", "tl_window", "whatif", "work_badge"]

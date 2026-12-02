@@ -607,7 +607,8 @@
       "limit5dCap": "The 5-day limit",
       "ontimeAria": "On-time share by planned day: {{days}}; target {{tg}}%",
       "ontimeAriaProj": "On-time share by planned day: {{days}}; today projected {{p}}%; target {{tg}}%"
-    }
+    },
+    "openWork": "Open Work"
   },
   "priorities": {
     "job": "Decide what to act on now.",
@@ -711,7 +712,7 @@
       "waitSub": "Proposals and cards someone else decides first"
     },
     "title": "Priorities · {{role}}",
-    "sub": "Most urgent first. Approved cards move to Tasks.",
+    "sub": "Most urgent first. Approved cards move to In progress.",
     "midnight": "midnight",
     "onTrack_one": "On track: {{n}} check needs nothing from you",
     "onTrack_other": "On track: {{n}} checks need nothing from you"
@@ -1703,7 +1704,8 @@
       "rules": "Rules",
       "settings": "Settings",
       "tasks": "Tasks",
-      "activity": "Recent activity"
+      "activity": "Recent activity",
+      "work": "Work"
     },
     "tlRange": {
       "p": {
@@ -1726,7 +1728,8 @@
       "tom9": "Tomorrow 09:00",
       "tom": "Tomorrow {{c}}:00",
       "tomMid": "Tomorrow midnight"
-    }
+    },
+    "workBadge": "{{n}} need you now"
   },
   "dialogs": {
     "who": "Who does it (each role ticks off its own part; a team through its supervisor)",
@@ -1947,6 +1950,11 @@
         "0": "Which limits were changed from the default?",
         "1": "What is the on-time target?",
         "2": "Who do OUT-01 tasks go to?"
+      },
+      "work": {
+        "0": "Which card should I act on first?",
+        "1": "Which of my tasks are overdue?",
+        "2": "What does the top card ask me to do?"
       }
     }
   },
@@ -2293,8 +2301,8 @@
       "reset": "Limits back to defaults",
       "undone": "Undone",
       "demoReset": "Demo reset",
-      "added": "Added to Tasks · {{rule}} sent to {{to}}",
-      "addedEarly": "Added to Tasks · {{rule}} early action sent to {{to}}",
+      "added": "Moved to In progress · {{rule}} sent to {{to}}",
+      "addedEarly": "Moved to In progress · {{rule}} early action sent to {{to}}",
       "taskCreated_one": "Task created · {{n}} role",
       "taskCreated_other": "Task created · {{n}} roles",
       "edited": "{{what}} · {{ch}}",
@@ -2308,7 +2316,8 @@
       "nTeams_one": "{{n}} rule team",
       "nTeams_other": "{{n}} rule teams",
       "saved": "{{what}} saved",
-      "and": "{{items}}"
+      "and": "{{items}}",
+      "labelled": "Moved to Done · {{rule}} records labelled"
     },
     "ed": {
       "dueRemoved": "Due time removed",
@@ -2335,5 +2344,19 @@
     "lines_other": "{{n}} lines",
     "cartons_one": "{{n}} carton",
     "cartons_other": "{{n}} cartons"
+  },
+  "work": {
+    "title": "Work · {{role}}",
+    "cancelled": "Cancelled",
+    "job": "Decide what to act on, then get it done and confirmed.",
+    "tabsAria": "Work",
+    "tab": {
+      "decide": "To decide",
+      "progress": "In progress",
+      "done": "Done"
+    },
+    "done": "Done",
+    "cancelledH": "Cancelled",
+    "doneEmpty": "Nothing done yet. Approved cards land here once the data shows them resolved or everyone has ticked their part."
   }
 }

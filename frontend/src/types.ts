@@ -111,6 +111,7 @@ export interface Timeline { w0: number; w1: number; now: number; hs: [number, nu
 
 export interface Frame<T = any> {
   t: number; at: number | null; mode: Mode; role: string; view: string; myOpen: number; cfg: Record<string, number>;
+  workBadge?: number;   // UX fix 17: Act now cards + overdue tasks, shown on Work in the sidebar
   version: number; timeline: Timeline; noPlan: string; data: T;
 }
 
