@@ -52,11 +52,12 @@ const lastRole = (): string | undefined => { try { return localStorage.getItem(L
 
 // UX fix 6: ping the server as soon as the page opens (a sleeping free server starts waking before log-in).
 const WAKE: Promise<Meta> = api.meta();
-const CACHE_MS = 5 * 60_000;   // a seen screen stays fresh for 5 minutes (cleared at once after any action)
+const ONLINE = !!(import.meta as any).env?.VITE_API_BASE;   // online demo: free Render server with ~0.1 CPU
+// A seen screen stays fresh for 5 minutes (30 online, where refetching is slow); cleared at once after any action
+const CACHE_MS = (ONLINE ? 30 : 5) * 60_000;
 const CACHE_MAX = 400;
-// Online demo (VITE_API_BASE set, free Render server with ~0.1 CPU): pre-load only the hours next to the clock,
-// one request at a time, so the screen the person clicked is not queued behind background work. Local: unchanged.
-const ONLINE = !!(import.meta as any).env?.VITE_API_BASE;
+// Online demo: pre-load every page at the time on show first, then only the hours next to the clock, one request
+// at a time, so the screen the person clicked is not queued behind background work. Local: whole timeline.
 const IDLE_MS = ONLINE ? 1500 : 300;   // start pre-loading this long after a screen shows
 const BATCH = 8;               // hours per /api/frames request when pre-loading the timeline
 const PRELOAD_PAR = ONLINE ? 1 : 2;    // pre-load requests in flight at once
@@ -148,11 +149,30 @@ export default function App() {
     return () => ac.abort();
   }, [key]);
 
+  // Pre-load every page in the menu at the time on show, one at a time, once the current page is on screen,
+  // so moving between pages is instant afterwards. Online, the hour pre-loads below wait until this is done.
+  const pagesKey = JSON.stringify({ t: ui.t, at: ui.at, role: ui.role, rev });
+  const [pagesReady, setPagesReady] = useState('');
+  useEffect(() => {
+    if (!user || !meta || loading) return;
+    let stop = false;
+    const pages = meta.navGroups.flatMap(g => g[2]).filter(v => v !== ui.view);
+    const tm = window.setTimeout(async () => {
+      for (const v of pages) {
+        if (stop) return;
+        if (!cached(query({ view: v }))) await getFrame(query({ view: v })).catch(() => undefined);
+      }
+      if (!stop) setPagesReady(pagesKey);
+    }, IDLE_MS);
+    return () => { stop = true; window.clearTimeout(tm); };
+  }, [user, meta, loading, pagesKey]);
+  const hoursOk = !ONLINE || pagesReady === pagesKey;
+
   // Pre-load every hour in the visible timeline, nearest to the current time first, several hours per request.
   const tl = frame && frame.t === ui.t ? frame.timeline : null;
   const baseKey = keyOf(query({ at: null }));
   useEffect(() => {
-    if (!user || !tl) return;
+    if (!user || !tl || !hoursOk) return;
     const ac = new AbortController();
     const from = ui.at ?? ui.t, hours: number[] = [];
     for (let h = Math.ceil(tl.w0 / 60) * 60; h <= tl.w1; h += 60) hours.push(h);
@@ -174,11 +194,11 @@ export default function App() {
     };
     const tm = window.setTimeout(() => { for (let i = 0; i < PRELOAD_PAR; i++) worker(); }, IDLE_MS);
     return () => { window.clearTimeout(tm); ac.abort(); };
-  }, [user, baseKey, tl?.w0, tl?.w1]);
+  }, [user, baseKey, tl?.w0, tl?.w1, hoursOk]);
 
   // Simulated now (prototype controls, Play): keep the next and previous 3 hours ready too
   useEffect(() => {
-    if (!user || !frame || !meta || loading) return;
+    if (!user || !frame || !meta || loading || !hoursOk) return;
     let stop = false;
     const tm = window.setTimeout(async () => {
       for (const d of ONLINE ? [60] : [60, -60, 120, -120, 180, -180]) {
@@ -188,7 +208,7 @@ export default function App() {
       }
     }, IDLE_MS * 3);
     return () => { stop = true; window.clearTimeout(tm); };
-  }, [user, frame, loading, key]);
+  }, [user, frame, loading, key, hoursOk]);
 
   // Dragging the timeline: move the clock at most once per animation frame; each hour comes from the cache
   const scrub = useRef<{ t: number | null; raf: number }>({ t: null, raf: 0 });
