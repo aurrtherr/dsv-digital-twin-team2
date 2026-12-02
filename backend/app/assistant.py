@@ -287,6 +287,39 @@ def ask(body: dict, user_key: str | None = None) -> dict:
         n["what"] = scrub(n.get("what", ""))
     if out.get("task"):
         out["task"] = {k: scrub(v) for k, v in out["task"].items()}
+    out["tiles"] = _tiles(ctx, out.get("numbers") or []) if out.get("ok") else []
+    return out
+
+
+# ---------------------------------------------------------------- KPI tiles shown under an answer
+TILE_KEYS = ("lab", "valText", "st", "word", "cmp", "bullet", "go", "aria")
+_NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
+_WORD = re.compile(r"[a-z]{4,}")
+
+
+def _norm(v: str) -> str:
+    """The number in a value, without units or thousands commas: "1,460" -> "1460", "2.4 h" and "2.4 hours" -> "2.4"."""
+    m = _NUM.search(str(v or ""))
+    return m.group(0).replace(",", "") if m else ""
+
+
+def _tiles(ctx: dict, numbers: list, cap: int = 2) -> list[dict]:
+    """The role's Dashboard KPI tiles (same replay time and filters) that an answer quotes: same value and at least one shared
+    word between the number's description and the tile label. Copied from screens/dashboard.py, never built from the AI's text."""
+    try:
+        tiles = svc.frame(ctx["t"], ctx.get("at"), ctx["role"], "dashboard", ctx.get("params") or {})["data"]["tiles"]
+    except Exception:  # noqa: BLE001 - a missing tile must never break the answer
+        return []
+    out: list[dict] = []
+    for n in numbers:
+        v, words = _norm(n.get("value", "")), set(_WORD.findall(str(n.get("what", "")).lower()))
+        if not v:
+            continue
+        for k in tiles:
+            if len(out) >= cap or any(o["lab"] == k["lab"] for o in out):
+                continue
+            if _norm(k.get("valText", "")) == v and words & set(_WORD.findall(k["lab"].lower())):
+                out.append({key: (scrub(k.get(key)) if isinstance(k.get(key), str) else k.get(key)) for key in TILE_KEYS})
     return out
 
 

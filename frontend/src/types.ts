@@ -148,6 +148,7 @@ export interface AsstNumber { value: string; what: string; screen: string; recor
 export interface AsstAnswer {
   ok: boolean; answer: string; numbers: AsstNumber[]; task: { title: string; note: string } | null;
   left?: number; setup?: boolean; limit?: boolean; consulted?: { tool: string; screen?: string; record?: string }[];
+  tiles?: Pick<DashTile, 'lab' | 'valText' | 'st' | 'word' | 'cmp' | 'bullet' | 'go' | 'aria'>[];   // the Dashboard KPI tiles the answer quotes
 }
 export interface AsstProvider { id: string; name: string; models: [string, string][]; serverKey: boolean }
 export interface AsstStatus { serverKey: boolean; provider: string; model: string; perSession: number; providers: AsstProvider[]; suggest: string[] }

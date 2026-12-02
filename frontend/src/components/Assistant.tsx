@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api';
 import { useApp } from '../ctx';
 import type { AsstAnswer, AsstStatus } from '../types';
-import { Icon, Pal } from './common';
+import { Icon, Pal, Status } from './common';
+import { BulletGraph } from './charts';
 import { when } from '../format';
 import { Select } from './Select';
 
@@ -298,6 +299,21 @@ function Answer({ a, viewName, goNumber, canAct, onTask, onSettings }: {
   return (
     <div className={`asst-a${a.ok ? '' : ' warn'}`}>
       {paras(a.answer).map((p, i) => <p key={i}>{rich(p)}</p>)}
+      {(a.tiles ?? []).length > 0 && (   // the same KPI tiles as the Dashboard (backend copies them); red / amber only outside the limit
+        <div className="asst-tiles">
+          {a.tiles!.map(k => {
+            const col = k.st === 'act' || k.st === 'soon';
+            return (
+              <button key={k.lab} type="button" className={`dtile${col ? ` st-${k.st}` : ''}`} aria-label={k.aria} onClick={() => k.go && goNumber(k.go, '')}>
+                <span className="dt-top"><span className="dt-lab">{k.lab}</span><Status s={k.st} bare>{k.word}</Status></span>
+                <span className="dt-val num">{k.valText}</span>
+                <BulletGraph g={k.bullet} compact st={col ? k.st : undefined} label={k.aria} />
+                <span className="dt-cmp">{k.cmp}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       {nums.filter(n => !used.has(n.value)).length > 0 && (
         <p className="asst-more">{nums.filter(n => !used.has(n.value)).map((n, i) => <span key={i}>{i > 0 && ' · '}
           <button type="button" className="lnk num-link" onClick={() => goNumber(n.screen, n.record)}>{n.value}</button> {n.what}</span>)}</p>
