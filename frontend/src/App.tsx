@@ -8,6 +8,7 @@ import { Timeline } from './components/Timeline';
 import { useNumberTween } from './components/tween';
 import { DisplayMode, IDLE_CHOICES, IDLE_MS_PER_MIN, useIdleDisplay } from './components/DisplayMode';
 import { WakeUp } from './components/WakeUp';
+import { AskButton, Assistant } from './components/Assistant';
 import { Icon, Scene, Term } from './components/common';
 // Header is navy (--header) in both themes, so it always uses the white mark (brand rule).
 const MARK = new URL('./assets/brand/logo/dymos-mark-white.svg', import.meta.url).href;
@@ -349,6 +350,7 @@ export default function App() {
             <button type="button" className="tl-btn" aria-expanded={ui.tlOpen} aria-controls="tl-panel" onClick={() => set({ tlOpen: !ui.tlOpen })}>
               <Icon n="replay" size={16} /> Replay the week</button>
             <button type="button" className="tl-btn help-btn" aria-expanded={help} aria-controls="help-panel" aria-label="Help: replay and keys" onClick={() => setHelp(h => !h)}>?</button>
+            {!display && <AskButton />}
           </div>
         </div>
         {ui.tlOpen && (
@@ -410,6 +412,7 @@ export default function App() {
       {dlg?.kind === 'order' && <OrderDialog o={dlg.o} onClose={() => setDlg(null)} onTrace={c => app.trace(c)} />}
       {dlg?.kind === 'asn' && <AsnDialog a={dlg.a} onClose={() => setDlg(null)} />}
 
+      {!display && <Assistant />}   {/* UX fix 15: hidden in Display mode */}
       {display && dash && (
         <DisplayMode time={when(ui.at ?? ui.t)}>
           <AppCtx.Provider value={{ ...app, frame: dash, go: () => undefined }}><Dashboard big /></AppCtx.Provider>

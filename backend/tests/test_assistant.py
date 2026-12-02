@@ -60,10 +60,16 @@ def test_tool_screen_matches_screen():
     ctx = {"role": "out", "t": FRI_0900, "at": None, "params": {}}
     got = A.tool_get_screen(ctx, "outbound")["data"]
     real = svc.frame(FRI_0900, None, "out", "outbound", {})["data"]
-    for k in ("tiles", "kpis", "cards"):
-        if k in real:
-            assert json.dumps(got[k], sort_keys=True) == json.dumps(A._compact(real[k], 1), sort_keys=True)
-    assert got, "outbound screen data is empty"
+    assert got and got in [A._compact(real, 0, c) for c in (15, 8, 4, 2)]   # the screen's own data, only shortened
+    assert "313" in json.dumps(got)   # the OUT-01 group the Outbound screen leads with
+
+
+def test_tool_results_fit_and_stay_whole():
+    for role in ("out", "in", "plan", "mgr", "dq"):
+        ctx = {"role": role, "t": FRI_0900, "at": None, "params": {}}
+        for v in A.SCREENS:
+            assert len(json.dumps(A.tool_get_screen(ctx, v), ensure_ascii=False)) <= A.RESULT_MAX, (role, v)
+        assert len(json.dumps(A.tool_get_rules(ctx), ensure_ascii=False)) <= A.RESULT_MAX
 
 
 def test_tool_kpis_match_dashboard():

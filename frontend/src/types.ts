@@ -142,3 +142,11 @@ export interface Dashboard {
   title: string; at: string; tiles: DashTile[]; chart: FlowChart; stuck: StuckBars; pipe: PipeStage[];
   need: { n: number; items: { rule: string; title: string; word: string; sev: string; affects: string; when?: string }[] };
 }
+
+// Ask Dymos (UX fix 15)
+export interface AsstNumber { value: string; what: string; screen: string; record: string }
+export interface AsstAnswer {
+  ok: boolean; answer: string; numbers: AsstNumber[]; task: { title: string; note: string } | null;
+  left?: number; setup?: boolean; limit?: boolean; consulted?: { tool: string; screen?: string; record?: string }[];
+}
+export interface AsstStatus { serverKey: boolean; model: string; perSession: number; suggest: string[] }

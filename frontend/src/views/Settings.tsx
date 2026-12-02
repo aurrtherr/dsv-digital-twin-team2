@@ -3,6 +3,7 @@ import { clampFont, FONT_SCALE, useApp } from '../ctx';
 import { IDLE_CHOICES } from '../components/DisplayMode';
 import { Select } from '../components/Select';
 import { CheckMenu, JOB } from '../components/common';
+import { AssistantSettings } from '../components/Assistant';
 
 type TeamRow = { rule: string; lab: string; def: string[]; defText: string; now: string[]; nowText: string; changed: boolean };
 
@@ -13,6 +14,7 @@ export default function Settings() {
     <>
       <div className="head"><div><h1>Settings</h1><p className="sub"><b>{JOB.settings}</b></p></div></div>
       <DisplayPanel />
+      <AssistantSettings />
       <section className="panel">
         <h2>Alert limits</h2>
         <p className="sec-sub">{d.can ? 'You can change them; each change is logged and the cards update at once.' : 'Only the operations manager can change these. You can see what each one does.'}</p>
