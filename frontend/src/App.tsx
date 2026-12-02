@@ -54,9 +54,13 @@ const lastRole = (): string | undefined => { try { return localStorage.getItem(L
 const WAKE: Promise<Meta> = api.meta();
 const CACHE_MS = 5 * 60_000;   // a seen screen stays fresh for 5 minutes (cleared at once after any action)
 const CACHE_MAX = 400;
-const IDLE_MS = 300;           // start pre-loading this long after a screen shows
+// Online demo (VITE_API_BASE set, free Render server with ~0.1 CPU): pre-load only the hours next to the clock,
+// one request at a time, so the screen the person clicked is not queued behind background work. Local: unchanged.
+const ONLINE = !!(import.meta as any).env?.VITE_API_BASE;
+const IDLE_MS = ONLINE ? 1500 : 300;   // start pre-loading this long after a screen shows
 const BATCH = 8;               // hours per /api/frames request when pre-loading the timeline
-const PRELOAD_PAR = 2;         // pre-load requests in flight at once
+const PRELOAD_PAR = ONLINE ? 1 : 2;    // pre-load requests in flight at once
+const PRELOAD_NEAR = ONLINE ? 2 : Infinity;   // timeline hours pre-loaded besides the one on show
 const PLAY_MS = 2000;          // Play: one hour every 2 s
 const KEYS_HINT = 'Drag or click to move the clock. Keys: ← → one hour (Shift: 6 hours), Page Up / Page Down landmark, Home / End, N back to now.';
 
@@ -153,6 +157,7 @@ export default function App() {
     const from = ui.at ?? ui.t, hours: number[] = [];
     for (let h = Math.ceil(tl.w0 / 60) * 60; h <= tl.w1; h += 60) hours.push(h);
     hours.sort((a, b) => Math.abs(a - from) - Math.abs(b - from));
+    hours.splice(PRELOAD_NEAR + 1);
     const asQ = (h: number) => query({ at: h === ui.t ? null : h });
     const todo = hours.filter(h => !cached(asQ(h)));
     setPre({ n: hours.length - todo.length, of: hours.length });
@@ -176,7 +181,7 @@ export default function App() {
     if (!user || !frame || !meta || loading) return;
     let stop = false;
     const tm = window.setTimeout(async () => {
-      for (const d of [60, -60, 120, -120, 180, -180]) {
+      for (const d of ONLINE ? [60] : [60, -60, 120, -120, 180, -180]) {
         const t = ui.t + d;
         if (stop) return;
         if (t >= meta.T0 && t <= meta.T1) await getFrame(query({ t, at: null })).catch(() => undefined);
@@ -357,7 +362,7 @@ export default function App() {
           <div className="tl-panel" id="tl-panel">
             <div className="tl-tools">
               <span className="tl-legend">Past · real data &nbsp;|&nbsp; <span style={{ color: 'var(--gold)' }}><Term w="Expected" /> (from this week’s pace)</span>{vt < frame.timeline.w0 ? ' · before this range' : ''}
-                <span className="tl-ready" data-cached={`${pre.n}/${pre.of}`}> · {pre.of && pre.n >= pre.of ? 'Every hour ready' : `Loading hours ${pre.n} of ${pre.of}`}</span></span>
+                <span className="tl-ready" data-cached={`${pre.n}/${pre.of}`}> · {pre.of && pre.n >= pre.of ? (ONLINE ? 'Nearby hours ready' : 'Every hour ready') : `Loading hours ${pre.n} of ${pre.of}`}</span></span>
               <button type="button" className="tl-btn" onClick={() => setDlg({ kind: 'earlier' })}>Earlier…</button>
               <button type="button" className="tl-btn" aria-haspopup="dialog" onClick={() => setDlg({ kind: 'range' })}>Range…</button>
               <button type="button" className="tl-btn done" onClick={() => set({ tlOpen: false })}>Done</button>
