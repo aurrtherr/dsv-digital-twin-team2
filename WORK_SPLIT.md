@@ -56,7 +56,7 @@ Status: *To do*, *Doing*, *Done*, *Waiting for DSV* (cannot finish until DSV ans
 | I13 | Use DSV's work per person and cost per extra person as the what-if baseline | F8 | DSV Round 2 Q3, Q4 |Ming Kai | Done |
 | I14 | Set default limits and rule owners from DSV's answers on alert thresholds and who acts | F11, F14 | DSV Round 2 Q7, Q8, Q9 | Alicia | Waiting for DSV - Done |
 | I15 | Order the cards by DSV's priority when several issues happen at once | F1, F14 | DSV Round 2 Q10 | Alicia | Waiting for DSV - Done (WA-21) |
-| I16 | Update the identical-rows check for the 148 outbound identical rows once DSV says whether they are real | F9 | DSV Round 2 Q6 |Ming Kai | Waiting for DSV - prepared: impact checked (no total changes), DQ-06 note updated; the change for each answer is in Q30 |
+| I16 | Update the identical-rows check for the 148 outbound identical rows once DSV says whether they are real | F9 | DSV Round 2 Q6 |Ming Kai | Waiting for DSV - prepared: impact checked (no total changes), DQ-06 note updated; the change for each answer is in Q30 (Done-but waiting for Q30) |
 | I17 | Handle Urgent Flag and blank Shipment Ref the way DSV confirms | F9 | DSV Round 2 Q13, Q14 | Ming Kai| Waiting for DSV - in progress |
 | I18 | Run the app from a fresh clone (`npm install`, `uvicorn`) and fix any install or type errors | F16 | Not yet tested with a real install | aurrtherr | Done |
 | I19 | Put the demo online (frontend and backend on Render via `render.yaml`; frontend moved from GitHub Pages to https://dymos-digital-twin.onrender.com) | F16 | Team decision; check data privacy with Prof. Xu | aurrtherr | Doing |
