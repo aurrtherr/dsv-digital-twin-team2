@@ -48,16 +48,16 @@ Status: *To do*, *Doing*, *Done*, *Waiting for DSV* (cannot finish until DSV ans
 | I5 | Hourly event activity chart and a 3-hour "recent events" list | F1 or F3 | Review notebook §4 *Event activity and recent history* | alicia | Decide first - 3-hour list done; hourly charts done |
 | I6 | Switch between lateness definitions A–D (23.4%, 4.1%, 58.5%, 21.5%) | F7, F11 | Review notebook §6 *Handover performance and group analysis*; DSV Round 2 Q1 | Ming Kai | Waiting for DSV |
 | I7 | Forwarder × country matrix of overdue orders | F4 or F7 | Review notebook §6 *Handover performance and group analysis* | Ming Kai | Done |
-| I8 | Earlier-handover what-if next to the staffing what-if | F8 | Review notebook §9 *Historical what-if: earlier handover and readiness* |Ming Kai | Waiting for review |
+| I8 | Earlier-handover what-if next to the staffing what-if | F8 | Review notebook §9 *Historical what-if: earlier handover and readiness* |Ming Kai | Done |
 | I9 | Show a SKU + lot match as a clearly labelled "possible link" for non-Milkrun flows (never as an exact trace) | F6 | Review notebook §5.1 *Optional experiment: suggesting an ASN from SKU, lot and receipt time* | Alicia | Decide first - not doing bc only tested on Milkrun cartons|
-| I10 | Shipped-quantity totals, counting Qty Shipped once per order line | F4 | Review notebook §2.1 *Outbound shipping activity and outstanding work*; Issue 1 (currently option D: no units total); DSV Round 2 Q5 | Ming Kai | Waiting for DSV - built on our assumption (WA-16), waiting for review |
+| I10 | Shipped-quantity totals, counting Qty Shipped once per order line | F4 | Review notebook §2.1 *Outbound shipping activity and outstanding work*; Issue 1 (currently option D: no units total); DSV Round 2 Q5 | Ming Kai | Waiting for DSV - built on our assumption (WA-16), Done |
 | I11 | Capacity what-if: change in the share of receipts to non-AS zones (HBS + SEQ) → location capacity needed | F8 | DSV B9 (their first suggested what-if) |Ming Kai | Waiting for Review |
 | I12 | Use DSV's required shipment timing and forwarder cut-offs in OUT-02, OUT-03 and the "past planned day" logic | F14, F11 | DSV Round 2 Q1, Q2 | alicia | Waiting for DSV - Covered by assumptions: WA-05 (late = after planned date) and WA-24 (18:00 and 12:00, editable on Settings). |
 | I13 | Use DSV's work per person and cost per extra person as the what-if baseline | F8 | DSV Round 2 Q3, Q4 |Ming Kai | Done |
 | I14 | Set default limits and rule owners from DSV's answers on alert thresholds and who acts | F11, F14 | DSV Round 2 Q7, Q8, Q9 | Alicia | Waiting for DSV - Done |
 | I15 | Order the cards by DSV's priority when several issues happen at once | F1, F14 | DSV Round 2 Q10 | Alicia | Waiting for DSV - Done (WA-21) |
-| I16 | Update the identical-rows check for the 148 outbound identical rows once DSV says whether they are real | F9 | DSV Round 2 Q6 | | Waiting for DSV |
-| I17 | Handle Urgent Flag and blank Shipment Ref the way DSV confirms | F9 | DSV Round 2 Q13, Q14 | | Waiting for DSV |
+| I16 | Update the identical-rows check for the 148 outbound identical rows once DSV says whether they are real | F9 | DSV Round 2 Q6 |Ming Kai | Waiting for DSV |
+| I17 | Handle Urgent Flag and blank Shipment Ref the way DSV confirms | F9 | DSV Round 2 Q13, Q14 | Ming Kai| Waiting for DSV |
 | I18 | Run the app from a fresh clone (`npm install`, `uvicorn`) and fix any install or type errors | F16 | Not yet tested with a real install | aurrtherr | Done |
 | I19 | Put the demo online (frontend and backend on Render via `render.yaml`; frontend moved from GitHub Pages to https://dymos-digital-twin.onrender.com) | F16 | Team decision; check data privacy with Prof. Xu | aurrtherr | Doing |
 | I20 | Match the screens to the Figma design: spacing, colours, wording | F15 | W10 Figma prototype | aurrtherr | DOing |
