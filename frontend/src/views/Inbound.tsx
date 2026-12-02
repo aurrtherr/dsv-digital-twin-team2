@@ -11,7 +11,9 @@ function AsnBtn({ i, asn, hv }: { i: number; asn: string; hv: boolean }) {
 }
 
 function Row({ r }: { r: any }) {
-  const tag = r.st === 'dq' ? <span title="Sent to the data owner (DQ-03)"><Status s="soon">Coming up · data issue</Status></span> : r.st === 'over' ? <Status s="act">Act now · over usual</Status> : <Status s="ok">OK · within usual</Status>;
+  // short badges; the full wording in the tooltip (and for screen readers)
+  const full = r.st === 'dq' ? 'Coming up · data issue: sent to the data owner (DQ-03)' : r.st === 'over' ? 'Act now · over its usual time' : 'OK · within its usual time';
+  const tag = <span className="badge-wrap" title={full} aria-label={full}>{r.st === 'dq' ? <Status s="soon">Data issue</Status> : r.st === 'over' ? <Status s="act">Act now</Status> : <Status s="ok">OK</Status>}</span>;
   const fill = r.st === 'dq' ? 'repeating-linear-gradient(135deg,var(--due) 0 4px,transparent 4px 7px)' : r.st === 'over' ? 'var(--late)' : 'var(--ok)';
   return (
     <tr>

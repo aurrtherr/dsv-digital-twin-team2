@@ -13,15 +13,17 @@ export function RuleCard({ c }: { c: Card }) {
   const { approve, dismiss, propose } = useApp();
   const [open, setOpen] = useState(false);
   const ctl = c.controls;
+  const full = `${ctl.kind === 'owner' && ctl.early ? 'Act now to prevent it' : 'Approve'} and send to ${c.toText}`;
   let btns: ReactNode;
   switch (ctl.kind) {
     case 'outcome': btns = <div className="outcome">{ctl.text}</div>; break;
     case 'next': btns = <span className="tag">Act on this in Now</span>; break;
-    case 'propose': btns = <button className="btn sm pri" type="button" onClick={() => propose(c)}>Propose to supervisor</button>; break;
+    case 'propose': btns = <button className="btn sm pri" type="button" title="Propose to supervisor" aria-label="Propose to supervisor" onClick={() => propose(c)}>Propose</button>; break;
     case 'waitPropose': btns = <span className="tag">Waiting for the {ctl.who} to propose · view only</span>; break;
     case 'owner': btns = (
       <>
-        <button className="btn sm pri" type="button" onClick={() => approve(c)}>{ctl.early ? 'Act now to prevent it' : 'Approve'} and send to {c.toText}</button>
+        {/* short labels; the full action in the tooltip and for screen readers (the dialog still says "Send to: … · Change") */}
+        <button className="btn sm pri" type="button" title={full} aria-label={full} onClick={() => approve(c)}>{ctl.early ? 'Act now' : 'Approve'}</button>
         <button className="btn sm" type="button" onClick={() => dismiss(c)}>Dismiss</button>
       </>
     ); break;
