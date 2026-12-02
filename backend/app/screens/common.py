@@ -41,8 +41,14 @@ def avg(xs):
 #   info = Info      (context, no good or bad direction)
 # The rules that decide a status are unchanged; only the names shown are.
 STATE_WORD = {"act": "Act now", "soon": "Coming up", "ok": "OK", "info": "Info"}
-SEV_LAB = lambda c: ["act", "Act now"] if c["sev"] == "late" else ["soon", "Coming up"]   # card severity → state (late / due / dq)
-
+def SEV_LAB(c: dict) -> list:
+    """Card severity → badge (I34): red Act now = already late; amber Act next = not late yet.
+    "Coming up" is kept only for the Coming up today section (predictions)."""
+    if c["sev"] == "late":
+        return ["act", "Act now"]
+    if c.get("tier") == "prevent":
+        return ["soon", "Coming up"]
+    return ["soon", "Act next"]
 
 # UX fix 10: each card says what the twin waits to see in the data, e.g. "We'll confirm when: the orders are handed over".
 # Plain wording for each rule's check (engine's "done" text); anything new falls back to the engine text.
@@ -114,7 +120,7 @@ def card_view(ctx: Ctx, c: dict, snap: Snap) -> dict:
         tier_tag = ["soon", f"Coming up · {'at midnight' if trig >= (snap.day + 1) * 1440 else 'at ' + hhmm(trig)} (in {in_min(num(max(0, trig - snap.t)))})"]
     sev = SEV_LAB(c)
     if not early and c.get("tier") == "review":
-        tier_tag = [sev[0], f"{sev[1]} · weekly review"]   # keeps the card's own state (MGR review cards stay Act now)
+        tier_tag = [sev[0], "For weekly review"]   # I34: keeps the card's colour (red = already late, amber = not late yet)
     state = tier_tag[0] if tier_tag else sev[0]
     return {"key": c["key"], "rule": c["rule"], "sev": c["sev"], "state": state, "sevCls": sev[0], "sevLab": sev[1], "tier": c.get("tier"),
             "tierTag": tier_tag, "ownerName": ROLES[c["owner"]]["name"], "notes": notes, "title": c["title"], "why": c["why"],
