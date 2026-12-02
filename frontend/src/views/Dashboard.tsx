@@ -28,6 +28,10 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
   const toZone = (z: string) => { set({ inZone: z }); go('inbound'); };   // Inbound, received list filtered to that zone
   const d = frame.data as D;
   const c = d.chart, s = d.stuck;
+  const lims = big ? [] : (s.limits ?? []);
+  const limRow = (l: { row: string | null }) => (l.row ? s.rows.findIndex(r => r.nm.includes(l.row!)) : -1);
+  const LimitLine = ({ l }: { l: { text: string; rule: string; at: string } }) => (
+    <p className="lim-line"><b className="num">{l.at === 'midnight' ? 'Midnight' : l.at}</b> {l.text} · <button type="button" className="lnk" onClick={() => go('rules')}>{l.rule} →</button></p>);
   const chartH = big ? Math.max(200, Math.min(440, window.innerHeight - 650)) : 196;
   return (
     <div className={`dash${big ? ' big' : ''}`}>
@@ -55,11 +59,6 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
               : c.proj.length > 0 && <span><i className="l-proj" />{c.labs.proj} <b className="num">{c.projText}</b></span>}
           </div>
           <FlowChart c={c} height={chartH} fs={big ? 15 : 12} />
-          {!big && d.heading && d.heading.length > 0 && (   /* UX fix 14b: measures heading over a limit, with the card that acts on it */
-            <ul className="dheading" onClick={e => e.stopPropagation()}>
-              {d.heading.map((h, i) => <li key={i}>{h.text} · <button type="button" className="lnk" onClick={() => go(h.go)}>{h.rule}: {h.card} →</button></li>)}
-            </ul>
-          )}
         </section>
         <section className="panel dpanel dstuck">
           <div className="dp-head"><h2>Where it is stuck</h2><button type="button" className="lnk" onClick={() => go(s.go)}>Open detail</button></div>
@@ -75,10 +74,14 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
                     <span className="sb-n num">{r.nText}</span>
                     {r.over && r.st ? <State st={r.st} word={r.st === 'act' ? 'Act now' : 'Coming up'} /> : <span className="sb-ok" />}
                   </TipBtn>
+                  {lims.filter(l => limRow(l) === i).map((l, k) => <LimitLine key={k} l={l} />)}
                 </li>
               ))}
             </ul>
           )}
+          {/* UX fix 14h: time to limit, at most 2, next to the matching row or here; the rule that owns each limit */}
+          {lims.filter(l => limRow(l) < 0).map((l, k) => <LimitLine key={k} l={l} />)}
+          {(s.limitsMore ?? 0) > 0 && <p className="lim-more muted small">+{s.limitsMore} more heading over a limit · <button type="button" className="lnk" onClick={() => go('rules')}>Rules →</button></p>}
         </section>
       </div>
 

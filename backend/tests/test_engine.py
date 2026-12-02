@@ -679,3 +679,22 @@ def test_past_backlog_model():
     for r in backtest(False):
         if r["key"] == "past":
             assert r["mae"] < old[r["origin"]]
+
+
+# ---------------------------------------------------------------- UX fix 14h: time to limit for every role
+def test_time_to_limit(store, monkeypatch):
+    """At most 2 lines in "Where it is stuck", each naming an hour and the rule that owns the limit; outbound counts
+    today's open orders by their likely-late rate, never all of them."""
+    import re
+    from app.screens.dashboard import time_to_limit
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    rules = {"out": {"OUT-04", "OUT-05"}, "in": {"IN-01"}, "plan": {"OUT-06"}, "mgr": {"MGR-01", "MGR-04"}, "dq": {"DQ-03", "DQ-02"}}
+    for t in (17 * 1440 + 11 * 60, 19 * 1440 + 14 * 60):
+        for r, own in rules.items():
+            st = svc.frame(t, None, r, "dashboard", {})["data"]["stuck"]
+            assert len(st["limits"]) <= 2
+            for x in time_to_limit(Ctx(store=store, t=t, role=r), snapshot(t)):
+                assert x["rule"] in own and re.match(r"^(\d\d:\d\d|midnight)$", x["at"])
+                assert x["at"] == "midnight" or x["at"] > f"{(t % 1440) // 60:02d}:{t % 60:02d}"
+    out = time_to_limit(Ctx(store=store, t=19 * 1440 + 14 * 60, role="out"), snapshot(19 * 1440 + 14 * 60))
+    assert all("weighted by how often similar orders were late" in x["text"] for x in out)
