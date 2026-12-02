@@ -352,7 +352,7 @@ def role_kpis(ctx: Ctx, snap: Snap, pick: list[str] | None = None, view: str | N
     stuck_k = lambda d="Almost certainly a data issue, not a real wait. Sent to the data owner.", goLab="See data checks": hour_kpi("stuck", lab="At the dock over 5 days", mode="review", **{"def": d}, go="checks", goLab=goLab)
     fwd_k = lambda lab, d: hour_kpi("fwd20", lab=lab, **{"def": d}, go="outbound", goLab="See forwarders")
     work_k = lambda: lines(wk, f"Workload {yl} (lines)", f"Inbound + outbound lines. Over {js_num(cfg['load'])}× the week average means plan extra people.", "down")
-    noplan_k = lambda: hour_kpi("noPlan", lab="Open orders with no planned date", mode="review", **{"def": "Left out of late counts until we know how they are planned."}, go="checks", goLab="Review")
+    noplan_k = lambda: hour_kpi("noPlan", lab="Open orders with no planned date", mode="review", **{"def": "Internal movements (Milkrun to ABC, Scrap): not judged late."}, go="checks", goLab="Review")
     early_k = lambda: hour_kpi("early", lab="Planned before they were created", mode="review", **{"def": "They look overdue the moment they appear. Label them; don’t delete."}, go="checks", goLab="Review")
 
     if pick:
