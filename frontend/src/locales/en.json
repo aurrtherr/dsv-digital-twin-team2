@@ -604,7 +604,9 @@
       "labTasks_other": "{{n}} labelling tasks so far",
       "target12Cap": "The 12:00 target",
       "usualLowCap": "Usual by this hour",
-      "limit5dCap": "The 5-day limit"
+      "limit5dCap": "The 5-day limit",
+      "ontimeAria": "On-time share by planned day: {{days}}; target {{tg}}%",
+      "ontimeAriaProj": "On-time share by planned day: {{days}}; today projected {{p}}%; target {{tg}}%"
     }
   },
   "priorities": {
@@ -1195,6 +1197,84 @@
         "received": "Deliveries received {{v}}",
         "receivedSeq": "Deliveries received {{v}} with lines to SEQ / HBS",
         "showing": "Showing 60 of {{n}}, latest first."
+      },
+      "ansA_one": "On time {{met}} of {{n}} weekday; {{day}} at {{v}}% (target {{tg}}%)",
+      "ansA_other": "On time {{met}} of {{n}} weekdays; {{day}} lowest at {{v}}% (target {{tg}}%)",
+      "ansA1_one": "On time {{met}} of {{n}} weekday; {{day}} at {{v}}% (target {{tg}}%)",
+      "ansA1_other": "On time {{met}} of {{n}} weekdays; {{day}} at {{v}}% (target {{tg}}%)",
+      "noComplete": "No complete day in this range yet",
+      "ansAFwd_one": ". {{n}} forwarder left {{late}}%+ late, most late orders: {{fwd}} ({{v}})",
+      "ansAFwd_other": ". {{n}} forwarders left {{late}}%+ late, most late orders: {{fwd}} ({{v}})",
+      "dot": ".",
+      "mixList": "{{items}}",
+      "mixZone": "{{z}} {{v}}%",
+      "mixBlank": "blank {{v}}%",
+      "ansB": "Dock waits within usual for {{ok}} of {{n}} delivery types",
+      "ansBOver": "; {{ty}} at {{r}}× usual",
+      "ansBZone": ". SEQ / HBS share above the {{z}}% limit on {{hi}} of {{n}} days",
+      "ansBZmax": " ({{day}}: {{v}}%)",
+      "partial": " · partial",
+      "ansC": "Above the {{x}}× limit on {{over}} of {{n}} days",
+      "ansCBusy": "; busiest {{day}} at {{r}}× the weekday average (≈ {{need}} people for {{staff}})",
+      "ansD": "{{n}} records flagged in this range",
+      "ansDBig": "; the largest check is {{check}} ({{v}})",
+      "ansDNoPlan_one": ". {{n}} order has no planned date and is left out of on-time.",
+      "ansDNoPlan_other": ". {{n}} orders have no planned date and are left out of on-time.",
+      "range": "{{a}} – {{b}}",
+      "todayPartial": " · today so far is partial",
+      "laterHidden": " · later days are hidden until the replay reaches them",
+      "f1": "On time missed the {{tg}}% target on {{miss}} of {{n}} weekdays{{defl}}: {{days}}.",
+      "dayPct": "{{day}} {{v}}%",
+      "f2": "{{flag}} of {{elig}} forwarders hold {{pct}}% of late orders{{defl}}. Biggest: {{fwd}} ({{late}} of {{n}} late).",
+      "f2od": "{{flag}} of {{elig}} forwarders hold {{pct}}% of late orders{{defl}}. Biggest: {{fwd}} ({{late}} of {{n}} late; {{od}} overdue at {{at}}).",
+      "f3_one": "SEQ / HBS share was above {{z}}% on {{n}} day; highest {{day}} at {{v}}% ({{k}} of {{all}} lines).",
+      "f3_other": "SEQ / HBS share was above {{z}}% on {{n}} days; highest {{day}} at {{v}}% ({{k}} of {{all}} lines).",
+      "f4_one": "Workload was above {{x}}× the weekday average on {{n}} day; highest {{day}} at {{r}}× ({{lines}} lines, ≈ {{need}} people for {{staff}}).",
+      "f4_other": "Workload was above {{x}}× the weekday average on {{n}} days; highest {{day}} at {{r}}× ({{lines}} lines, ≈ {{need}} people for {{staff}}).",
+      "lim": {
+        "forwarder": "{{lim}}+ overdue orders per forwarder",
+        "country": "{{lim}}+ overdue orders per country"
+      },
+      "rep": {
+        "forwarder_one": "{{n}} forwarder had {{lim}}+ overdue orders at the end of 2 or more days. Most often: {{name}} on {{v}} of {{days}} days (most {{max}}, {{day}}).",
+        "forwarder_other": "{{n}} forwarders had {{lim}}+ overdue orders at the end of 2 or more days. Most often: {{name}} on {{v}} of {{days}} days (most {{max}}, {{day}}).",
+        "country_one": "{{n}} country had {{lim}}+ overdue orders at the end of 2 or more days. Most often: {{name}} on {{v}} of {{days}} days (most {{max}}, {{day}}).",
+        "country_other": "{{n}} countries had {{lim}}+ overdue orders at the end of 2 or more days. Most often: {{name}} on {{v}} of {{days}} days (most {{max}}, {{day}})."
+      },
+      "defl": " (late = definition {{d}})",
+      "pqw": {
+        "handed": "handed over by 18:00",
+        "due": "orders still open at the 18:00 cut-off",
+        "ontime": "on time by midnight",
+        "past": "past planned day at midnight",
+        "packed": "packed at the 12:00 check",
+        "dock": "at the dock at 18:00",
+        "inusual": "within usual time by 18:00",
+        "issues": "open data issues at 18:00",
+        "lines": "lines today (People needed)"
+      },
+      "pqu": {
+        "orders": "orders",
+        "deliveries": "deliveries",
+        "records": "records",
+        "lines": "lines",
+        "points": "points"
+      },
+      "pqAnswer": "Best projection: {{where}}: off by about {{err}} {{unit}} on average, against {{usual}} for the usual level; inside its range {{cov}}% of the time. Across all projections the actual landed inside the range {{all}}% of the time (target 80%).",
+      "pqAnswerPts": "Best projection: {{where}}: off by about {{err}} on average, against {{usual}} for the usual level; inside its range {{cov}}% of the time. Across all projections the actual landed inside the range {{all}}% of the time (target 80%).",
+      "pqNote": "Error = average distance between what was shown at that hour and what happened. Each screen uses the method with the lowest leave-one-day-out error for that measure and hour (within 10% counts as a tie, and a tie keeps our projection) and says which in words. Range = value ± the error that 8 in 10 past guesses stayed within; coverage is re-scored without the day being checked, and under 60% the screen says “low confidence”. Leave-one-day-out treats the other days of the week as the history a live twin would have from earlier weeks (WA-25); rolling origin uses only earlier days, so it has less history (and only 2–4 days to check coverage) but no future data.",
+      "dqKey": "{{rid}} · {{lab}}",
+      "dqItem": "{{k}} {{v}}",
+      "semi": "; ",
+      "none": "none",
+      "dqLow": {
+        "noPlan": "no planned date",
+        "early": "planned date before order date",
+        "identical": "identical outbound rows",
+        "no_dock": "inbound rows with no dock time",
+        "no_zone": "inbound rows with no putaway zone",
+        "placeholder": "placeholder carton size",
+        "shared": "carton ids shared by more than one order"
       }
     }
   },
@@ -1931,7 +2011,9 @@
       "cycScan": "Cyclone scan",
       "showing40": "Showing 40 of {{n}}.",
       "lMissIn": "Milkrun, no inbound match",
-      "lOtherNo": "Other flows, no shared ID"
+      "lOtherNo": "Other flows, no shared ID",
+      "summary_one": "{{n}} carton · {{asn}} ASN · {{ord}} order · first carton shown, {{c}} via {{fwd}}",
+      "summary_other": "{{n}} cartons · {{asn}} ASN · {{ord}} order · first carton shown, {{c}} via {{fwd}}"
     }
   },
   "cards": {
@@ -2244,6 +2326,11 @@
   "details": {
     "noneDq02": "none (DQ-02)",
     "notYet": "not yet",
-    "notFound": "No order or ASN “{{q}}” in this week’s data"
+    "notFound": "No order or ASN “{{q}}” in this week’s data",
+    "foot": "{{lines}} · {{cartons}}. Lines and cartons come from the outbound report.",
+    "lines_one": "{{n}} line",
+    "lines_other": "{{n}} lines",
+    "cartons_one": "{{n}} carton",
+    "cartons_other": "{{n}} cartons"
   }
 }

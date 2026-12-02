@@ -486,8 +486,11 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                  "nowText": f"{to_fixed(wk, 1)}%" if wk is not None else "–", "usualText": f"{js_num(cfg['ontime'])}%",
                  "projText": ftext(o["f"]) if proj else "–", "go": "trends",
                  "pj": shown(o["f"], M("dashboard.b.ontimeMidToday", "on time by midnight (today)")) if proj else None, "band": [],
-                 "aria": "On-time share by planned day: " + ", ".join(f"{mdayn(y)} {to_fixed(v, 1)}%" for y, v in actual)
-                         + (f"; today projected {to_fixed(o['mid'], 0)}%" if proj else "") + f"; target {js_num(cfg['ontime'])}%",
+                 "aria": M("dashboard.b.ontimeAriaProj" if proj else "dashboard.b.ontimeAria",
+                           "On-time share by planned day: " + ", ".join(f"{mdayn(y)} {to_fixed(v, 1)}%" for y, v in actual)
+                           + (f"; today projected {to_fixed(o['mid'], 0)}%" if proj else "") + f"; target {js_num(cfg['ontime'])}%",
+                           days=[M("trends.b.dayPct", f"{mdayn(y)} {to_fixed(v, 1)}%", day=DayS(y), v=Fix(v, 1)) for y, v in actual],
+                           p=Fix(o["mid"], 0) if proj else "", tg=cfg["ontime"]),
                  # hover detail per day (UX fix 5d)
                  "hover": [{"x": y, **tipd(mdayn(y), [trow(M("rules.kpi.ontime", "On time") if pr is None else M("common.chart.today", "Today"), f"{to_fixed(v, 1)}%", "var(--primary)", proj=pr is not None),
                                                       trow(M("common.chart.target", "Target"), f"{js_num(cfg['ontime'])}%", "var(--ink)")],

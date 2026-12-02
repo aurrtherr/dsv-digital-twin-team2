@@ -18,7 +18,9 @@ def order_detail(ctx: Ctx, i: int) -> dict:
             "packed": mwhen(int(D.o_ready[i])) if D.o_has_ready[i] and D.o_ready[i] <= t else M("details.notYet", "not yet"),
             "handed": mwhen(int(D.o_hand[i])) if D.o_hand[i] <= t else M("details.notYet", "not yet"),
             "lines": [{"line": r[0], "sku": D.extra["skus"][r[1]], "qty": fmt(r[2]), "carton": cs[r[3]], "milk": cs[r[3]] in D.milk_ids} for r in rows],
-            "foot": f"{len(rows)} line{'s' if len(rows) > 1 else ''} · {len(cs)} carton{'s' if len(cs) > 1 else ''}. Lines and cartons come from the outbound report."}
+            "foot": M("details.foot", f"{len(rows)} line{'s' if len(rows) > 1 else ''} · {len(cs)} carton{'s' if len(cs) > 1 else ''}. Lines and cartons come from the outbound report.",
+                      lines=M("details.lines", f"{len(rows)} line{'s' if len(rows) > 1 else ''}", count=len(rows), n=len(rows)),
+                      cartons=M("details.cartons", f"{len(cs)} carton{'s' if len(cs) > 1 else ''}", count=len(cs), n=len(cs)))}
 
 
 def asn_detail(ctx: Ctx, i: int) -> dict:
