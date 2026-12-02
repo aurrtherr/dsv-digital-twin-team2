@@ -211,8 +211,8 @@ def undo(b: UndoIn) -> dict:
 
 
 @app.get("/api/assistant/status")
-def assistant_status() -> dict:
-    return assistant.status()
+def assistant_status(view: str = "dashboard", role: str = "out") -> dict:
+    return assistant.status(view, role)
 
 
 @app.post("/api/assistant")

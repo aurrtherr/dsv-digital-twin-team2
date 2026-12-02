@@ -1,5 +1,5 @@
 // Thin client for the Python backend. In development Vite proxies /api to http://localhost:8000.
-import type { ActionResult, AsnDetail, Frame, Meta, OrderDetail } from './types';
+import type { ActionResult, AsnDetail, AsstAnswer, AsstStatus, Frame, Meta, OrderDetail } from './types';
 
 const BASE = (import.meta as any).env?.VITE_API_BASE ?? '';
 
@@ -34,5 +34,9 @@ export const api = {
   lookup: (q: string) => req<{ kind: 'order' | 'asn' | null; i?: number; msg?: string }>(`/api/lookup?${qs({ q })}`),
   whatif: (wi: number | string, prev: number) => req<any>(`/api/whatif?${qs({ wi: String(wi), prev })}`),   // wi as typed; the backend parses it
   act: (name: string, body: Record<string, unknown>) => req<ActionResult>(`/api/actions/${name}`, { method: 'POST', body: JSON.stringify(body) }),
+  // Ask Dymos (UX fix 15): a key pasted in Settings goes in X-User-Key with each question; the backend never stores or logs it
+  assistantStatus: (view: string, role: string) => req<AsstStatus>(`/api/assistant/status?${qs({ view, role })}`),
+  ask: (body: Record<string, unknown>, key?: string) => req<AsstAnswer>('/api/assistant', {
+    method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', ...(key ? { 'X-User-Key': key } : {}) } }),
   login: (name: string, password: string) => req<{ name: string; role: string }>('/api/login', { method: 'POST', body: JSON.stringify({ name, password }) }),
 };
