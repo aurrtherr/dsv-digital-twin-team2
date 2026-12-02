@@ -471,10 +471,10 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                  "target": cfg["ontime"], "targetLab": f"Target {js_num(cfg['ontime'])}%",
                  "labs": {"actual": "On time, by planned day", "usual": "", "proj": "Projected on time by midnight (today)"},
                  "ticks": [[y, day_n(y)] for y in WEEK],
-                 "nowText": f"{to_fixed(wk, 0)}%" if wk is not None else "–", "usualText": f"{js_num(cfg['ontime'])}%",
+                 "nowText": f"{to_fixed(wk, 1)}%" if wk is not None else "–", "usualText": f"{js_num(cfg['ontime'])}%",
                  "projText": ftext(o["f"]) if proj else "–", "go": "trends",
                  "pj": shown(o["f"], "on time by midnight (today)") if proj else None, "band": [],
-                 "aria": "On-time share by planned day: " + ", ".join(f"{day_n(y)} {to_fixed(v, 0)}%" for y, v in actual)
+                 "aria": "On-time share by planned day: " + ", ".join(f"{day_n(y)} {to_fixed(v, 1)}%" for y, v in actual)
                          + (f"; today projected {to_fixed(o['mid'], 0)}%" if proj else "") + f"; target {js_num(cfg['ontime'])}%",
                  # hover detail per day (UX fix 5d)
                  "hover": [{"x": y, **tipd(day_n(y), [trow("On time" if pr is None else "Today", f"{to_fixed(v, 1)}%", "var(--primary)", proj=pr is not None),

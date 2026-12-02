@@ -24,9 +24,9 @@ GOALS = {
 }
 
 
-def _pct(x: float | None) -> str:
-    return "–" if x is None else f"{to_fixed(x, 0)}%"
-
+def _pct(x: float | None, d: int = 1) -> str:
+    """A measured share: 1 decimal, like the Dashboard tiles (I35). Projections pass d=0 (an estimate, not a count)."""
+    return "–" if x is None else f"{to_fixed(x, d)}%"
 
 def goal_status(proj, target, better: str, margin_setting: float, by: str, count: tuple[str, str] | None = None,
                 usual: bool = False) -> dict:
@@ -80,12 +80,12 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
         w = ("handed over so far", "on time", "on time by midnight")
         o = project(ctx, snap, mid_t)["ontime"]
         if not o:
-            return _bar(GOALS[role], None, target_ot, None, "%", "up", "–", _pct(target_ot), "–",
+            return _bar(GOALS[role], None, target_ot, None, "%", "up", "–", f"{js_num(target_ot)}%", "–",
                         f"Hand over {js_num(target_ot)}% of today’s orders on their planned day",
                         "Fewer than 100 orders are planned for today, so there is no on-time share to track.", what=w, margin=m)
         now = 100 * o["shipped"] / o["N"]
         pj = o["mid"]
-        return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), _pct(target_ot), ftext(o["f"]),
+        return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), f"{js_num(target_ot)}%", ftext(o["f"]),
                     f"Hand over {js_num(target_ot)}% of today’s orders on their planned day · {_pct(now)} handed over so far",
                     f"{fmt(o['shipped'])} of {fmt(o['N'])} orders planned today have left.",
                     lo=o["mn"], hi=o["mx"], what=w, margin=m, by="by midnight", method=o["method"])
@@ -133,11 +133,11 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
         wk = lambda v: 100 * (ok + v / 100 * o["N"]) / (n + o["N"])
         if o and o["mid"] is not None:
             pj, plo, phi = wk(o["mid"]), wk(o["mn"]), wk(o["mx"])
-            ptxt = f"about {_pct(pj)} ({_pct(plo)}–{_pct(phi)})" + (" · low confidence" if o["f"].get("lowConf") else "")
+            ptxt = f"about {_pct(pj, 0)} ({_pct(plo, 0)}–{_pct(phi, 0)})" + (" · low confidence" if o["f"].get("lowConf") else "")
             meth = o["method"] + " Added to the earlier weekdays’ result."
         else:
             pj, plo, phi, ptxt, meth = now, None, None, _pct(now), None
-        return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), _pct(target_ot), ptxt,
+        return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), f"{js_num(target_ot)}%", ptxt,
                     f"This week’s on-time share against the {js_num(target_ot)}% target · {_pct(now)} on time so far this week",
                     f"{fmt(ok)} of {fmt(n)} orders planned on earlier weekdays left on their planned day. Today is added from its projection.",
                     what=("on time so far this week", "on time this week", "on time this week with today"), margin=m, by="this week",
