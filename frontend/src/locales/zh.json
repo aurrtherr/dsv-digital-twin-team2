@@ -1399,7 +1399,7 @@
         "contentsNote": "{{n}} · 共 {{of}} 个完整追踪的 Milkrun 订单",
         "rebuild": "重建 twin_data.json 才能计数",
         "identical": "相同的出库行",
-        "identicalNote": "标记为已核查；不删除任何内容 · {{n}}",
+        "identicalNote": "分布在 {{orders}} 个订单中，大多是 Milkrun。无论哪种情况，应用中的合计都不会改变；正在等待客户确认它们是否为重复过账。标记为已核查；不删除任何内容 · {{n}}",
         "noDock": "没有靠台时间的入库行",
         "noDockNote": "{{n}}（{{asns}} 个 ASN）",
         "noZone": "没有上架区域的入库行",

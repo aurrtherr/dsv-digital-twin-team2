@@ -1399,7 +1399,7 @@
         "contentsNote": "{{n}} · of {{of}} fully traced Milkrun orders",
         "rebuild": "Rebuild twin_data.json to count",
         "identical": "Identical outbound rows",
-        "identicalNote": "Mark as checked; nothing is deleted · {{n}}",
+        "identicalNote": "In {{orders}} orders, mostly Milkrun. No total in the app changes either way; waiting for the client to say whether they are duplicate postings. Mark as checked; nothing is deleted · {{n}}",
         "noDock": "Inbound rows with no dock time",
         "noDockNote": "{{n}} ({{asns}} ASNs)",
         "noZone": "Inbound rows with no putaway zone",
