@@ -1,0 +1,941 @@
+{
+  "login": {
+    "language": "Language",
+    "tag": "A twin of your warehouse, ready to act on",
+    "about": "A digital twin of one week in a warehouse run by a global logistics provider.",
+    "select": "Select your role",
+    "sub": "Prototype: pick a role to continue. No sign-in needed.",
+    "last": "Last used",
+    "foot": "Dymos prototype",
+    "roles": {
+      "in": {
+        "name": "Inbound supervisor",
+        "desc": "Chase late deliveries",
+        "alt": "Illustration of the inbound supervisor in a navy jacket holding a tablet at an open loading dock"
+      },
+      "out": {
+        "name": "Outbound supervisor",
+        "desc": "Get orders out today",
+        "alt": "Illustration of the outbound supervisor in a navy jacket holding a scanner beside a conveyor of boxes"
+      },
+      "plan": {
+        "name": "Planner",
+        "desc": "Plan packing and pickups",
+        "alt": "Illustration of the planner holding a clipboard in front of a planning board"
+      },
+      "mgr": {
+        "name": "Operations manager",
+        "desc": "Manage staffing and alerts",
+        "alt": "Illustration of the operations manager with grey hair in a navy suit holding a tablet by a window"
+      },
+      "dq": {
+        "name": "Data owner",
+        "desc": "Check suspect records",
+        "alt": "Illustration of the data owner in a green cardigan standing next to a desk with a monitor"
+      }
+    }
+  },
+  "common": {
+    "wake": {
+      "sub": "One week of warehouse operations, replayed",
+      "dock": "DOCK",
+      "secs": "{{n}} s",
+      "note": "The free server naps when nobody is using it. Waking it usually takes under a minute, and then the app is quick.",
+      "m0": "Waking up the warehouse…",
+      "m1": "Forklift warming up…",
+      "m2": "Opening the dock doors…",
+      "m3": "Counting cartons…",
+      "m4": "Scanning LPNs…",
+      "m5": "Lining up the Milkrun…",
+      "m6": "Checking planned dates…",
+      "m7": "Almost there, stacking pallets…"
+    },
+    "display": {
+      "aria": "Display mode: the Dashboard, shown while nobody is using the app",
+      "bar": "Display mode · move the mouse or press any key to return",
+      "full": "Full screen",
+      "leaveFull": "Leave full screen"
+    },
+    "st": {
+      "act": "Act now",
+      "soon": "Coming up",
+      "ok": "OK",
+      "info": "Info"
+    },
+    "checkMenu": "{{label}}: {{chosen}}. Change",
+    "whatMeans": "What does “{{w}}” mean?",
+    "glossary": {
+      "late": {
+        "w": "Late",
+        "def": "Handed over on a later calendar day than planned."
+      },
+      "planned": {
+        "w": "Planned day",
+        "def": "The day the order is planned to leave the warehouse (Planned Post Date in the client’s report)."
+      },
+      "expected": {
+        "w": "Expected",
+        "def": "What the twin expects from this week’s pace at this hour. It is not real data."
+      },
+      "milkrun": {
+        "w": "Milkrun",
+        "def": "A regular shuttle between the client’s sites. It is the one flow where an inbound carton keeps its ID when it leaves, so it can be followed from dock to forwarder."
+      },
+      "asn": {
+        "w": "ASN",
+        "def": "Advance shipping notice: one inbound delivery and the lines the client expects in it."
+      },
+      "lpn": {
+        "w": "LPN",
+        "def": "Licence plate number: the ID on an inbound carton or pallet. For Milkrun it is also the outbound carton ID."
+      },
+      "soon": {
+        "w": "Coming up",
+        "def": "Will become a problem today if nothing changes. The time says when."
+      },
+      "priorities": {
+        "w": "Priorities",
+        "def": "What needs you now, biggest first. Approving one turns it into a task."
+      }
+    },
+    "noBackend": "Could not reach the backend.",
+    "notFound": "Not found",
+    "done": "Done",
+    "close": "Close",
+    "undo": "Undo",
+    "cancel": "Cancel",
+    "min": "{{n}} min",
+    "h": "{{n}} h",
+    "offline": {
+      "h": "Dymos can’t reach its data",
+      "p": "The app is open, but the server that holds the warehouse data is not answering. It may still be starting, or it may be switched off.",
+      "retry": "Try again",
+      "self": "Running it yourself? Start it with",
+      "folder": "in the backend folder.",
+      "details": "Details: {{err}}"
+    },
+    "teams": {
+      "transport": {
+        "name": "Transport desk (through the outbound supervisor)",
+        "short": "Transport desk"
+      },
+      "packing": {
+        "name": "Packing team (through the outbound supervisor)",
+        "short": "Packing team"
+      },
+      "receiving": {
+        "name": "Receiving team (through the inbound supervisor)",
+        "short": "Receiving team"
+      },
+      "admin": {
+        "name": "Admin team (through the inbound supervisor)",
+        "short": "Admin team"
+      },
+      "floor": {
+        "name": "Floor team (through its supervisor)",
+        "short": "Floor team"
+      },
+      "in": {
+        "name": "Inbound supervisor",
+        "short": "Inbound sup."
+      },
+      "out": {
+        "name": "Outbound supervisor",
+        "short": "Outbound sup."
+      },
+      "plan": {
+        "name": "Planner",
+        "short": "Planner"
+      },
+      "mgr": {
+        "name": "Operations manager",
+        "short": "Ops manager"
+      },
+      "dq": {
+        "name": "Data owner",
+        "short": "Data owner"
+      }
+    },
+    "less": "Less",
+    "details": "Details",
+    "card": {
+      "approveTo": "Approve and send to {{to}}",
+      "preventTo": "Act now to prevent it and send to {{to}}",
+      "actInNow": "Act on this in Now",
+      "proposeTip": "Propose to supervisor",
+      "propose": "Propose",
+      "waitPropose": "Waiting for the {{who}} to propose · view only",
+      "approve": "Approve",
+      "dismiss": "Dismiss",
+      "viewOnly": "View only · decided by the {{who}}",
+      "recommended": "Recommended:",
+      "confirmWhen": "We’ll confirm when: {{what}}",
+      "confirmH": "We’ll confirm when",
+      "who": "Who does it",
+      "decidedBy": "Decided by",
+      "when": "When",
+      "notes": "Notes",
+      "decides": "{{who}} decides"
+    },
+    "proj": {
+      "result": "Result",
+      "usual": "Usual",
+      "projected": "Projected"
+    },
+    "chart": {
+      "projected": "projected",
+      "today": "Today",
+      "usualDashed": "Usual this week, same hour (dashed)",
+      "nextDotted": "What happened next (dotted)",
+      "histProj": "History until now, then the projection",
+      "histProjAt": "History until now, then the projection: about {{v}} ({{lo}}–{{hi}}) at {{when}}",
+      "now": "Now",
+      "soFar": "So far",
+      "projHatched": "Projection, hatched = range",
+      "ontimeAria": "{{done}}% already left on time; projected {{mid}}%; target {{tg}}%",
+      "targetPct": "Target {{tg}}%",
+      "leftOnTime": "Left on time so far ({{v}}%)",
+      "projRange": "Projected range",
+      "asnAt": "{{asn}} at {{at}}",
+      "openBehind": "Open what is behind it",
+      "nowWhat": "Now {{what}}",
+      "targetWhat": "Target {{what}}",
+      "target": "Target"
+    }
+  },
+  "dashboard": {
+    "job": "See how today is going.",
+    "legendTip": "Compared with this week’s usual level at this time of day. OK: at or better than usual. Coming up: up to 25% worse (or up to 10 points under the {{ontime}}% on-time target). Act now: more than 25% worse. Info: no good or bad direction. The operations manager can change these limits.",
+    "legend": "against this week’s usual level",
+    "midnight": "Midnight",
+    "clickAny": "Click any part for its detail",
+    "display": "Display mode",
+    "openDetail": "Open detail",
+    "stuck": "Where it is stuck",
+    "limitsMore": "+{{n}} more heading over a limit",
+    "rulesLink": "Rules →",
+    "pipeline": "Pipeline",
+    "pipelineSub": "Today so far, against the usual by this hour",
+    "nonAs": "Non-AS today",
+    "zone": "Putaway zone {{z}}",
+    "zoneShare": "Share of quantity received today",
+    "zoneAria": "{{z}} {{v}}: open Inbound for this zone",
+    "need_one": "{{n}} needs you",
+    "need_other": "{{n}} need you",
+    "openPri": "Open Priorities",
+    "nothing": "Nothing needs you right now."
+  },
+  "priorities": {
+    "job": "Decide what to act on now.",
+    "goal": "Today’s goal",
+    "lane": "Country · forwarder",
+    "notPacked": "Not packed",
+    "packedSoFar": "Packed so far",
+    "createdLate": "Created late",
+    "pkAria": "{{pk}} of {{all}} packed",
+    "allPacked": "Everything due today is packed. Only pickups are left.",
+    "nNotPacked": "({{n}} not packed)",
+    "packGroups": "Packing groups",
+    "packSubOpen": "by country and forwarder, biggest first",
+    "packSub": "by country and forwarder",
+    "nothing": "Nothing needs your decision at {{hh}}.",
+    "alreadyLate": "already late",
+    "actNext": "Act next",
+    "notLateYet": "not late yet"
+  },
+  "tasks": {
+    "job": "Get the agreed work done and confirmed.",
+    "nn": "no longer needed: the data shows it resolved",
+    "proposedByYou": "proposed by you",
+    "reason": "Reason: {{r}}",
+    "panel": {
+      "closeAria": "Close task details",
+      "why": "Why",
+      "note": "Note",
+      "linked": "Linked",
+      "order": "Order",
+      "change": "Change",
+      "due": "Due",
+      "keep": "Keep: {{v}}",
+      "noDueLower": "no due time",
+      "noDue": "No due time",
+      "team": "Team",
+      "addNote": "Add a note",
+      "save": "Save changes",
+      "history": "History",
+      "cancel": "Cancel task"
+    },
+    "newTask": "+ New task",
+    "which": "Which tasks",
+    "groupBy": "Group by",
+    "empty": "Nothing to do. Tasks appear here when you approve a priority or add one.",
+    "yourProps": "Your proposals",
+    "log": "Activity log",
+    "when": "When",
+    "who": "Who",
+    "what": "What",
+    "nothingYet": "Nothing yet.",
+    "dismissed": "Dismissed cards"
+  },
+  "outbound": {
+    "job": "Outbound: get today’s orders handed over on their planned day.",
+    "tbl": {
+      "likelyHead": "Similar orders were late",
+      "lateShare": "Late share",
+      "order": "Order",
+      "country": "Country",
+      "fwd": "Forwarder",
+      "planned": "Planned",
+      "status": "Status",
+      "packed": "Packed",
+      "lines": "Lines",
+      "cartons": "Cartons",
+      "likely": "Likely late",
+      "notYet": "not yet",
+      "dashNote": "“–” = not due today, or too few similar orders.",
+      "lookPh": "Order key or ASN",
+      "lookAria": "Open an order or ASN",
+      "open": "Open",
+      "projTo": "Projection to {{at}}",
+      "type": "Type",
+      "passes": "Passes usual time",
+      "noPass": "No delivery now at the dock passes its usual time before {{at}}.",
+      "how": "How: {{m}}",
+      "lanes": "Groups that join the overdue list at midnight if not picked up:"
+    },
+    "leadEnd": "Open any order to see its lines and cartons.",
+    "where": "Where the overdue orders sit",
+    "whereSub": "Sorted by orders past their planned day. Pick a row to see its orders.",
+    "pastPlanned": "Past planned day",
+    "dueToday": "Due today",
+    "taskOpen_one": "{{n}} task open",
+    "taskOpen_other": "{{n}} tasks open",
+    "openAt": "{{n}} open orders at {{hh}}",
+    "waited": "How long the overdue orders have waited",
+    "matrixH": "Overdue orders by forwarder and country",
+    "pickCell": "Pick a cell to see that lane’s orders below.",
+    "total": "Total",
+    "noneOverdue": "No orders are past their planned day.",
+    "nOpen": "({{n}} open)",
+    "drill": "Order → lines → cartons: open an order key.",
+    "dueGroup": "Due today in this group, most likely late first",
+    "allGroup": "All open orders in this group, oldest planned day first",
+    "show": "Show {{what}}",
+    "qtyH": "Shipped quantity (handed over to forwarder)",
+    "today": "Today",
+    "week": "This week",
+    "share": "Share",
+    "noneYet": "Nothing has been handed over yet this week."
+  },
+  "inbound": {
+    "job": "Inbound: get today’s deliveries received on time.",
+    "stDq": "Coming up · data issue: sent to the data owner (DQ-03)",
+    "stOver": "Act now · over its usual time",
+    "stOk": "OK · within its usual time",
+    "dataIssue": "Data issue",
+    "docked": "docked {{at}}",
+    "lines_one": "{{n}} line",
+    "lines_other": "{{n}} lines",
+    "waitedAria": "Waited {{w}} h of a usual {{u}} h",
+    "usualTime": "Usual time",
+    "leadEnd": "Open an ASN to compare expected and received per line.",
+    "waiting": "Waiting at the dock",
+    "waitingSub": "Most overdue first, against the usual time for that delivery type. Data issues go last.",
+    "waitedVs": "Waited vs usual",
+    "lineUsual": "(line = usual)",
+    "nothingWaiting": "Nothing waiting at the dock.",
+    "queue": "Receiving queue, last 24 h",
+    "queueSub": "Deliveries docked but not yet received, counted every hour. Rising = work building up; falling = the queue is clearing.",
+    "received": "Received in the last 24 h",
+    "nDeliveries_one": "({{n}} delivery)",
+    "nDeliveries_other": "({{n}} deliveries)",
+    "goingA": "Going to",
+    "goingB": "only (putaway zone)",
+    "showAll": "Show all",
+    "byTypeNote": "Deliveries by type. Usual time = 90% of this week’s deliveries of that type were received within it. AIFTA’s is inflated by one bad record (DQ-03).",
+    "listN": "List the {{n}} deliveries, newest first",
+    "ref": "Shipment ref"
+  },
+  "activity": {
+    "job": "See what happened in the warehouse in the last few hours.",
+    "events": "Recent warehouse events",
+    "eventsSub": "Pick how far back to look and which event types to show. To look at an earlier time, move the timeline back.",
+    "lookBack": "Look back:",
+    "types": "Event types",
+    "units": {
+      "ASN": "{{n}} ASNs",
+      "Order": "{{n}} orders",
+      "Carton": "{{n}} cartons"
+    },
+    "unit": {
+      "ASN": "ASN",
+      "Order": "Order",
+      "Carton": "Carton"
+    },
+    "searchPh": "Search ASN, order or carton (part of the number is fine)",
+    "searchAria": "Search events",
+    "clear": "Clear",
+    "time": "Time",
+    "event": "Event",
+    "number": "Number",
+    "forOrder": "for order",
+    "forOrderMissing": "for order {{o}} (not in the order list)",
+    "showing": "Showing {{a}} of {{b}} events.",
+    "noMatch": "No event in these {{h}} hours matches “{{q}}”.",
+    "allOff": "All event types are switched off. Click one above to show it.",
+    "noEvents": "No events recorded in these {{h}} hours.",
+    "perHour": "Work done each hour, last 24 h",
+    "perHourSub": "One bar per hour. Each event type has its own chart because ASNs, orders and cartons are different units. Hover over a bar to see its exact count."
+  },
+  "trends": {
+    "job": "Look back over the week, find what keeps going wrong and why, and decide what to change.",
+    "lateBy": {
+      "forwarder": "Late orders by forwarder",
+      "country": "Late orders by country"
+    },
+    "lateOf": "{{late}} of {{n}}",
+    "noEnough": {
+      "forwarder": "No forwarder with enough orders in this range.",
+      "country": "No country with enough orders in this range."
+    },
+    "title": "Trends: weekly review",
+    "filtersAria": "Filters for every section and card",
+    "days": "Days",
+    "notReached": "Not reached yet in the replay",
+    "include": "Include",
+    "weekdays": "Weekdays only",
+    "wholeWeek": "Whole week",
+    "flow": "Flow",
+    "all": "All",
+    "lateMeans": "Late means",
+    "tabsA": "On time views",
+    "byDay": "By planned day",
+    "byFwd": "By forwarder",
+    "byCtry": "By country",
+    "overdueNow": "Overdue now",
+    "pickLate": "Show the late orders",
+    "ctryNote": "Countries with enough orders in the range. A ranking, not a cause.",
+    "mxNote": "Orders overdue at {{at}}, planned in the range. Pick a cell to open that lane on Outbound. A count, not a late rate.",
+    "noneOverdue": "Nothing is overdue at this time.",
+    "tabsB": "Inbound views",
+    "waits": "Dock waits by type",
+    "receipts": "Receipts per day",
+    "zones": "Putaway zones",
+    "pickWaits": "Show the deliveries that waited longer than usual",
+    "pickRc": "Show the deliveries received",
+    "pickZn": "Show the deliveries with SEQ / HBS lines",
+    "pickHand": "Show the orders handed over that day",
+    "openWhatif": "Open What-if for {{day}} →",
+    "pickRecords": "Show the records behind it",
+    "openChecks": "Open Data checks →",
+    "nothingBehind": "Nothing behind this bar with these filters.",
+    "found": "What the rules found in this period",
+    "readOnly": "Read-only: the operations manager and the planner act on these, in Now.",
+    "noMgr": "No manager rule fires in this range with these filters.",
+    "limit": "Limit: {{v}}",
+    "evidence": "{{rule}} evidence",
+    "more": "More: stage timing (Milkrun)",
+    "wait": "Wait",
+    "toSeq": "To SEQ / HBS",
+    "pq": {
+      "noEarlier": "no earlier day to check",
+      "low": "low",
+      "h": "How good are our projections?",
+      "madeAt": "Made at",
+      "loo": "Leave one day out (the app’s method)",
+      "roll": "Rolling origin (earlier days only)",
+      "ours": "Ours",
+      "asNow": "As now",
+      "screensUse": "Screens use",
+      "inRange": "In range",
+      "wouldUse": "Would use",
+      "foot": "Average error of each method (“Ours” = our projection, “Usual” = usual for this hour, “As now” = same as now)."
+    },
+    "st": {
+      "h": "Stage timing",
+      "sub": "How long Milkrun cartons take at each stage, from dock to handover. {{n}} linked cartons received and ordered by {{at}}; follows the replay time.",
+      "median": "Median",
+      "p90": "P90 (9 in 10 were done within this)",
+      "stage": "Stage",
+      "done": "Completed",
+      "doneOver": "Completed over P90",
+      "open": "Still waiting",
+      "openOver": "Waiting over P90",
+      "excl": "Excluded",
+      "none": "No linked Milkrun carton has been received and ordered yet.",
+      "foot": "Milkrun only: inbound LPN = outbound Carton ID. Inbound times include +8 h. Median and P90 use completed stages only. Excluded: missing start time or times out of sequence. About one in ten completed cartons is over the P90 by definition."
+    }
+  },
+  "whatif": {
+    "job": "Plan the staff for a change in volume.",
+    "ho": {
+      "h": "Looking back: earlier handover",
+      "sub": "If this week’s orders had been handed to the forwarder sooner, how many late ones would have been on time? {{n}} orders planned 17–23 Aug, whole week. It does not follow the replay time.",
+      "happened": "What happened:",
+      "late": "{{n}} late ({{share}})",
+      "type": "Type of change",
+      "orderType": "Order type",
+      "orders": "Orders",
+      "lateScen": "Late in scenario",
+      "all": "All",
+      "moved": "{{m}} of {{n}} orders move earlier in this scenario, including orders that were already on time.",
+      "byMode": "Late orders by {{mode}}",
+      "caveat": "A look back at what was recorded, not a forecast and not a plan. An order is never moved before it was created and fully packed. Pickup times, trucks, docks and people are not modelled, so it does not show that an earlier handover was possible. “Ready” is a scan time, not proof that the goods were standing idle."
+    },
+    "title": "What-if: volume vs people",
+    "lead": "If volume changes, how many people would the warehouse need, with each person handling the same work as today?",
+    "todayLab": "Today:",
+    "people": "{{n}} people",
+    "sliderAria": "Volume change in percent",
+    "changeOnSettings": "Change the cost and the days on Settings.",
+    "perDay": "People needed each day",
+    "moreThan": "More than today’s {{n}}",
+    "weekend": "Weekend muted: far less work",
+    "asTable": "View as table",
+    "linesToday": "Lines today",
+    "peopleToday": "People today’s volume",
+    "vs": "vs {{n}}",
+    "howH": "How it is worked out",
+    "how": "People needed = lines that day × (1 + change) ÷ lines per person, rounded up. Lines per person = this week’s average lines a day ÷ today’s 20 people, on weekdays unless Settings says all 7 days, so at 0% a typical weekday needs today’s 20. Assumptions to confirm with the client: the 20 people cover inbound and outbound together, each person handles the same number of lines however busy it gets, and the cost per extra person-day. A prototype on one week of data."
+  },
+  "checks": {
+    "job": "Find the records that look wrong and mark them as checked.",
+    "noProj": "No projection for data checks: they are about records that already exist.",
+    "owner": "Owner:",
+    "h": "This week’s checks",
+    "sub": "Counts up to the time on the timeline; each note gives the week’s total. “Live” checks raise cards as the replay runs.",
+    "rule": "Rule",
+    "check": "Check",
+    "count": "Count",
+    "unit": "Unit",
+    "note": "Note",
+    "live": "live",
+    "resolved": "Already resolved: inbound times run 8 h behind outbound, a time-zone setting. The twin corrects this automatically.",
+    "cmH": "Milkrun orders whose contents differ",
+    "cmN": "({{n}} of {{tot}} seen by {{at}})",
+    "cmSub": "An order appears once it has left the warehouse (handed over to the forwarder), so this list grows as the replay runs. Received = inbound Qty Rcvd for the order’s cartons; shipped = outbound Qty Shipped, once per order line. Compared per SKU + vendor lot.",
+    "cmShow": "Show the {{n}} orders, most recent to leave first",
+    "cmHide": "Hide the {{n}} orders, most recent to leave first",
+    "left": "Left warehouse",
+    "lot": "Vendor lot",
+    "inb": "(inbound)",
+    "shipped": "Shipped out",
+    "outb": "(outbound)",
+    "diff": "Received − shipped",
+    "none": "None of these orders has left the warehouse yet at this time."
+  },
+  "rules": {
+    "job": "See every rule the twin watches, who acts on it and why.",
+    "openSettings": "Open Settings →",
+    "all": "All rules",
+    "when": "When this happens",
+    "limit": "Limit",
+    "proto": "In this prototype",
+    "cardsNow": "Cards now",
+    "live": "Live",
+    "kpiH": "KPI definitions",
+    "kpiSub": "One definition per KPI, used the same way on every screen.",
+    "def": "Definition",
+    "watched": "Watched by",
+    "target": "Target or baseline"
+  },
+  "settings": {
+    "job": "Set how the app looks, the alert limits and who gets each rule’s tasks.",
+    "cfg": {
+      "cut": {
+        "lab": "Escalation cut-off on the planned day",
+        "unit": "h (24 h clock)",
+        "rule": "OUT-03"
+      },
+      "created": {
+        "lab": "Late-created hour on the planned day",
+        "unit": "h",
+        "rule": "OUT-02"
+      },
+      "fwd": {
+        "lab": "Overdue orders per forwarder",
+        "unit": "orders",
+        "rule": "OUT-04"
+      },
+      "ctry": {
+        "lab": "Overdue orders per country",
+        "unit": "orders",
+        "rule": "OUT-05"
+      },
+      "milk": {
+        "lab": "Milkrun carton with no order after",
+        "unit": "minutes",
+        "rule": "IN-04"
+      },
+      "hvWait": {
+        "lab": "High-value delivery waiting longer than",
+        "unit": "h",
+        "rule": "IN-02"
+      },
+      "ontime": {
+        "lab": "On-time target for a planned day",
+        "unit": "%",
+        "rule": "MGR-01 and KPIs"
+      },
+      "fwdLate": {
+        "lab": "Forwarder late share worth a review",
+        "unit": "%",
+        "rule": "MGR-02"
+      },
+      "fwdMin": {
+        "lab": "Minimum orders for that forwarder review",
+        "unit": "orders",
+        "rule": "MGR-02"
+      },
+      "zone": {
+        "lab": "Share of receipts to SEQ / HBS zones",
+        "unit": "%",
+        "rule": "MGR-03"
+      },
+      "load": {
+        "lab": "Workload vs the week average",
+        "unit": "× average",
+        "rule": "MGR-04 and KPIs"
+      },
+      "dayRate": {
+        "lab": "Cost of one extra person for a day (assumption)",
+        "unit": "S$ / person-day",
+        "rule": "Staffing what-if"
+      },
+      "prodDays": {
+        "lab": "Base productivity on",
+        "unit": "days",
+        "rule": "Staffing what-if"
+      },
+      "atRisk": {
+        "lab": "Goal bar: at risk when the projection misses the target by up to",
+        "unit": "points (count goals: items, or 10% of the target if larger)",
+        "rule": "Priorities goal bar"
+      }
+    },
+    "limits": "Alert limits",
+    "canChange": "You can change them; each change is logged and the cards update at once.",
+    "onlyMgr": "Only the operations manager can change these. You can see what each one does.",
+    "usedBy": "Used by",
+    "value": "Value",
+    "default": "Default",
+    "changed": "changed",
+    "saveLimits": "Save limits",
+    "defaults": "Back to defaults",
+    "defaultsNote": "Defaults are our proposals from one week of data (appendix A4–A5). Targets are for the client to confirm.",
+    "display": "Display",
+    "displaySub": "Saved in this browser only. Anyone can change these.",
+    "language": "Language",
+    "inReview": "translation in review",
+    "theme": "Theme",
+    "textSize": "Text size",
+    "reset": "Reset",
+    "idle": "Show the Dashboard when idle",
+    "on": "On",
+    "off": "Off",
+    "after": "After",
+    "minutes_one": "{{n}} minute",
+    "minutes_other": "{{n}} minutes",
+    "idleNote": "with no mouse, key, scroll or touch, the Dashboard fills the window until someone moves the mouse or presses a key.",
+    "teams": "Who each rule’s tasks go to",
+    "teamsCan": "The teams ticked here are pre-selected when someone approves a card. A team is ticked off by its supervisor.",
+    "teamsOnlyMgr": "Only the operations manager can change who each rule’s tasks go to.",
+    "watches": "What it watches",
+    "goesTo": "Goes to",
+    "ruleGoesTo": "{{rule}} goes to",
+    "saveTeams": "Save teams"
+  },
+  "atrisk": {
+    "job": "Pack today’s orders in the right order.",
+    "title": "Packing priorities",
+    "unpacked": "Unpacked, by country · forwarder",
+    "unpackedSub": "Pack the top lanes first. Pick a lane to see its orders.",
+    "lane": "Lane",
+    "suggestion": "Your suggestion",
+    "suggestionSub": "You propose; the outbound supervisor approves and assigns.",
+    "noCard": "No packing card right now."
+  },
+  "nav": {
+    "open": "{{n}} open",
+    "toDo": "{{n}} to do",
+    "screens": "Screens",
+    "logout": "Log out",
+    "lookingBack": "Looking back",
+    "projection": "Projection",
+    "loadingHour": "Loading this hour",
+    "replay": "Replay the week",
+    "helpAria": "Help: replay and keys",
+    "backNow": "Back to now",
+    "proto": {
+      "label": "Prototype controls",
+      "notProduct": "not part of the product",
+      "light": "Light mode",
+      "dark": "Dark mode",
+      "seed": "Add example tasks",
+      "resetTip": "Tasks and decisions are saved on the twin backend.",
+      "resetAsk": "Reset the demo? This deletes all tasks, decisions and limit changes on the backend.",
+      "reset": "Reset demo",
+      "hide": "Hide",
+      "now": "Simulated now",
+      "back": "Simulated now one hour back",
+      "fwd": "Simulated now one hour forward",
+      "minus": "−1 h",
+      "plus": "+1 h",
+      "slider": "Simulated now (replay of the client’s data)",
+      "play": "Play",
+      "pause": "Pause"
+    },
+    "tl": {
+      "past": "Past · real data",
+      "pace": "(from this week’s pace)",
+      "before": "before this range",
+      "nearReady": "Nearby hours ready",
+      "allReady": "Every hour ready",
+      "loading": "Loading hours {{n}} of {{of}}",
+      "earlier": "Earlier…",
+      "range": "Range…",
+      "keys": "Drag or click to move the clock. Keys: ← → one hour (Shift: 6 hours), Page Up / Page Down landmark, Home / End, N back to now.",
+      "rangeDone": "Timeline range updated",
+      "aria": "Time: drag left for the past, right for a projection",
+      "vPast": "past, read only",
+      "vNext": "projection",
+      "vNow": "now",
+      "areaTip": "Open orders past their planned day, hour by hour",
+      "projTip": "Projected orders past their planned day, from this week’s pace"
+    },
+    "help": {
+      "label": "Help",
+      "p1a": "Dymos replays one real week of the client’s data. Open",
+      "p1b": "and drag the timeline: left of now is the past (real data, actions off), right of now is a projection from this week’s pace.",
+      "keysH": "Keys on the timeline:",
+      "keys": "← → one hour (Shift: 6 hours) · Page Up / Page Down: next landmark · Home / End · N: back to now."
+    },
+    "banner": {
+      "past": "You are looking back at {{when}}.",
+      "pastNote": "Actions are off; cards show what happened next.",
+      "next": "Projection for {{when}} from this week’s pace, not real data.",
+      "dashed": "Projected figures are dashed.",
+      "noProj": "This screen has no projection and still shows now."
+    },
+    "groups": {
+      "home": "Home",
+      "floor": "Floor",
+      "analyse": "Analyse",
+      "setup": "Data & rules"
+    },
+    "views": {
+      "dashboard": "Dashboard",
+      "priorities": "Priorities",
+      "outbound": "Outbound",
+      "inbound": "Inbound",
+      "trace": "Milkrun trace",
+      "trends": "Trends",
+      "whatif": "What-if",
+      "checks": "Data checks",
+      "rules": "Rules",
+      "settings": "Settings",
+      "tasks": "Tasks",
+      "activity": "Recent activity"
+    },
+    "tlRange": {
+      "p": {
+        "shift": "Since shift start (06:00 today)",
+        "yday": "Since yesterday 06:00",
+        "d3": "Last 3 days",
+        "week": "Whole replay week"
+      },
+      "n": {
+        "cut": "To today’s cut-off",
+        "mid": "To midnight tonight",
+        "tom9": "To tomorrow 09:00",
+        "tom": "To the end of tomorrow"
+      }
+    }
+  },
+  "dialogs": {
+    "who": "Who does it (each role ticks off its own part; a team through its supervisor)",
+    "note": "Note (optional)",
+    "due": {
+      "label": "Due",
+      "h1": "Within 1 hour",
+      "h2": "Within 2 hours",
+      "today18": "Today 18:00",
+      "tom9": "Tomorrow 09:00",
+      "none": "No due time"
+    },
+    "err": {
+      "tick": "Tick at least one role who will do this.",
+      "why": "Add a few words on why, so the team knows.",
+      "what": "Say what needs doing.",
+      "before": "Pick a time before now. To look ahead, drag right on the timeline."
+    },
+    "ap": {
+      "title": "Approve & assign",
+      "prevent": "Act now to prevent it",
+      "early": "Create early task",
+      "earlyFor": "Create early task for {{to}}",
+      "send": "Approve and send",
+      "sendTo": "Approve and send to {{to}}",
+      "fireMid": "This rule would fire at midnight. The task is created now, due before then.",
+      "fireAt": "This rule would fire at {{hm}}. The task is created now, due before then.",
+      "task": "Task:",
+      "sendToLab": "Send to:",
+      "change": "Change",
+      "before": "Before it becomes a problem ({{when}})",
+      "atFire": "When it would fire ({{when}})",
+      "check": "The twin will check: {{done}}",
+      "records_one": "{{n}} record",
+      "records_other": "{{n}} records"
+    },
+    "dm": {
+      "ok": "Dismiss card",
+      "reason": "Reason",
+      "r0": "Already handled outside the twin",
+      "r1": "Data issue, not a real problem",
+      "r2": "Not a priority today",
+      "r3": "Other"
+    },
+    "nt": {
+      "title": "New task",
+      "ok": "Create task",
+      "intro": "For work that no rule card covers, such as a recount or a call. It is tracked by people ticking their part; the twin has no data to check it.",
+      "what": "What needs doing",
+      "whatPh": "e.g. Recount ASN 0000032060 at dock 3",
+      "link": "Order or ASN number (optional)",
+      "linkPh": "e.g. 0000032060"
+    },
+    "ea": {
+      "title": "Look back to an earlier time",
+      "ok": "Go to this time",
+      "intro": "Pick any hour in the replay week before now.",
+      "day": "Day",
+      "hour": "Hour"
+    },
+    "rg": {
+      "title": "Timeline range",
+      "ok": "Apply",
+      "intro": "Choose how far the timeline reaches. Longer projections are less certain; the range shown on each figure widens.",
+      "back": "Look back",
+      "ahead": "Project ahead"
+    },
+    "od": {
+      "title": "Order {{key}}",
+      "created": "Created",
+      "packed": "Packed",
+      "handed": "Handed over",
+      "line": "Line",
+      "qty": "Qty shipped",
+      "carton": "Carton",
+      "trace": "trace"
+    },
+    "asn": {
+      "shipment": "shipment {{ref}}",
+      "hv": "High value",
+      "differ_one": "{{n}} line differs",
+      "differ_other": "{{n}} lines differ",
+      "allMatch": "All lines match",
+      "notYet": "Not received yet",
+      "docked": "Docked",
+      "received": "Received",
+      "packing": "Packing",
+      "expected": "Expected",
+      "match": "Match",
+      "zone": "Zone",
+      "matchLow": "match",
+      "differs": "differs",
+      "foot": "Line = ASN + Ref Line + Functional Packing (client answer A5); received quantities summed across split receipts."
+    }
+  },
+  "assistant": {
+    "title": "Ask Dymos",
+    "open": "Open →",
+    "overLimit": "(over the limit)",
+    "answersBy": "Answers by {{model}} (change it in Settings › Assistant)",
+    "close": "Close Ask Dymos",
+    "checking": "Checking the assistant…",
+    "notSet": "Ask Dymos is not set up yet.",
+    "needsKey": "It needs an API key for {{name}}.",
+    "theProvider": "the AI provider",
+    "setA": "The team can set",
+    "setB": "on the server (Render → Environment). Then it works for everyone.",
+    "setC": "Or choose a provider and paste your own key in",
+    "settingsLink": "Settings › Assistant",
+    "setD": ". It stays in this browser only.",
+    "httpsOnly": "Your key is only sent over HTTPS. Open the app over HTTPS to use it.",
+    "emptyH": "Ask about this screen",
+    "emptyP1": "Answers use the twin’s own data, with the screen each number comes from.",
+    "emptyP2": "It reads the data; it cannot approve cards or change settings.",
+    "suggested": "Suggested questions",
+    "looking": "Looking at the data…",
+    "yourQ": "Your question",
+    "placeholder": "Ask about this screen…",
+    "ask": "Ask",
+    "perSession_one": "{{n}} question per session",
+    "perSession_other": "{{n}} questions per session",
+    "left_one": "{{n}} question left",
+    "left_other": "{{n}} questions left",
+    "openSettings": "Open Settings › Assistant",
+    "sources": "Sources",
+    "draft": "Draft task:",
+    "backToCreate": "Back to now to create tasks",
+    "settingsH": "Assistant",
+    "checkingShort": "Checking…",
+    "choose": "Choose the AI that answers in Ask Dymos. Saved in this browser only.",
+    "provider": "Provider",
+    "model": "Model",
+    "serverKey": "Using the server key.",
+    "serverKeyP": "Ask Dymos works for everyone with {{name}}; no key is needed here.",
+    "noServerKey": "The server has no key for {{name}}. Paste your own API key to use Ask Dymos in this browser. It is sent with each question over HTTPS and is never stored or logged on the server.",
+    "yourKey": "Your {{name}} key",
+    "forget": "Forget key",
+    "saveKey": "Save key",
+    "keyWarn": "Anyone using this browser can read this key. Use it only on your own computer.",
+    "notHttps": "This page is not on HTTPS, so the key is not sent."
+  },
+  "shift": {
+    "comingBefore": "Coming up before {{when}} if nothing changes. Act on them in Now.",
+    "nothingBefore": "Nothing predictable comes up for you before {{hh}}.",
+    "watchKpis": "Your KPIs above are what to watch.",
+    "nextCard": "Next card for you:",
+    "jumpTo": "Jump to {{when}}",
+    "showMore": "Show {{n}} more",
+    "dockNote": "Red = over the usual time for that type; bar is scaled to 1.5× the usual time.",
+    "next": "What happened next",
+    "actedOn": "acted on",
+    "dismissedW": "dismissed",
+    "selfCleared": "cleared on their own",
+    "stillOpen": "not acted on, still open",
+    "pastThen": "{{n}} orders were past their planned day then;",
+    "leftSince": "have left since",
+    "yourPri": "Your priorities",
+    "others": "Other roles’ cards",
+    "viewOnlyN": "(view only, {{n}})",
+    "followUps": "My follow-ups",
+    "fuSub": "Tasks you must do, tasks you approved, and what you proposed.",
+    "myParts": "My parts to do",
+    "byMe": "Approved by me, open",
+    "propsWaiting": "My proposals waiting",
+    "nothingFu": "Nothing to follow up yet. Approve or propose a card; you will see who has done their part and what the twin checked."
+  },
+  "trace": {
+    "job": "Follow one carton from the dock to the forwarder.",
+    "lead1": "is the one flow where inbound and outbound share an ID: the inbound",
+    "lead2": "is the outbound carton ID. Search a carton ID, an",
+    "lead3": ", an order key or an LP.",
+    "traceable": "Cartons traceable end to end",
+    "cmp": "{{pct}}% of {{n}} Milkrun cartons · {{all}}% of all outbound cartons",
+    "def": "Only Milkrun shares an ID between the reports (client answer A2); the unmatched ones were received before the extract starts.",
+    "segAria": "Of {{tot}} outbound cartons: {{m}} traceable, {{miss}} Milkrun without a match, {{other}} other flows",
+    "lTrace": "Traceable",
+    "lMiss": "Milkrun, no match",
+    "lOther": "Other flows",
+    "allN": "All {{n}} outbound cartons this week.",
+    "ph": "e.g. 0000031762",
+    "searchAria": "Carton, ASN, order or LP",
+    "go": "Trace",
+    "try": "Try:",
+    "noHit": "No Milkrun-from-ABC carton matches that value.",
+    "timeWent": "Where the time went: {{total}} from dock to forwarder",
+    "carton": "Carton ID"
+  }
+}

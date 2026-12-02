@@ -3,6 +3,7 @@
 // against the tool results. Colour rule: navy and grey; red only for values over a limit, always with the status word.
 import type { AsstChart as C } from '../types';
 import { Status } from './common';
+import i18n from '../i18n';
 
 export function AsstChart({ c, open }: { c: C; open: () => void }) {
   return (
@@ -10,10 +11,10 @@ export function AsstChart({ c, open }: { c: C; open: () => void }) {
       <figcaption className="ac-head">
         <b>{c.title}</b>{c.unit && <span className="muted"> · {c.unit}</span>}
         {c.limitLabel && <span className="muted"> · {c.limitLabel}</span>}
-        <button type="button" className="lnk ac-open" onClick={open}>Open →</button>
+        <button type="button" className="lnk ac-open" onClick={open}>{i18n.t('assistant.open')}</button>
       </figcaption>
       {c.kind === 'bar' && (
-        <ul className="sbars" aria-label={`${c.title}: ${c.rows.map(r => `${r.nm} ${r.nText}${r.over ? ' (over the limit)' : ''}`).join(', ')}`}>
+        <ul className="sbars" aria-label={`${c.title}: ${c.rows.map(r => `${r.nm} ${r.nText}${r.over ? ` ${i18n.t('assistant.overLimit')}` : ''}`).join(', ')}`}>
           {c.rows.map((r, i) => (
             <li key={i}>
               <button type="button" onClick={open} className={`${r.over && r.st ? `st-${r.st}` : ''}${r.hit ? ' hit' : ''}`}>
@@ -21,7 +22,7 @@ export function AsstChart({ c, open }: { c: C; open: () => void }) {
                 <span className="sb-track"><span className="sb-fill" style={{ width: `${(100 * r.frac).toFixed(1)}%` }} />
                   {c.limitFrac != null && <span className="sb-lim" style={{ left: `${(100 * c.limitFrac).toFixed(1)}%` }} />}</span>
                 <span className="sb-n num">{r.nText}</span>
-                {r.over && r.st ? <Status s={r.st} bare>Act now</Status> : <span className="sb-ok" />}
+                {r.over && r.st ? <Status s={r.st} bare>{i18n.t('common.st.act')}</Status> : <span className="sb-ok" />}
               </button>
             </li>
           ))}

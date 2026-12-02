@@ -4,6 +4,9 @@ import { createPortal } from 'react-dom';
 // Charts. The backend sends the numbers; this file only turns them into SVG.
 import type { BarsSpec, BulletSpec, DayChart, DockChart, FlowChart as FlowSpec, GoalBar, OnTimeChart, ProjChart, Tip, WeekBars } from '../types';
 import { fmt, hhmm, when } from '../format';
+import i18n from '../i18n';
+
+const tc = (k: string, o?: Record<string, unknown>) => i18n.t(`common.chart.${k}`, o ?? {}) as string;
 
 const colOf = (st: string) => (st === 'act' ? 'var(--late)' : st === 'soon' ? 'var(--due)' : st === 'ok' ? 'var(--ok)' : 'var(--accent)');
 
@@ -66,7 +69,7 @@ function TipBox({ hit, host }: { hit: Hit | null; host: RefObject<HTMLElement | 
         {hit.tip.rows.map((r, k) => (
           <span key={k} className={`ctip-r${hit.on === k ? ' cur' : ''}`}>
             {r.col ? <i style={{ background: r.col }} aria-hidden="true" /> : null}
-            <span className="ctip-n">{r.name}</span>{r.val && <b className="num">{r.val}</b>}{r.proj && <em>projected</em>}
+            <span className="ctip-n">{r.name}</span>{r.val && <b className="num">{r.val}</b>}{r.proj && <em>{tc('projected')}</em>}
           </span>
         ))}
         {hit.tip.cmp && <span className="ctip-c">{hit.tip.cmp}</span>}
@@ -203,9 +206,9 @@ export function DayChartView({ c }: { c: DayChart }) {
         {xt < W * 0.85 && <Lab x={x(c.t1)} W={W} al="-100%">{c.t1Lab}</Lab>}
       </div>
       <div className="legend" style={{ marginTop: 4 }}>
-        <span><i style={{ background: col }} />Today</span>
-        {c.base.length > 0 && <span><i style={{ background: 'var(--muted)' }} />Usual this week, same hour (dashed)</span>}
-        {c.after.length > 0 && <span><i style={{ background: 'var(--muted)' }} />What happened next (dotted)</span>}
+        <span><i style={{ background: col }} />{tc('today')}</span>
+        {c.base.length > 0 && <span><i style={{ background: 'var(--muted)' }} />{tc('usualDashed')}</span>}
+        {c.after.length > 0 && <span><i style={{ background: 'var(--muted)' }} />{tc('nextDotted')}</span>}
       </div>
       {tp.box}
     </div>
@@ -264,7 +267,7 @@ export function ProjChartView({ c }: { c: ProjChart }) {
     <>
       {mk.length > 0 && <div className="plabs">{mk.map(([t, l], k) => <Lab key={k} x={x(t)} W={W} al={al(t, x(t) > W * 0.85 ? 'right' : 'center')}><span style={{ color: 'var(--late)' }}>{l}</span></Lab>)}</div>}
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" width="100%" height={H} role="img"
-        aria-label={`History until now, then the projection${endP ? `: about ${fmt(endP[1])} (${fmt(endP[2])}–${fmt(endP[3])}) at ${when(endP[0])}` : ''}`}>
+        aria-label={endP ? tc('histProjAt', { v: fmt(endP[1]), lo: fmt(endP[2]), hi: fmt(endP[3]), when: when(endP[0]) }) : tc('histProj')}>
         <defs><pattern id={pid} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.5" height="6" fill="var(--due)" fillOpacity=".35" /></pattern></defs>
         <line x1="0" x2={W} y1={H - 6} y2={H - 6} stroke="var(--line)" />
         <path d={ha} fill="var(--accent-soft)" />
@@ -275,12 +278,12 @@ export function ProjChartView({ c }: { c: ProjChart }) {
       </svg>
       <div className="plabs">
         <Lab x={x(t0)} W={W} al="0">{hhmm(t0)}</Lab>
-        <Lab x={x(now)} W={W} al={x(now) > W * 0.85 ? '-100%' : '-50%'}><b>Now</b> {fmt(last[1])}</Lab>
+        <Lab x={x(now)} W={W} al={x(now) > W * 0.85 ? '-100%' : '-50%'}><b>{tc('now')}</b> {fmt(last[1])}</Lab>
         {endP && <Lab x={x(t1)} W={W} al="-100%"><b style={{ color: 'var(--due)' }}>{fmt(endP[1])}</b></Lab>}
       </div>
       <div className="legend" style={{ marginTop: 4 }}>
-        <span><i style={{ background: 'var(--accent)' }} />So far</span>
-        {proj.length > 0 && <span><i style={{ background: 'var(--due)' }} />Projection, hatched = range</span>}
+        <span><i style={{ background: 'var(--accent)' }} />{tc('soFar')}</span>
+        {proj.length > 0 && <span><i style={{ background: 'var(--due)' }} />{tc('projHatched')}</span>}
       </div>
     </>
   );
@@ -295,7 +298,7 @@ export function OnTimeBar({ o }: { o: OnTimeChart }) {
   return (
     <>
       <div style={{ position: 'relative', height: 26, borderRadius: 6, background: 'var(--surface-2)', overflow: 'hidden', marginTop: 6 }} role="img"
-        aria-label={`${o.doneText}% already left on time; projected ${o.midText}%; target ${tg}%`}>
+        aria-label={tc('ontimeAria', { done: o.doneText, mid: o.midText, tg })}>
         {seg(0, o.done, 'var(--ok)')}
         {o.mid != null && o.mn != null && o.mx != null ? <>{seg(o.done, o.mn, 'var(--ok-soft)')}{seg(o.mn, o.mx, hatch, { opacity: 0.6 })}</> : seg(o.done, 100, hatch, { opacity: 0.4 })}
         {o.mid != null && <span style={{ position: 'absolute', top: 0, bottom: 0, left: `${o.mid.toFixed(1)}%`, width: 3, background: 'var(--due)' }} />}
@@ -303,12 +306,12 @@ export function OnTimeBar({ o }: { o: OnTimeChart }) {
       </div>
       <div className="plabs" style={{ marginTop: 4 }}>
         <span style={{ position: 'absolute', left: 0 }}>0%</span>
-        <span style={{ position: 'absolute', left: `${tg}%`, transform: 'translateX(-50%)' }}>Target {tg}%</span>
+        <span style={{ position: 'absolute', left: `${tg}%`, transform: 'translateX(-50%)' }}>{tc('targetPct', { tg })}</span>
         <span style={{ position: 'absolute', right: 0 }}>100%</span>
       </div>
       <div className="legend" style={{ marginTop: 4 }}>
-        <span><i style={{ background: 'var(--ok)' }} />Left on time so far ({o.doneText}%)</span>
-        <span><i style={{ background: 'var(--due)' }} />Projected range</span>
+        <span><i style={{ background: 'var(--ok)' }} />{tc('leftOnTime', { v: o.doneText })}</span>
+        <span><i style={{ background: 'var(--due)' }} />{tc('projRange')}</span>
       </div>
     </>
   );
@@ -320,10 +323,10 @@ export function DockStrip({ d }: { d: DockChart }) {
       <div style={{ position: 'relative', height: 44, marginTop: 8 }}>
         <span style={{ position: 'absolute', left: 0, right: 0, top: 20, height: 4, borderRadius: 2, background: 'repeating-linear-gradient(90deg,var(--due) 0 6px,transparent 6px 10px)' }} />
         {d.points.map((p, k) => (
-          <span key={k} title={`${p.asn} at ${p.atHH}`} style={{ position: 'absolute', left: `${p.left.toFixed(1)}%`, top: 14, width: 16, height: 16, marginLeft: -8, borderRadius: '50%', background: 'var(--late)', border: '2px solid var(--surface)' }} />
+          <span key={k} title={tc('asnAt', { asn: p.asn, at: p.atHH })} style={{ position: 'absolute', left: `${p.left.toFixed(1)}%`, top: 14, width: 16, height: 16, marginLeft: -8, borderRadius: '50%', background: 'var(--late)', border: '2px solid var(--surface)' }} />
         ))}
       </div>
-      <div className="plabs"><span style={{ position: 'absolute', left: 0 }}><b>Now</b> {d.nowLab}</span><span style={{ position: 'absolute', right: 0 }}>{d.endLab}</span></div>
+      <div className="plabs"><span style={{ position: 'absolute', left: 0 }}><b>{tc('now')}</b> {d.nowLab}</span><span style={{ position: 'absolute', right: 0 }}>{d.endLab}</span></div>
       {d.points.length > 0 && (
         <div className="olist" style={{ marginTop: 10 }}>
           {d.points.slice(0, 4).map((p, k) => <div className="orow" key={k}><span className="num">{p.asn}</span><span className="muted small">{p.type}</span><span style={{ marginLeft: 'auto' }}><b>{p.atHH}</b></span></div>)}
@@ -342,7 +345,7 @@ export function SvgBars({ spec, onPick, pickLabel }: { spec: BarsSpec; onPick?: 
   const tipOf = (k: number, j: number): Tip => {
     const r = spec.rows[k];
     const rows: Tip['rows'] = r.vals.map((_, q) => ({ name: spec.names?.[q] ?? '', val: r.tips[q], col: r.faint ? 'var(--bar-2)' : r.colors[q] }));
-    r.usual?.forEach(u => { if (u != null) rows.push({ name: 'Usual', val: u, col: 'var(--muted)' }); });
+    r.usual?.forEach(u => { if (u != null) rows.push({ name: i18n.t('common.proj.usual'), val: u, col: 'var(--muted)' }); });
     if (spec.ref != null && spec.refLabel) rows.push({ name: spec.refLabel, val: '', col: null });
     return { head: r.head || [r.label, r.sub].filter(Boolean).join(' · '), rows, cmp: r.cmp?.[j] ?? null };
   };
@@ -391,7 +394,7 @@ export function SvgBars({ spec, onPick, pickLabel }: { spec: BarsSpec; onPick?: 
               })}
               {r.hl && <rect x={L + k * bw + bw * 0.08} y={T - 4} width={bw * 0.84} height={H - B - T + 8} rx="6" fill="none" stroke="var(--ink)" strokeDasharray="3 3" />}
               {onPick && r.pick && <rect className="bar-hit" x={L + k * bw} y={T} width={bw} height={H - T} fill="transparent" role="button" tabIndex={0}
-                aria-label={`${r.label}: ${r.tips.join('; ')}. ${pickLabel ?? 'Open what is behind it'}`}
+                aria-label={`${r.label}: ${r.tips.join('; ')}. ${pickLabel ?? tc('openBehind')}`}
                 onClick={() => onPick(r)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(r); } }} />}
               <text x={L + k * bw + bw / 2} y={H - B + 16} fontSize="13" textAnchor="middle" fill="var(--muted)">{r.label}</text>
               {r.sub && <text x={L + k * bw + bw / 2} y={H - B + 31} fontSize="12" textAnchor="middle" fill="var(--muted)">{r.sub}</text>}
@@ -411,8 +414,8 @@ export function BulletGraph({ g, compact, st, label }: { g: GoalBar | BulletSpec
   const at = (v: number) => `${v.toFixed(1)}%`;
   const full = !compact && 'nowText' in g ? (g as GoalBar) : null;
   // the goal bar's own hover box (UX fix 5d); compact bullets sit in a tile or step that has its box already
-  const tp = useHoverTip(full ? { head: full.sentence, rows: [{ name: `Now ${full.nowWhat}`, val: full.nowText, col: 'var(--primary)' },
-    { name: `Target ${full.targetWhat}`, val: full.targetText, col: 'var(--ink)' }, { name: `${full.projDone ? 'Result' : full.projFallback ? 'Usual' : 'Projected'} ${full.projWhat}`, val: full.projText, col: 'var(--due)', proj: true }], note: full.projMethod ?? undefined } : null);
+  const tp = useHoverTip(full ? { head: full.sentence, rows: [{ name: tc('nowWhat', { what: full.nowWhat }), val: full.nowText, col: 'var(--primary)' },
+    { name: tc('targetWhat', { what: full.targetWhat }), val: full.targetText, col: 'var(--ink)' }, { name: `${i18n.t(full.projDone ? 'common.proj.result' : full.projFallback ? 'common.proj.usual' : 'common.proj.projected')} ${full.projWhat}`, val: full.projText, col: 'var(--due)', proj: true }], note: full.projMethod ?? undefined } : null);
   return (
     <div {...(full ? { ...tp.props, tabIndex: 0 } : {})} className={`bullet${compact ? ' compact' : ''}${st ? ` st-${st}` : ''}`} role="img" aria-label={label ?? (full ? full.sentence : '')}>
       <div className="bullet-track">
@@ -424,8 +427,8 @@ export function BulletGraph({ g, compact, st, label }: { g: GoalBar | BulletSpec
       {full && (
         <div className="bullet-key">
           <span><i className="k-now" aria-hidden="true" /><b className="num">{full.nowText}</b> {full.nowWhat}</span>
-          <span><i className="k-target" aria-hidden="true" />Target <b className="num">{full.targetText}</b> {full.targetWhat}</span>
-          <span><i className="k-proj" aria-hidden="true" />{full.projDone ? 'Result' : full.projFallback ? 'Usual' : 'Projected'} <b className="num">{full.projText}</b> {full.projWhat}</span>
+          <span><i className="k-target" aria-hidden="true" />{tc('target')} <b className="num">{full.targetText}</b> {full.targetWhat}</span>
+          <span><i className="k-proj" aria-hidden="true" />{i18n.t(full.projDone ? 'common.proj.result' : full.projFallback ? 'common.proj.usual' : 'common.proj.projected')} <b className="num">{full.projText}</b> {full.projWhat}</span>
         </div>
       )}
       {full && tp.box}

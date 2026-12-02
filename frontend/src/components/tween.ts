@@ -1,6 +1,7 @@
 // UX fix 6b: when the clock moves, numbers count from the old hour's value to the new one instead of jumping.
 // React keeps updating the same text node; this only animates its text in between and always ends on React's value.
 import { type RefObject, useEffect } from 'react';
+import { locale } from '../i18n';
 
 const SEL = '.num, .dt-val, .ps-n, .sb-n, .val, .big';
 const RX = /^([^0-9−-]*)(-?[0-9][0-9,]*(?:\.[0-9]+)?)([\s\S]*)$/;
@@ -29,7 +30,7 @@ export function useNumberTween(root: RefObject<HTMLElement | null>, on: boolean)
         if (!a || !b || a.pre !== b.pre || a.post !== b.post || a.n === b.n) continue;
         cancelAnimationFrame(runs.get(node) || 0);
         const t0 = performance.now();
-        const fmt = (v: number) => b.pre + (b.comma ? v.toLocaleString('en-US', { minimumFractionDigits: b.dec, maximumFractionDigits: b.dec })
+        const fmt = (v: number) => b.pre + (b.comma ? v.toLocaleString(locale(), { minimumFractionDigits: b.dec, maximumFractionDigits: b.dec })
           : v.toFixed(b.dec)) + b.post;
         const step = (ts: number) => {
           const k = Math.min(1, (ts - t0) / MS), e = 1 - (1 - k) ** 3;

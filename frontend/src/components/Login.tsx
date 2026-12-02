@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 // Prototype log-in: pick a role (no sign-in). Choosing a card opens that role's view.
+import { useTranslation } from 'react-i18next';
+import { LANGS } from '../i18n';
 import { StatusIcon } from './common';
 
 export interface User { name: string; role: string }
@@ -8,23 +10,14 @@ const MARK_L = new URL('../assets/brand/logo/dymos-mark-light.svg', import.meta.
 const MARK_D = new URL('../assets/brand/logo/dymos-mark-dark.svg', import.meta.url).href;
 const PEOPLE = import.meta.glob('../assets/brand/people/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
-// Role key (engine.ROLES), name, short description, image file, alt text describing the person
-const ROLES: [string, string, string, string, string][] = [
-  ['in', 'Inbound supervisor', 'Chase late deliveries', 'inbound-supervisor',
-    'Illustration of the inbound supervisor in a navy jacket holding a tablet at an open loading dock'],
-  ['out', 'Outbound supervisor', 'Get orders out today', 'outbound-supervisor',
-    'Illustration of the outbound supervisor in a navy jacket holding a scanner beside a conveyor of boxes'],
-  ['plan', 'Planner', 'Plan packing and pickups', 'planner',
-    'Illustration of the planner holding a clipboard in front of a planning board'],
-  ['mgr', 'Operations manager', 'Manage staffing and alerts', 'operations-manager',
-    'Illustration of the operations manager with grey hair in a navy suit holding a tablet by a window'],
-  ['dq', 'Data owner', 'Check suspect records', 'data-owner',
-    'Illustration of the data owner in a green cardigan standing next to a desk with a monitor'],
+// Role key (engine.ROLES) and image file; name, description and alt text are in the language files (login.roles.<key>)
+const ROLES: [string, string][] = [
+  ['in', 'inbound-supervisor'], ['out', 'outbound-supervisor'], ['plan', 'planner'], ['mgr', 'operations-manager'], ['dq', 'data-owner'],
 ];
-const IMG: Record<string, string | undefined> = Object.fromEntries(ROLES.map(r => [r[0], PEOPLE[`../assets/brand/people/${r[3]}.png`]]));
+const IMG: Record<string, string | undefined> = Object.fromEntries(ROLES.map(r => [r[0], PEOPLE[`../assets/brand/people/${r[1]}.png`]]));
 
 const CSS = `
-main.lg{min-height:100vh;background:var(--canvas);color:var(--text);font-family:var(--font-body);padding:56px 16px 32px;display:flex;flex-direction:row;justify-content:center;align-items:flex-start;gap:0}
+main.lg{position:relative;min-height:100vh;background:var(--canvas);color:var(--text);font-family:var(--font-body);padding:56px 16px 32px;display:flex;flex-direction:row;justify-content:center;align-items:flex-start;gap:0}
 .lg-in{width:100%;max-width:1200px;display:flex;flex-direction:column;align-items:center;text-align:center}
 .lg-brand{display:flex;align-items:center;gap:16px}
 .lg-brand img{width:48px;height:48px}
@@ -45,39 +38,46 @@ main.lg{min-height:100vh;background:var(--canvas);color:var(--text);font-family:
 .lg-role-desc{color:var(--text-2);font-size:var(--fs-sm)}
 .lg-sel{display:inline-flex;align-items:center;gap:4px;margin-top:8px;font-size:var(--fs-sm);font-weight:600;color:var(--ok)}
 .lg-foot{margin:56px 0 0;color:var(--text-3);font-size:var(--fs-sm)}
+.lg-lang{position:absolute;top:16px;right:16px;display:flex;gap:4px;align-items:center;font-size:var(--fs-sm);color:var(--text-2)}
+.lg-lang button{font:inherit;background:none;border:1px solid var(--border);border-radius:var(--r-pill);padding:4px 12px;color:var(--text);cursor:pointer}
+.lg-lang button[aria-pressed="true"]{border-color:var(--primary);color:var(--primary);font-weight:600}
 @media (max-width:1100px){.lg-roles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:800px){main.lg{padding-top:40px}.lg-h{margin-top:40px}.lg-roles{grid-template-columns:minmax(0,1fr);max-width:400px}}
 `;
 
-/** last = the role chosen last time on this browser; its card shows a check. */
-export function Login({ onLogin, last }: { onLogin: (u: User) => void; last?: string }) {
+/** last = the role chosen last time on this browser; its card shows a check. lang/onLang: the small language switch (UX fix 16). */
+export function Login({ onLogin, last, lang, onLang }: { onLogin: (u: User) => void; last?: string; lang: string; onLang: (l: string) => void }) {
+  const { t } = useTranslation();
   return (
     <main className="lg">
       <style>{CSS}</style>
+      <div className="lg-lang" role="group" aria-label={t('login.language')}>
+        {LANGS.map(([k, n]) => <button key={k} type="button" lang={k === 'zh' ? 'zh-CN' : 'en'} aria-pressed={lang === k} onClick={() => onLang(k)}>{n}</button>)}
+      </div>
       <div className="lg-in">
         <div className="lg-brand">
           <img className="only-light" src={MARK_L} alt="" /><img className="only-dark" src={MARK_D} alt="" />
           <h1>Dymos</h1>
         </div>
-        <p className="lg-tag">A twin of your warehouse, ready to act on</p>
-        <p className="lg-about">A digital twin of one week in a warehouse run by a global logistics provider.</p>
-        <h2 className="lg-h" id="lg-roles-h">Select your role</h2>
-        <p className="lg-sub">Prototype: pick a role to continue. No sign-in needed.</p>
+        <p className="lg-tag">{t('login.tag')}</p>
+        <p className="lg-about">{t('login.about')}</p>
+        <h2 className="lg-h" id="lg-roles-h">{t('login.select')}</h2>
+        <p className="lg-sub">{t('login.sub')}</p>
         <ul className="lg-roles" aria-labelledby="lg-roles-h">
-          {ROLES.map(([k, name, desc, , alt]) => (
+          {ROLES.map(([k]) => (
             <li key={k}>
-              <button type="button" className="lg-role" aria-pressed={last === k} onClick={() => onLogin({ name, role: k })}>
-                {IMG[k] && <img className="lg-photo" src={IMG[k]} alt={alt} width={200} height={133} />}
+              <button type="button" className="lg-role" aria-pressed={last === k} onClick={() => onLogin({ name: t(`login.roles.${k}.name`, { lng: 'en' }), role: k })}>
+                {IMG[k] && <img className="lg-photo" src={IMG[k]} alt={t(`login.roles.${k}.alt`)} width={200} height={133} />}
                 <span className="lg-role-txt">
-                  <span className="lg-role-name">{name}</span>
-                  <span className="lg-role-desc">{desc}</span>
-                  {last === k && <span className="lg-sel"><StatusIcon s="ok" /> Last used</span>}
+                  <span className="lg-role-name">{t(`login.roles.${k}.name`)}</span>
+                  <span className="lg-role-desc">{t(`login.roles.${k}.desc`)}</span>
+                  {last === k && <span className="lg-sel"><StatusIcon s="ok" /> {t('login.last')}</span>}
                 </span>
               </button>
             </li>
           ))}
         </ul>
-        <p className="lg-foot">Dymos prototype</p>
+        <p className="lg-foot">{t('login.foot')}</p>
       </div>
     </main>
   );

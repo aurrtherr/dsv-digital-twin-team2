@@ -4,6 +4,10 @@ import { Select } from '../components/Select';
 import { Empty, JOB } from '../components/common';
 import { SvgBars } from '../components/charts';
 import { OrderTable } from '../components/OrderTable';
+import i18n from '../i18n';
+import { dayN, fmt } from '../format';
+
+const tt = (k: string, o?: Record<string, unknown>) => i18n.t(`trends.${k}`, o ?? {}) as string;
 
 // Trends · the weekly review (UX fix 13). Four questions, each with a one-line answer from the backend, insight cards for
 // the manager rules that fire in the filtered period, and the orders or deliveries behind any bar. Layout only: every
@@ -60,113 +64,113 @@ export default function Trends() {
     }
     newTaskWith({ title: A.title, assign: A.assign, note: `${x.rule}: ${x.finding}` });
   };
-  const actLab = (x: any) => (x.action.kind === 'limit' && !d.isMgr ? 'Create task' : x.action.lab);
+  const actLab = (x: any) => (x.action.kind === 'limit' && !d.isMgr ? i18n.t('dialogs.nt.ok') : x.action.lab);
   const tabA = ui.trTabA || 'day', tabB = ui.trTabB || 'waits';
   const LateRows = ({ rows, unit }: { rows: any[]; unit: string }) => rows.length ? (
-    <ul className="tr-rank" aria-label={`Late orders by ${unit}`}>
+    <ul className="tr-rank" aria-label={tt(`lateBy.${unit}`)}>
       {rows.map(r => (
         <li key={r.k}><button type="button" onClick={() => set({ trSel: r.k })}>
           <span className="tr-rank-nm">{r.nm}{r.flag && <span className="tag st-act" style={{ marginLeft: 6 }}>MGR-02</span>}</span>
           <span className="tr-rank-bar"><span style={{ width: `${(100 * r.frac).toFixed(1)}%` }} /></span>
-          <span className="num tr-rank-n"><b>{r.share}</b> · {r.late} of {r.n}</span>
+          <span className="num tr-rank-n"><b>{r.share}</b> · {tt('lateOf', { late: r.late, n: r.n })}</span>
         </button></li>
       ))}
     </ul>
-  ) : <Empty>No {unit} with enough orders in this range.</Empty>;
+  ) : <Empty>{tt(`noEnough.${unit}`)}</Empty>;
 
   return (
     <>
-      <div className="head"><div><h1>Trends: weekly review</h1><p className="sub"><b>{JOB.trends}</b></p></div></div>
+      <div className="head"><div><h1>{tt('title')}</h1><p className="sub"><b>{JOB.trends}</b></p></div></div>
 
-      <form className="tr-filters" aria-label="Filters for every section and card" onSubmit={e => e.preventDefault()}>
+      <form className="tr-filters" aria-label={tt('filtersAria')} onSubmit={e => e.preventDefault()}>
         {/* 8 days: one row of chips instead of two date dropdowns. Click a day, then click (or shift-click) a second for a range. */}
         <div className="fld">
-          <span className="fld-lab" id="tr-days-l">Days</span>
+          <span className="fld-lab" id="tr-days-l">{tt('days')}</span>
           <div className="tr-days" role="group" aria-labelledby="tr-days-l">
-            {F.days.map(([k, , short]: [number, string, string]) => {
+            {F.days.map(([k]: [number, string, string]) => {
               const later = k > F.today, on = !later && k >= +from && k <= +to;
               return <button key={k} type="button" className="tr-day" aria-pressed={on} aria-disabled={later || undefined}
-                title={later ? 'Not reached yet in the replay' : undefined} onClick={e => pickDay(k, e.shiftKey, later)}>{short}</button>;
+                title={later ? tt('notReached') : undefined} onClick={e => pickDay(k, e.shiftKey, later)}>{dayN(k)}</button>;
             })}
           </div>
         </div>
         <div className="fld">
-          <span className="fld-lab" id="tr-wk-l">Include</span>
+          <span className="fld-lab" id="tr-wk-l">{tt('include')}</span>
           <div className="tr-seg" role="group" aria-labelledby="tr-wk-l">
-            <button type="button" aria-pressed={!ui.trWk} onClick={() => set({ trWk: false, trSel: null })}>Weekdays only</button>
-            <button type="button" aria-pressed={ui.trWk} onClick={() => set({ trWk: true, trSel: null })}>Whole week</button>
+            <button type="button" aria-pressed={!ui.trWk} onClick={() => set({ trWk: false, trSel: null })}>{tt('weekdays')}</button>
+            <button type="button" aria-pressed={ui.trWk} onClick={() => set({ trWk: true, trSel: null })}>{tt('wholeWeek')}</button>
           </div>
         </div>
-        <Select label="Flow" wrap="tr-f-flow" value={F.flow} onChange={e => setF(1, e.target.value)}>{F.flows.map(([k, l]: string[]) => <option key={k} value={k}>{l}</option>)}</Select>
-        <Select label="Forwarder" wrap="tr-f-fwd" value={F.fwd ?? ''} onChange={e => setF(2, e.target.value)}><option value="">All</option>
+        <Select label={tt('flow')} wrap="tr-f-flow" value={F.flow} onChange={e => setF(1, e.target.value)}>{F.flows.map(([k, l]: string[]) => <option key={k} value={k}>{l}</option>)}</Select>
+        <Select label={i18n.t('outbound.tbl.fwd')} wrap="tr-f-fwd" value={F.fwd ?? ''} onChange={e => setF(2, e.target.value)}><option value="">{tt('all')}</option>
           {F.fwds.map(([k, l]: [number, string]) => <option key={k} value={k}>{l}</option>)}</Select>
-        <Select label="Country" wrap="tr-f-ctry" value={F.ctry ?? ''} onChange={e => setF(3, e.target.value)}><option value="">All</option>
+        <Select label={i18n.t('outbound.tbl.country')} wrap="tr-f-ctry" value={F.ctry ?? ''} onChange={e => setF(3, e.target.value)}><option value="">{tt('all')}</option>
           {F.ctrys.map(([k, l]: [number, string]) => <option key={k} value={k}>{l}</option>)}</Select>
-        <Select label="Late means" wrap="tr-f-late" value={F.late} onChange={e => setF(4, e.target.value)}>{F.lates.map(([k, l]: string[]) => <option key={k} value={k}>{l}</option>)}</Select>
-        <button type="button" className="btn tr-reset" onClick={() => { setAnchor(null); set({ trF: '16-23|all|||A', trWk: true, trSel: null }); }}>Reset</button>
+        <Select label={tt('lateMeans')} wrap="tr-f-late" value={F.late} onChange={e => setF(4, e.target.value)}>{F.lates.map(([k, l]: string[]) => <option key={k} value={k}>{l}</option>)}</Select>
+        <button type="button" className="btn tr-reset" onClick={() => { setAnchor(null); set({ trF: '16-23|all|||A', trWk: true, trSel: null }); }}>{i18n.t('settings.reset')}</button>
         <p className="tr-shown">{F.shown}. <span className="muted">{F.note}</span></p>
       </form>
 
       <div className="tr-grid">
         <section className="panel tr-sec" aria-labelledby="tr-a">
           <h2 id="tr-a">{a.q}</h2><p className="tr-ans">{a.answer}</p>
-          <Tabs label="On time views" value={tabA} onPick={v => set({ trTabA: v })} opts={[['day', 'By planned day'], ['fwd', 'By forwarder'], ['ctry', 'By country'], ['mx', 'Overdue now']]} />
-          {tabA === 'day' && <SvgBars spec={a.chart} onPick={pick} pickLabel="Show the late orders" />}
+          <Tabs label={tt('tabsA')} value={tabA} onPick={v => set({ trTabA: v })} opts={[['day', tt('byDay')], ['fwd', tt('byFwd')], ['ctry', tt('byCtry')], ['mx', tt('overdueNow')]]} />
+          {tabA === 'day' && <SvgBars spec={a.chart} onPick={pick} pickLabel={tt('pickLate')} />}
           {tabA === 'fwd' && <><LateRows rows={a.fwd} unit="forwarder" /><p className="muted small tr-foot">{a.fwdNote}</p></>}
-          {tabA === 'ctry' && <><LateRows rows={a.ctry} unit="country" /><p className="muted small tr-foot">Countries with enough orders in the range. A ranking, not a cause.</p></>}
+          {tabA === 'ctry' && <><LateRows rows={a.ctry} unit="country" /><p className="muted small tr-foot">{tt('ctryNote')}</p></>}
           {tabA === 'mx' && (a.matrix ? (
-            <div className="tbl-wrap"><table className="tr-mx"><thead><tr><th>Forwarder</th>{a.matrix.cols.map((x: string) => <th key={x} className="r">{x}</th>)}
-              {a.matrix.otherCol && <th className="r">{a.matrix.otherCol}</th>}<th className="r">Total</th></tr></thead>
+            <div className="tbl-wrap"><table className="tr-mx"><thead><tr><th>{i18n.t('outbound.tbl.fwd')}</th>{a.matrix.cols.map((x: string) => <th key={x} className="r">{x}</th>)}
+              {a.matrix.otherCol && <th className="r">{a.matrix.otherCol}</th>}<th className="r">{i18n.t('outbound.total')}</th></tr></thead>
               <tbody>{a.matrix.rows.map((r: any) => (
                 <tr key={r.lab}><td>{r.lab}</td>{r.cells.map((x: any, i: number) => (
                   <td key={i} className="r num" style={{ background: x.shade ? `color-mix(in srgb, var(--late) ${x.shade}%, transparent)` : undefined }}>
                     {x.k ? <button type="button" className="lnk num" title={x.tip} onClick={() => { set({ obBy: 'lane', obSel: x.k }); go('outbound'); }}>{x.text}</button> : <span className="muted">{x.text ?? '–'}</span>}</td>))}
                   {a.matrix.otherCol && <td className="r num">{r.other ?? '–'}</td>}<td className="r num"><b>{r.total}</b></td></tr>
               ))}</tbody></table>
-              <p className="muted small tr-foot">Orders overdue at {a.matrixAt}, planned in the range. Pick a cell to open that lane on Outbound. A count, not a late rate.</p></div>
-          ) : <Empty>Nothing is overdue at this time.</Empty>)}
+              <p className="muted small tr-foot">{tt('mxNote', { at: a.matrixAt })}</p></div>
+          ) : <Empty>{tt('noneOverdue')}</Empty>)}
         </section>
 
         <section className="panel tr-sec" aria-labelledby="tr-b">
           <h2 id="tr-b">{b.q}</h2><p className="tr-ans">{b.answer}</p>
-          <Tabs label="Inbound views" value={tabB} onPick={v => set({ trTabB: v })} opts={[['waits', 'Dock waits by type'], ['rc', 'Receipts per day'], ['zn', 'Putaway zones']]} />
-          {tabB === 'waits' && <SvgBars spec={b.waits} onPick={pick} pickLabel="Show the deliveries that waited longer than usual" />}
-          {tabB === 'rc' && <SvgBars spec={b.receipts} onPick={pick} pickLabel="Show the deliveries received" />}
-          {tabB === 'zn' && <><SvgBars spec={b.zones} onPick={pick} pickLabel="Show the deliveries with SEQ / HBS lines" /><p className="muted small tr-foot">{b.mix}</p></>}
+          <Tabs label={tt('tabsB')} value={tabB} onPick={v => set({ trTabB: v })} opts={[['waits', tt('waits')], ['rc', tt('receipts')], ['zn', tt('zones')]]} />
+          {tabB === 'waits' && <SvgBars spec={b.waits} onPick={pick} pickLabel={tt('pickWaits')} />}
+          {tabB === 'rc' && <SvgBars spec={b.receipts} onPick={pick} pickLabel={tt('pickRc')} />}
+          {tabB === 'zn' && <><SvgBars spec={b.zones} onPick={pick} pickLabel={tt('pickZn')} /><p className="muted small tr-foot">{b.mix}</p></>}
         </section>
 
         <section className="panel tr-sec" aria-labelledby="tr-c">
           <h2 id="tr-c">{c.q}</h2><p className="tr-ans">{c.answer}</p>
-          <SvgBars spec={c.chart} onPick={pick} pickLabel="Show the orders handed over that day" />
-          <p className="muted small tr-foot">{c.basis} {c.busy && <button type="button" className="lnk" onClick={() => go('whatif')}>Open What-if for {c.busy} →</button>}</p>
+          <SvgBars spec={c.chart} onPick={pick} pickLabel={tt('pickHand')} />
+          <p className="muted small tr-foot">{c.basis} {c.busy && <button type="button" className="lnk" onClick={() => go('whatif')}>{tt('openWhatif', { day: c.busy })}</button>}</p>
         </section>
 
         <section className="panel tr-sec" aria-labelledby="tr-d">
           <h2 id="tr-d">{q.q}</h2><p className="tr-ans">{q.answer}</p>
-          <SvgBars spec={q.chart} onPick={pick} pickLabel="Show the records behind it" />
-          {q.table.length > 0 && <p className="muted small tr-foot">{q.table.slice(0, 4).map((r: any) => `${r.check} ${r.n}`).join(' · ')} · <button type="button" className="lnk" onClick={() => go('checks')}>Open Data checks →</button></p>}
+          <SvgBars spec={q.chart} onPick={pick} pickLabel={tt('pickRecords')} />
+          {q.table.length > 0 && <p className="muted small tr-foot">{q.table.slice(0, 4).map((r: any) => `${r.check} ${r.n}`).join(' · ')} · <button type="button" className="lnk" onClick={() => go('checks')}>{tt('openChecks')}</button></p>}
         </section>
       </div>
 
       {d.drill && (
         <section className="panel tr-drill" aria-live="polite" ref={el => el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}>
-          <div className="dp-head"><h2>{d.drill.title} <span className="muted num">({d.drill.n.toLocaleString('en-US')})</span></h2>
-            <button type="button" className="btn sm" onClick={() => set({ trSel: null })}>Close</button></div>
-          {d.drill.n === 0 ? <Empty>Nothing behind this bar with these filters.</Empty> : d.drill.kind === 'orders' ? <OrderTable tb={d.drill.table} /> : (
+          <div className="dp-head"><h2>{d.drill.title} <span className="muted num">({fmt(d.drill.n)})</span></h2>
+            <button type="button" className="btn sm" onClick={() => set({ trSel: null })}>{i18n.t('common.close')}</button></div>
+          {d.drill.n === 0 ? <Empty>{tt('nothingBehind')}</Empty> : d.drill.kind === 'orders' ? <OrderTable tb={d.drill.table} /> : (
             <DrillAsns rows={d.drill.rows} />)}
           {d.drill.more && <p className="muted small tr-foot">{d.drill.more}</p>}
         </section>
       )}
 
-      <section className="tr-cards" aria-label="What the rules found in this period">
-        <h2>What the rules found in this period</h2>
-        {!d.canAct && <p className="muted small" style={{ margin: '0 0 10px' }}>Read-only: the operations manager and the planner act on these, in Now.</p>}
-        {d.cards.length === 0 ? <Empty>No manager rule fires in this range with these filters.</Empty> : (
+      <section className="tr-cards" aria-label={tt('found')}>
+        <h2>{tt('found')}</h2>
+        {!d.canAct && <p className="muted small" style={{ margin: '0 0 10px' }}>{tt('readOnly')}</p>}
+        {d.cards.length === 0 ? <Empty>{tt('noMgr')}</Empty> : (
           <div className="tr-card-grid">{d.cards.map((x: any) => (
             <article key={x.rule} className="panel tr-card">
-              <div className="tr-card-top"><span className="rid">{x.rule}</span><span className="muted small">Limit: {x.limit}</span></div>
+              <div className="tr-card-top"><span className="rid">{x.rule}</span><span className="muted small">{tt('limit', { v: x.limit })}</span></div>
               <p className="tr-card-f">{x.finding}</p>
-              <MiniBars c={x.chart} label={`${x.rule} evidence`} />
+              <MiniBars c={x.chart} label={tt('evidence', { rule: x.rule })} />
               {d.canAct && <button type="button" className="btn sm pri" onClick={() => act(x)}>{actLab(x)}</button>}
             </article>
           ))}</div>
@@ -176,7 +180,7 @@ export default function Trends() {
       <ProjQuality q={d.projQuality} />
 
       <details className="others" style={{ marginTop: 20 }}>
-        <summary>More: stage timing (Milkrun)</summary>
+        <summary>{tt('more')}</summary>
         <StageAndAccuracy d={d} />
       </details>
     </>
@@ -186,7 +190,7 @@ export default function Trends() {
 function DrillAsns({ rows }: { rows: any[] }) {
   const { openAsn } = useApp();
   return (
-    <div className="tbl-wrap"><table><thead><tr><th>ASN</th><th>Type</th><th>Docked</th><th>Received</th><th className="r">Wait</th><th className="r">Lines</th><th className="r">To SEQ / HBS</th></tr></thead>
+    <div className="tbl-wrap"><table><thead><tr><th>ASN</th><th>{i18n.t('outbound.tbl.type')}</th><th>{i18n.t('dialogs.asn.docked')}</th><th>{i18n.t('dialogs.asn.received')}</th><th className="r">{tt('wait')}</th><th className="r">{i18n.t('outbound.tbl.lines')}</th><th className="r">{tt('toSeq')}</th></tr></thead>
       <tbody>{rows.map(r => (
         <tr key={r.i}><td><button type="button" className="lnk num" onClick={() => openAsn(r.i)}>{r.asn}</button></td><td>{r.type}</td><td>{r.docked}</td><td>{r.received}</td>
           <td className="r num">{r.wait}</td><td className="r num">{r.lines}</td><td className="r num">{r.seq}</td></tr>
@@ -196,25 +200,25 @@ function DrillAsns({ rows }: { rows: any[] }) {
 
 // UX fix 14d / 14i: every projection the screens make, scored against what happened, both ways, against two benchmarks
 function ProjQuality({ q }: { q: any }) {
-  const cell = (c: any) => !c.n ? <td colSpan={5} className="muted">no earlier day to check</td> : <>
+  const cell = (c: any) => !c.n ? <td colSpan={5} className="muted">{tt('pq.noEarlier')}</td> : <>
     <td className="r num">{c.proj}</td><td className="r num">{c.usual}</td><td className="r num">{c.now}</td>
-    <td>{c.method}</td><td className="r num">{c.coverage}{c.low && <span className="muted"> · low</span>}</td></>;
+    <td>{c.method}</td><td className="r num">{c.coverage}{c.low && <span className="muted"> · {tt('pq.low')}</span>}</td></>;
   return (
     <section className="panel" style={{ marginTop: 20 }} aria-labelledby="pq-h">
-      <h2 id="pq-h">How good are our projections?</h2>
+      <h2 id="pq-h">{tt('pq.h')}</h2>
       <p className="tr-ans">{q.answer}</p>
       <div className="tbl-wrap"><table className="pq">
         <thead>
-          <tr><th rowSpan={2}>Projection</th><th rowSpan={2}>Made at</th><th colSpan={5} className="pq-grp">Leave one day out (the app’s method)</th>
-            <th colSpan={5} className="pq-grp">Rolling origin (earlier days only)</th></tr>
-          <tr><th className="r">Ours</th><th className="r">Usual</th><th className="r">As now</th><th>Screens use</th><th className="r">In range</th>
-            <th className="r">Ours</th><th className="r">Usual</th><th className="r">As now</th><th>Would use</th><th className="r">In range</th></tr>
+          <tr><th rowSpan={2}>{i18n.t('nav.projection')}</th><th rowSpan={2}>{tt('pq.madeAt')}</th><th colSpan={5} className="pq-grp">{tt('pq.loo')}</th>
+            <th colSpan={5} className="pq-grp">{tt('pq.roll')}</th></tr>
+          <tr><th className="r">{tt('pq.ours')}</th><th className="r">{i18n.t('common.proj.usual')}</th><th className="r">{tt('pq.asNow')}</th><th>{tt('pq.screensUse')}</th><th className="r">{tt('pq.inRange')}</th>
+            <th className="r">{tt('pq.ours')}</th><th className="r">{i18n.t('common.proj.usual')}</th><th className="r">{tt('pq.asNow')}</th><th>{tt('pq.wouldUse')}</th><th className="r">{tt('pq.inRange')}</th></tr>
         </thead>
         <tbody>{q.rows.map((r: any, i: number) => (
           <tr key={i}><td>{r.where}</td><td className="num">{r.from} → {r.to}</td>{cell(r.loo)}{cell(r.roll)}</tr>
         ))}</tbody>
       </table></div>
-      <p className="muted small" style={{ margin: '10px 0 0' }}>Average error of each method ({'“'}Ours{'”'} = our projection, {'“'}Usual{'”'} = usual for this hour, {'“'}As now{'”'} = same as now). {q.note}</p>
+      <p className="muted small" style={{ margin: '10px 0 0' }}>{tt('pq.foot')} {q.note}</p>
     </section>
   );
 }
@@ -223,19 +227,19 @@ function ProjQuality({ q }: { q: any }) {
 function StageAndAccuracy({ d }: { d: any }) {
   return (
     <div style={{ display: 'grid', gap: 20, marginTop: 12 }}>
-      <section className="panel"><h2>Stage timing</h2>
-        <p className="sec-sub">How long Milkrun cartons take at each stage, from dock to handover. {d.stages.n} linked cartons received and ordered by {d.stages.at}; follows the replay time.</p>
+      <section className="panel"><h2>{tt('st.h')}</h2>
+        <p className="sec-sub">{tt('st.sub', { n: d.stages.n, at: d.stages.at })}</p>
         {d.stages.chart.rows.length ? (
           <>
-            <div className="legend" style={{ marginBottom: 6 }}><span><i style={{ background: 'var(--bar-2)' }} />Median</span><span><i style={{ background: 'var(--bar)' }} />P90 (9 in 10 were done within this)</span></div>
+            <div className="legend" style={{ marginBottom: 6 }}><span><i style={{ background: 'var(--bar-2)' }} />{tt('st.median')}</span><span><i style={{ background: 'var(--bar)' }} />{tt('st.p90')}</span></div>
             <SvgBars spec={d.stages.chart} />
-            <div className="tbl-wrap"><table><thead><tr><th>Stage</th><th className="r">Completed</th><th className="r">Median</th><th className="r">P90</th><th className="r">Completed over P90</th><th className="r">Still waiting</th><th className="r">Waiting over P90</th><th className="r">Excluded</th></tr></thead>
+            <div className="tbl-wrap"><table><thead><tr><th>{tt('st.stage')}</th><th className="r">{tt('st.done')}</th><th className="r">{tt('st.median')}</th><th className="r">P90</th><th className="r">{tt('st.doneOver')}</th><th className="r">{tt('st.open')}</th><th className="r">{tt('st.openOver')}</th><th className="r">{tt('st.excl')}</th></tr></thead>
               <tbody>{d.stages.rows.map((r: any) => (
                 <tr key={r.lab}><td>{r.lab}</td><td className="r num">{r.done}</td><td className="r num"><b>{r.median}</b></td><td className="r num"><b>{r.p90}</b></td><td className="r num">{r.doneOver}</td><td className="r num">{r.open}</td><td className="r num">{r.openOver}</td><td className="r num">{r.excluded}</td></tr>
               ))}</tbody></table></div>
           </>
-        ) : <Empty>No linked Milkrun carton has been received and ordered yet.</Empty>}
-        <p className="muted small" style={{ margin: '10px 0 0' }}>Milkrun only: inbound LPN = outbound Carton ID. Inbound times include +8 h. Median and P90 use completed stages only. Excluded: missing start time or times out of sequence. About one in ten completed cartons is over the P90 by definition.</p>
+        ) : <Empty>{tt('st.none')}</Empty>}
+        <p className="muted small" style={{ margin: '10px 0 0' }}>{tt('st.foot')}</p>
       </section>
     </div>
   );

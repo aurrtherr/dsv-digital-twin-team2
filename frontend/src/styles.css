@@ -20,6 +20,8 @@
   color-scheme:light;
 }
 /* Theme is set by the Light/Dark button as data-theme on <html>; default is light. */
+/* UX fix 16: Chinese text in Noto Sans SC (Latin letters and digits keep the brand fonts) */
+:root:lang(zh-CN){--font-heading:'Lexend','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;--font-body:'DM Sans','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif}
 :root[data-theme="dark"]{
   --bar-2:#3E5578; --shadow:none; --on-accent:#06142B; color-scheme:dark;
 }

@@ -4,6 +4,10 @@ import { BulletGraph, FlowChart, useHoverTip } from '../components/charts';
 import { JOB, Status } from '../components/common';
 import { Proj } from '../components/Proj';
 import type { Dashboard as D, Tip } from '../types';
+import i18n from '../i18n';
+import { fmt } from '../format';
+
+const td = (k: string, o?: Record<string, unknown>) => i18n.t(`dashboard.${k}`, o ?? {}) as string;
 
 // Home · Dashboard (UX fix 5): one screen per role for looking, not acting. KPI strip, main chart, where it is stuck,
 // pipeline, and the top 3 items from Priorities as links. Every element opens its detail. Layout only: the numbers,
@@ -33,13 +37,13 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
   const nBars = Math.max(3, s.rows.length - lims.length - ((s.limitsMore ?? 0) > 0 && lims.length ? 1 : 0));
   const limRow = (l: { row: string | null }) => (l.row ? s.rows.slice(0, nBars).findIndex(r => r.nm.includes(l.row!)) : -1);
   const LimitLine = ({ l }: { l: { text: string; rule: string; at: string } }) => (
-    <p className="lim-line"><span className="lim-txt" title={l.text}><b className="num">{l.at === 'midnight' ? 'Midnight' : l.at}</b> {l.text}</span>
+    <p className="lim-line"><span className="lim-txt" title={l.text}><b className="num">{l.at === 'midnight' ? td('midnight') : l.at}</b> {l.text}</span>
       <button type="button" className="lnk" onClick={() => go('rules')}>{l.rule} →</button></p>);
   const chartH = big ? Math.max(200, Math.min(440, window.innerHeight - 650)) : 196;
   return (
     <div className={`dash${big ? ' big' : ''}`}>
-      <div className="dash-head"><h1>{d.title}</h1><span className="muted small"><b>{JOB.dashboard}</b> {d.at}{big ? '' : ' · Click any part for its detail'}</span>
-        {!big && displayNow && <button type="button" className="btn sm dash-disp" onClick={displayNow}>Display mode</button>}</div>
+      <div className="dash-head"><h1>{d.title}</h1><span className="muted small"><b>{JOB.dashboard}</b> {d.at}{big ? '' : ` · ${td('clickAny')}`}</span>
+        {!big && displayNow && <button type="button" className="btn sm dash-disp" onClick={displayNow}>{td('display')}</button>}</div>
 
       <div className="dash-kpis">
         {d.tiles.map((k, i) => (
@@ -54,7 +58,7 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
 
       <div className="dash-mid">
         <section className="panel dpanel dchart" onClick={() => go(c.go)}>
-          <div className="dp-head"><h2>{c.title}</h2><button type="button" className="lnk" onClick={e => { e.stopPropagation(); go(c.go); }}>Open detail</button></div>
+          <div className="dp-head"><h2>{c.title}</h2><button type="button" className="lnk" onClick={e => { e.stopPropagation(); go(c.go); }}>{td('openDetail')}</button></div>
           <div className="dlegend">
             <span><i className="l-act" />{c.labs.actual} <b className="num">{c.nowText}</b></span>
             {c.labs.usual && <span><i className="l-usual" />{c.labs.usual} <b className="num">{c.usualText}</b></span>}
@@ -64,7 +68,7 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
           <FlowChart c={c} height={chartH} fs={big ? 15 : 12} />
         </section>
         <section className="panel dpanel dstuck">
-          <div className="dp-head"><h2>Where it is stuck</h2><button type="button" className="lnk" onClick={() => go(s.go)}>Open detail</button></div>
+          <div className="dp-head"><h2>{td('stuck')}</h2><button type="button" className="lnk" onClick={() => go(s.go)}>{td('openDetail')}</button></div>
           <p className="dp-sub">{s.title} · {s.limitLab}</p>
           {s.rows.length === 0 ? <p className="muted small">{s.empty}</p> : (
             <ul className="sbars" aria-label={s.aria}>
@@ -75,7 +79,7 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
                     <span className="sb-track"><span className="sb-fill" style={{ width: `${(100 * r.frac).toFixed(1)}%` }} />
                       {s.limitFrac != null && <span className="sb-lim" style={{ left: `${(100 * s.limitFrac).toFixed(1)}%` }} />}</span>
                     <span className="sb-n num">{r.nText}</span>
-                    {r.over && r.st ? <State st={r.st} word={r.st === 'act' ? 'Act now' : 'Coming up'} /> : <span className="sb-ok" />}
+                    {r.over && r.st ? <State st={r.st} word={i18n.t(r.st === 'act' ? 'common.st.act' : 'common.st.soon')} /> : <span className="sb-ok" />}
                   </TipBtn>
                   {lims.filter(l => limRow(l) === i).map((l, k) => <LimitLine key={k} l={l} />)}
                 </li>
@@ -84,24 +88,24 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
           )}
           {/* UX fix 14h: time to limit, at most 2, next to the matching row or here; the rule that owns each limit */}
           {lims.filter(l => limRow(l) < 0).map((l, k) => <LimitLine key={k} l={l} />)}
-          {(s.limitsMore ?? 0) > 0 && <p className="lim-more muted small">+{s.limitsMore} more heading over a limit · <button type="button" className="lnk" onClick={() => go('rules')}>Rules →</button></p>}
+          {(s.limitsMore ?? 0) > 0 && <p className="lim-more muted small">{td('limitsMore', { n: fmt(s.limitsMore ?? 0) })} · <button type="button" className="lnk" onClick={() => go('rules')}>{td('rulesLink')}</button></p>}
         </section>
       </div>
 
       <div className="dash-bot">
         <section className="panel dpanel">
-          <div className="dp-head"><h2>Pipeline</h2><span className="muted small">Today so far, against the usual by this hour</span></div>
+          <div className="dp-head"><h2>{td('pipeline')}</h2><span className="muted small">{td('pipelineSub')}</span></div>
           <ol className="pipe">
             {d.pipe.map((p, i) => p.kind === 'zones' ? (
               <li key={i} className="zli">
-                <TipDiv className="pstage zstage" skip=".zbar, .zkey" tip={{ head: p.lab, rows: [{ name: 'Non-AS today', val: p.nText }], cmp: p.cmp, note: p.def }}>
+                <TipDiv className="pstage zstage" skip=".zbar, .zkey" tip={{ head: p.lab, rows: [{ name: td('nonAs'), val: p.nText }], cmp: p.cmp, note: p.def }}>
                   <span className="ps-lab">{p.lab}</span>
                   {p.segs && p.segs.length > 0 ? <>
                     <span className="zbar" role="group" aria-label={`${p.lab}: ${p.segs.map(s => `${s.lab} ${s.pctText}`).join(', ')}`}>
                       {p.segs.map(s => (
                         <TipBtn key={s.k} className={`zseg z-${s.k === '?' ? 'none' : s.k}`} style={{ width: `${Math.max(s.pct, 1.5)}%` }}
-                          tip={{ head: `Putaway zone ${s.lab}`, rows: [{ name: 'Share of quantity received today', val: s.pctText, col: null }], cmp: p.cmp }}
-                          onClick={() => toZone(s.k)} aria-label={`${s.lab} ${s.pctText}: open Inbound for this zone`} />
+                          tip={{ head: td('zone', { z: s.lab }), rows: [{ name: td('zoneShare'), val: s.pctText, col: null }], cmp: p.cmp }}
+                          onClick={() => toZone(s.k)} aria-label={td('zoneAria', { z: s.lab, v: s.pctText })} />
                       ))}
                     </span>
                     <span className="zkey">{p.segs.map(s => (
@@ -126,8 +130,8 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
           </ol>
         </section>
         <section className="panel dpanel dneed">
-          <div className="dp-head"><h2>{d.need.n} need{d.need.n === 1 ? 's' : ''} you</h2><button type="button" className="lnk" onClick={() => go('priorities')}>Open Priorities</button></div>
-          {d.need.items.length === 0 ? <p className="muted small">Nothing needs you right now.</p> : (
+          <div className="dp-head"><h2>{td('need', { count: d.need.n, n: fmt(d.need.n) })}</h2><button type="button" className="lnk" onClick={() => go('priorities')}>{td('openPri')}</button></div>
+          {d.need.items.length === 0 ? <p className="muted small">{td('nothing')}</p> : (
             <ul className="nlinks">
               {d.need.items.map((x, i) => (
                 <li key={i}><button type="button" className="lnk" onClick={() => go('priorities')}>

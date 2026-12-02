@@ -9,6 +9,9 @@ import { Icon, Pal, Status } from './common';
 import { BulletGraph } from './charts';
 import { AsstChart } from './AsstChart';
 import { when } from '../format';
+import i18n from '../i18n';
+
+const ta = (k: string, o?: Record<string, unknown>) => i18n.t(`assistant.${k}`, o ?? {}) as string;
 import { Select } from './Select';
 
 // ---- provider, model and the user's own key per provider: this browser only (the key until "Forget key").
@@ -63,7 +66,6 @@ const sessionId = () => {
   } catch { return 'nosession'; }
 };
 
-const SCREEN_NAME: Record<string, string> = { settings: 'Settings' };
 type Turn = { q: string; a?: AsstAnswer; err?: string };
 
 export function useAsstStatus(view: string, role: string): AsstStatus | null {
@@ -86,7 +88,7 @@ export function AskButton() {
   const { ui, set } = useApp();
   return (
     <button type="button" className="tl-btn asst-btn" aria-expanded={!!ui.asstOpen} aria-controls="asst-panel" onClick={() => showAsst(!ui.asstOpen, set)}>
-      <Icon n="search" size={16} /> Ask Dymos</button>
+      <Icon n="search" size={16} /> {ta('title')}</button>
   );
 }
 
@@ -137,7 +139,7 @@ export function Assistant() {
 
   const ready = !!st && (ch.server || !!key);
   const keyBlocked = !!st && !ch.server && !!key && !secureLink();
-  const viewName = (v: string) => SCREEN_NAME[v] || meta.views.find(x => x[0] === v)?.[1] || v;
+  const viewName = (v: string) => i18n.t(`nav.views.${v}`, { defaultValue: meta.views.find(x => x[0] === v)?.[1] || v });
 
   // A suggested question fills the box (it is not sent): typed in quickly, at most 0.6 s; at once with reduced motion
   const typing = useRef<{ timer: number; text: string } | null>(null);
@@ -183,7 +185,7 @@ export function Assistant() {
         task: a.task ? { title: noClientName(a.task.title), note: noClientName(a.task.note) } : null } };
       if (typeof a.left === 'number') setLeft(a.left);
     } catch (e) {
-      res = { q: question, err: e instanceof ApiError ? noClientName(e.message) : 'Could not reach the backend.' };
+      res = { q: question, err: e instanceof ApiError ? noClientName(e.message) : i18n.t('common.noBackend') };
     }
     setTurns(t => [...t.slice(0, -1), res]);
     setBusy(false);
@@ -201,34 +203,34 @@ export function Assistant() {
   return (
     <>
       {open && <div className="asst-scrim" aria-hidden="true" onClick={close} />}
-      <aside ref={panel} id="asst-panel" className={`asst${open ? ' open' : ''}`} aria-label="Ask Dymos" aria-hidden={!open} inert={!open}>
+      <aside ref={panel} id="asst-panel" className={`asst${open ? ' open' : ''}`} aria-label={ta('title')} aria-hidden={!open} inert={!open}>
         <div className="asst-head">
           <div className="asst-title">
-            <h2 title={ready && modelName ? `Answers by ${modelName} (change it in Settings › Assistant)` : undefined}>Ask Dymos</h2>
-            <button type="button" className="asst-x" aria-label="Close Ask Dymos" onClick={close}><Icon n="close" size={20} /></button>
+            <h2 title={ready && modelName ? ta('answersBy', { model: modelName }) : undefined}>{ta('title')}</h2>
+            <button type="button" className="asst-x" aria-label={ta('close')} onClick={close}><Icon n="close" size={20} /></button>
           </div>
           <p className="asst-sub">{viewName(frame.view)} · {when(ui.at ?? ui.t)}</p>
         </div>
         <div className={`asst-body${empty ? ' empty' : ''}`} ref={box}>
-          {!st && <p className="asst-muted">Checking the assistant…</p>}
+          {!st && <p className="asst-muted">{ta('checking')}</p>}
           {st && !ready && (
             <div className="asst-setup" role="status">
-              <p><b>Ask Dymos is not set up yet.</b> It needs an API key for {ch.name || 'the AI provider'}.</p>
+              <p><b>{ta('notSet')}</b> {ta('needsKey', { name: ch.name || ta('theProvider') })}</p>
               <ul>
-                <li>The team can set <code>{ch.provider === 'gemini' ? 'GEMINI_API_KEY' : 'ANTHROPIC_API_KEY'}</code> on the server (Render → Environment). Then it works for everyone.</li>
-                <li>Or choose a provider and paste your own key in <button type="button" className="lnk" onClick={() => app.go('settings')}>Settings › Assistant</button>. It stays in this browser only.</li>
+                <li>{ta('setA')} <code>{ch.provider === 'gemini' ? 'GEMINI_API_KEY' : 'ANTHROPIC_API_KEY'}</code> {ta('setB')}</li>
+                <li>{ta('setC')} <button type="button" className="lnk" onClick={() => app.go('settings')}>{ta('settingsLink')}</button>{ta('setD')}</li>
               </ul>
             </div>
           )}
-          {keyBlocked && <p className="asst-err" role="status">Your key is only sent over HTTPS. Open the app over HTTPS to use it.</p>}
+          {keyBlocked && <p className="asst-err" role="status">{ta('httpsOnly')}</p>}
           {empty && (
             <div className="asst-empty">
               <Pal />
-              <h3>Ask about this screen</h3>
-              <p>Answers use the twin’s own data, with the screen each number comes from.</p>
-              <p>It reads the data; it cannot approve cards or change settings.</p>
+              <h3>{ta('emptyH')}</h3>
+              <p>{ta('emptyP1')}</p>
+              <p>{ta('emptyP2')}</p>
               {sugg.length > 0 && (
-                <div className="asst-sugg col" aria-label="Suggested questions">
+                <div className="asst-sugg col" aria-label={ta('suggested')}>
                   {sugg.map(x => <button key={x} type="button" className="chip" onClick={() => fill(x)}>{x}</button>)}
                 </div>
               )}
@@ -237,7 +239,7 @@ export function Assistant() {
           {turns.map((t, i) => (
             <div key={i} className="asst-turn">
               <p className="asst-q">{t.q}</p>
-              {!t.a && !t.err && <div className="asst-a"><p className="asst-muted" role="status">Looking at the data…</p></div>}
+              {!t.a && !t.err && <div className="asst-a"><p className="asst-muted" role="status">{ta('looking')}</p></div>}
               {t.err && <div className="asst-a"><p className="asst-err">{t.err}</p></div>}
               {t.a && <Answer a={t.a} viewName={viewName} goNumber={goNumber} canAct={app.canAct}
                 onTask={() => app.newTaskWith({ title: t.a!.task!.title, note: t.a!.task!.note })} onSettings={() => app.go('settings')} />}
@@ -247,13 +249,13 @@ export function Assistant() {
         {ready && (
           <div className="asst-foot">
             {!empty && sugg.length > 0 && (
-              <div className="asst-sugg row" aria-label="Suggested questions">
+              <div className="asst-sugg row" aria-label={ta('suggested')}>
                 {sugg.map(x => <button key={x} type="button" className="chip" title={x} onClick={() => fill(x)}>{x}</button>)}
               </div>
             )}
             <form className="asst-input" onSubmit={e => { e.preventDefault(); send(); }}>
-              <label htmlFor="asst-q" className="sr-only">Your question</label>
-              <textarea id="asst-q" ref={input} rows={1} maxLength={500} value={q} placeholder="Ask about this screen…" onChange={e => setQ(e.target.value)}
+              <label htmlFor="asst-q" className="sr-only">{ta('yourQ')}</label>
+              <textarea id="asst-q" ref={input} rows={1} maxLength={500} value={q} placeholder={ta('placeholder')} onChange={e => setQ(e.target.value)}
                 onKeyDown={e => {
                   if (typing.current) {   // typing while a suggestion appears: finish it, then apply the key
                     e.preventDefault();
@@ -263,9 +265,9 @@ export function Assistant() {
                   }
                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
                 }} />
-              <button type="submit" className="btn pri" disabled={busy || !q.trim() || left === 0}>Ask</button>
+              <button type="submit" className="btn pri" disabled={busy || !q.trim() || left === 0}>{ta('ask')}</button>
             </form>
-            <p className="asst-left">{left == null ? `${st?.perSession ?? 20} questions per session` : `${left} question${left === 1 ? '' : 's'} left`}</p>
+            <p className="asst-left">{left == null ? ta('perSession', { count: st?.perSession ?? 20, n: st?.perSession ?? 20 }) : ta('left', { count: left, n: left })}</p>
           </div>
         )}
       </aside>
@@ -320,15 +322,15 @@ function Answer({ a, viewName, goNumber, canAct, onTask, onSettings }: {
         <p className="asst-more">{nums.filter(n => !used.has(n.value)).map((n, i) => <span key={i}>{i > 0 && ' · '}
           <button type="button" className="lnk num-link" onClick={() => goNumber(n.screen, n.record)}>{n.value}</button> {n.what}</span>)}</p>
       )}
-      {a.setup && <p><button type="button" className="lnk" onClick={onSettings}>Open Settings › Assistant</button></p>}
+      {a.setup && <p><button type="button" className="lnk" onClick={onSettings}>{ta('openSettings')}</button></p>}
       {srcs.length > 0 && (
-        <div className="asst-src" aria-label="Sources">
+        <div className="asst-src" aria-label={ta('sources')}>
           {srcs.map(n => <button key={n.record || n.screen} type="button" className="chip sm" onClick={() => goNumber(n.screen, n.record)}>{n.record || viewName(n.screen)}</button>)}
         </div>
       )}
       {a.task && (
-        <div className="asst-task"><span>Draft task: <b>{a.task.title}</b></span>
-          <button type="button" className="btn sm" disabled={!canAct} title={canAct ? undefined : 'Back to now to create tasks'} onClick={onTask}>Create task</button></div>
+        <div className="asst-task"><span>{ta('draft')} <b>{a.task.title}</b></span>
+          <button type="button" className="btn sm" disabled={!canAct} title={canAct ? undefined : ta('backToCreate')} onClick={onTask}>{i18n.t('dialogs.nt.ok')}</button></div>
       )}
     </div>
   );
@@ -343,36 +345,36 @@ export function AssistantSettings() {
   const [draft, setDraft] = useState('');
   return (
     <section className="panel" aria-labelledby="set-asst">
-      <h2 id="set-asst">Assistant</h2>
-      {!st && <p className="sec-sub">Checking…</p>}
+      <h2 id="set-asst">{ta('settingsH')}</h2>
+      {!st && <p className="sec-sub">{ta('checkingShort')}</p>}
       {st && (
         <>
-          <p className="sec-sub">Choose the AI that answers in Ask Dymos. Saved in this browser only.</p>
+          <p className="sec-sub">{ta('choose')}</p>
           <div className="disp asst-pick">
-            <div className="disp-row"><label className="disp-lab" htmlFor="asst-prov">Provider</label>
+            <div className="disp-row"><label className="disp-lab" htmlFor="asst-prov">{ta('provider')}</label>
               <Select id="asst-prov" value={ch.provider} onChange={e => { const p = st.providers.find(x => x.id === e.target.value)!; saveChoice({ provider: p.id, model: p.models[0][0] }); setDraft(''); }}>
                 {st.providers.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></div>
-            <div className="disp-row"><label className="disp-lab" htmlFor="asst-model">Model</label>
+            <div className="disp-row"><label className="disp-lab" htmlFor="asst-model">{ta('model')}</label>
               <Select id="asst-model" value={ch.model} disabled={ch.models.length < 2} onChange={e => saveChoice({ provider: ch.provider, model: e.target.value })}>
                 {ch.models.map(([id, lab]) => <option key={id} value={id}>{lab}</option>)}</Select></div>
           </div>
-          {ch.server && <p className="sec-sub"><b>Using the server key.</b> Ask Dymos works for everyone with {ch.name}; no key is needed here.</p>}
+          {ch.server && <p className="sec-sub"><b>{ta('serverKey')}</b> {ta('serverKeyP', { name: ch.name })}</p>}
           {!ch.server && (
             <>
-              <p className="sec-sub">The server has no key for {ch.name}. Paste your own API key to use Ask Dymos in this browser. It is sent with each question over HTTPS and is never stored or logged on the server.</p>
+              <p className="sec-sub">{ta('noServerKey', { name: ch.name })}</p>
               {key ? (
-                <div className="disp-row"><span className="disp-lab">Your {ch.name} key</span>
+                <div className="disp-row"><span className="disp-lab">{ta('yourKey', { name: ch.name })}</span>
                   <span className="num">{maskKey(key)}</span>
-                  <button type="button" className="btn sm" onClick={() => forgetKey(ch.provider)}>Forget key</button></div>
+                  <button type="button" className="btn sm" onClick={() => forgetKey(ch.provider)}>{ta('forget')}</button></div>
               ) : (
                 <form className="disp-row" onSubmit={e => { e.preventDefault(); if (draft.trim()) { saveKey(ch.provider, draft); setDraft(''); } }}>
-                  <label className="disp-lab" htmlFor="asst-key">Your {ch.name} key</label>
+                  <label className="disp-lab" htmlFor="asst-key">{ta('yourKey', { name: ch.name })}</label>
                   <input className="ctl" id="asst-key" type="password" autoComplete="off" spellCheck={false} value={draft} onChange={e => setDraft(e.target.value)} style={{ width: 280 }} />
-                  <button type="submit" className="btn pri sm" disabled={!draft.trim()}>Save key</button>
+                  <button type="submit" className="btn pri sm" disabled={!draft.trim()}>{ta('saveKey')}</button>
                 </form>
               )}
-              <p className="muted small asst-warn"><b>Anyone using this browser can read this key. Use it only on your own computer.</b></p>
-              {key && !secureLink() && <p className="asst-err small">This page is not on HTTPS, so the key is not sent.</p>}
+              <p className="muted small asst-warn"><b>{ta('keyWarn')}</b></p>
+              {key && !secureLink() && <p className="asst-err small">{ta('notHttps')}</p>}
             </>
           )}
         </>
