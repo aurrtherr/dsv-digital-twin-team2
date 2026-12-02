@@ -20,6 +20,7 @@ from typing import Callable
 
 import numpy as np
 
+from .i18n import DayS, Fix, Hm, M, Msg
 from .dataset import NULL, T1, get_dataset
 from .engine import DQ_WAIT, WEEK, snapshot
 from .fmt import day_n, fmt, hhmm, to_fixed
@@ -75,15 +76,15 @@ def _issues(s) -> float:
 #   "ratio" = a stock that drains in proportion to what is left (orders due today still open): usual × today ÷ usual now
 #   "diff"  = counts that build up or move through the day, and shares: today now + the usual change to the target time
 MEASURES: dict[str, tuple[str, Callable, str, str]] = {
-    "handed": ("orders handed over today", lambda s: float(((get_dataset().o_hand > s.day * 1440) & (get_dataset().o_hand <= s.t)).sum()), "diff", "orders"),
-    "past": ("open orders past their planned day", lambda s: float(len(s.past)), "diff", "orders"),
-    "due": ("orders planned for today still open", lambda s: float(len(s.due)), "ratio", "orders"),
-    "packed": ("share of today’s open orders packed", lambda s: 100 * (len(s.due) - len(s.notPacked)) / len(s.due) if s.due else 100.0, "diff", "%"),
-    "ontime": ("share of today’s orders on time", _ontime_share, "diff", "%"),
-    "dock": ("deliveries at the dock", lambda s: float(len(s.dock)), "diff", "deliveries"),
-    "inusual": ("share of today’s receipts within their usual time", _within_usual, "diff", "%"),
-    "issues": ("open data issues", _issues, "diff", "records"),
-    "lines": ("inbound + outbound lines today", _lines_today, "diff", "lines"),
+    "handed": (M("proj.m.handed", "orders handed over today"), lambda s: float(((get_dataset().o_hand > s.day * 1440) & (get_dataset().o_hand <= s.t)).sum()), "diff", "orders"),
+    "past": (M("proj.m.past", "open orders past their planned day"), lambda s: float(len(s.past)), "diff", "orders"),
+    "due": (M("proj.m.due", "orders planned for today still open"), lambda s: float(len(s.due)), "ratio", "orders"),
+    "packed": (M("proj.m.packed", "share of today’s open orders packed"), lambda s: 100 * (len(s.due) - len(s.notPacked)) / len(s.due) if s.due else 100.0, "diff", "%"),
+    "ontime": (M("proj.m.ontime", "share of today’s orders on time"), _ontime_share, "diff", "%"),
+    "dock": (M("proj.m.dock", "deliveries at the dock"), lambda s: float(len(s.dock)), "diff", "deliveries"),
+    "inusual": (M("proj.m.inusual", "share of today’s receipts within their usual time"), _within_usual, "diff", "%"),
+    "issues": (M("proj.m.issues", "open data issues"), _issues, "diff", "records"),
+    "lines": (M("proj.m.lines", "inbound + outbound lines today"), _lines_today, "diff", "lines"),
 }
 
 
@@ -110,7 +111,8 @@ def _fmt(key: str, v: float | None) -> str:
 
 
 def _at(day: int, T: int) -> str:
-    return "midnight" if T == (day + 1) * 1440 else hhmm(T) if T // 1440 == day else f"{day_n(T // 1440)} {hhmm(T)}"
+    return (M("proj.midnight", "midnight") if T == (day + 1) * 1440 else hhmm(T) if T // 1440 == day
+            else M("proj.dayAt", f"{day_n(T // 1440)} {hhmm(T)}", d=DayS(T // 1440), at=Hm(T)))
 
 
 @lru_cache(maxsize=400_000)
@@ -123,20 +125,21 @@ def _forecast(key: str, t: int, T: int, only_before: bool, excl: tuple = ()) -> 
     at = _at(day, T)
     if T > (day + 1) * 1440:                     # within the day only: one week gives no evidence for other days
         return {"key": key, "t": t, "T": T, "done": False, "value": None, "low": None, "high": None, "days": [], "now": now,
-                "usual": None, "at": at, "method": "Projections stop at midnight: one week of data gives no evidence for other days."}
+                "usual": None, "at": at, "method": M("proj.stopMidnight", "Projections stop at midnight: one week of data gives no evidence for other days.")}
     if T <= t:                                   # the target time has passed: the result, not a projection
         return {"key": key, "t": t, "T": T, "done": True, "value": now, "low": now, "high": now, "days": [], "now": now,
-                "usual": None, "at": at, "method": f"Result at {at}."}
+                "usual": None, "at": at, "method": M("proj.resultAt", f"Result at {at}.", at=at)}
     days = [d for d in history_days(day, only_before, excl) if d * 1440 + off_T <= T1]
     pairs = [(value_at(key, d * 1440 + off_t), value_at(key, d * 1440 + off_T)) for d in days]
     pairs = [(a, b) for a, b in pairs if a is not None and b is not None]
     used = [d for d, (a, b) in zip(days, [(value_at(key, d * 1440 + off_t), value_at(key, d * 1440 + off_T)) for d in days]) if a is not None and b is not None]
     if now is None or not pairs:
         return {"key": key, "t": t, "T": T, "done": False, "value": None, "low": None, "high": None, "days": [], "now": now,
-                "usual": None, "at": at, "method": "No other day to compare with yet, so there is no projection."}
+                "usual": None, "at": at, "method": M("proj.noOther", "No other day to compare with yet, so there is no projection.")}
     ua, ub = sum(a for a, _ in pairs) / len(pairs), sum(b for _, b in pairs) / len(pairs)
     kind = "weekend day" if day in WEEKEND else "weekday"
-    n_txt = f"{len(pairs)} other {kind}{'s' if len(pairs) != 1 else ''}"
+    n_txt = M("proj.otherWeekend" if day in WEEKEND else "proj.otherWeekday", f"{len(pairs)} other {kind}{'s' if len(pairs) != 1 else ''}",
+              count=len(pairs), n=len(pairs))
     if key == "past":                             # UX fix 14g: a backlog model instead of scaling
         per, how = _backlog(t, T, used, only_before, excl, now)
         value = sum(per) / len(per)
@@ -145,18 +148,21 @@ def _forecast(key: str, t: int, T: int, only_before: bool, excl: tuple = ()) -> 
     if mode == "ratio" and ua > 0:
         k = now / ua
         per = [b * k for _, b in pairs]
-        how = (f"Usual {lab} at {at} on {n_txt} ({_fmt(key, ub)}), scaled by how today is running so far "
-               f"({_fmt(key, now)} now against a usual {_fmt(key, ua)} at this hour).")
+        how = M("proj.ratio", f"Usual {lab} at {at} on {n_txt} ({_fmt(key, ub)}), scaled by how today is running so far "
+                f"({_fmt(key, now)} now against a usual {_fmt(key, ua)} at this hour).",
+                lab=lab, at=at, days=n_txt, ub=_fmt(key, ub), now=_fmt(key, now), ua=_fmt(key, ua))
     else:
         per = [now + (b - a) for a, b in pairs]
-        how = (f"Today so far ({_fmt(key, now)}) plus the usual change in {lab} from this hour to {at} "
-               f"on {n_txt} ({'+' if ub - ua >= 0 else '−'}{_fmt(key, abs(ub - ua))}).")
+        how = M("proj.diff", f"Today so far ({_fmt(key, now)}) plus the usual change in {lab} from this hour to {at} "
+                f"on {n_txt} ({'+' if ub - ua >= 0 else '−'}{_fmt(key, abs(ub - ua))}).",
+                now=_fmt(key, now), lab=lab, at=at, days=n_txt, d=('+' if ub - ua >= 0 else '−') + _fmt(key, abs(ub - ua)))
     hi_cap = 100.0 if unit == "%" else math.inf
     per = [max(0.0, min(hi_cap, p)) for p in per]
     value = sum(per) / len(per)
     low, high = min(_pct(per, 10), value), max(_pct(per, 90), value)
     return {"key": key, "t": t, "T": T, "done": False, "value": value, "low": low, "high": high, "days": used, "now": now,
-            "usual": ub, "usualNow": ua, "at": at, "method": how + " Range: 10th to 90th percentile of those days."}
+            "usual": ub, "usualNow": ua, "at": at, "method": M("proj.join2", how + " Range: 10th to 90th percentile of those days.",
+                                                                a=how, b=M("proj.range10", " Range: 10th to 90th percentile of those days."))}
 
 
 # ---------------------------------------------------------------- backlog model for "past planned day" (UX fix 14g)
@@ -186,9 +192,11 @@ def _backlog(t: int, T: int, days: list[int], only_before: bool, excl: tuple, no
             n_lookup += 1 if lk else 0
     per = [max(0.0, now * (1 - c) + joins) for c in clear] or [now + joins]
     c_avg = sum(clear) / len(clear) if clear else 0.0
-    how = (f"Backlog: {_fmt('past', now)} overdue now, of which usually {round(100 * c_avg)}% clear by {_at(day, T)} on the other days"
-           + (f", plus today’s open orders weighted by how often similar orders were late (about {_fmt('past', joins)} join at midnight)"
-              if T >= (day + 1) * 1440 else "") + ".")
+    mid = T >= (day + 1) * 1440
+    how = M("proj.backlogMid" if mid else "proj.backlog",
+            f"Backlog: {_fmt('past', now)} overdue now, of which usually {round(100 * c_avg)}% clear by {_at(day, T)} on the other days"
+            + (f", plus today’s open orders weighted by how often similar orders were late (about {_fmt('past', joins)} join at midnight)"
+               if mid else "") + ".", now=_fmt('past', now), pct=round(100 * c_avg), at=_at(day, T), joins=_fmt('past', joins))
     return per, how
 
 
@@ -258,12 +266,22 @@ def coverage(key: str, off_t: int, off_T: int, excl: tuple = ()) -> float | None
 def _words(key: str, m: str, raw: dict, ch: dict) -> str:
     lab = MEASURES[key][0]
     if m == "proj":
-        return raw["method"].replace(" Range: 10th to 90th percentile of those days.", "")
-    tail = " On past days this was the most accurate guess at this hour" + (
-        f" (off by about {_fmt(key, ch['mae'][m])} on average, against {_fmt(key, ch['mae']['proj'])} for the scaled projection)." if ch["mae"] else ".")
+        mt = raw["method"]
+        return mt.params["a"] if isinstance(mt, Msg) and mt.key == "proj.join2" else mt
+    tail = M("proj.tailMae" if ch["mae"] else "proj.tail", " On past days this was the most accurate guess at this hour" + (
+        f" (off by about {_fmt(key, ch['mae'][m])} on average, against {_fmt(key, ch['mae']['proj'])} for the scaled projection)." if ch["mae"] else "."),
+        e=_fmt(key, ch["mae"][m]) if ch["mae"] else "", ep=_fmt(key, ch["mae"]["proj"]) if ch["mae"] else "")
     if m == "usual":
-        return f"The usual {lab} at {raw['at']} on the other days ({_fmt(key, raw['usual'])})." + tail
-    return (f"Stays as now ({_fmt(key, raw['now'])})" + (" unless records are labelled" if key == "issues" else "") + "." + tail)
+        a = M("proj.usual", f"The usual {lab} at {raw['at']} on the other days ({_fmt(key, raw['usual'])}).", lab=lab, at=raw["at"], v=_fmt(key, raw["usual"]))
+        return M("proj.join2", a + tail, a=a, b=tail)
+    a = M("proj.staysIssues" if key == "issues" else "proj.stays",
+          f"Stays as now ({_fmt(key, raw['now'])})" + (" unless records are labelled" if key == "issues" else "") + ".", v=_fmt(key, raw["now"]))
+    return M("proj.join2", a + tail, a=a, b=tail)
+
+
+def _method3(a, b, c):
+    """A method sentence in up to three parts (method, range, low confidence), kept as one message (UX fix 16b)."""
+    return M("proj.join3", a + b + c, a=a, b=b, c=c)
 
 
 def forecast(key: str, t: int, T: int, only_before: bool = False) -> dict:
@@ -284,14 +302,15 @@ def forecast(key: str, t: int, T: int, only_before: bool = False) -> dict:
     cap = 100.0 if MEASURES[key][3] == "%" else math.inf
     if hw is None:                                   # nothing scored yet: the spread of the other days
         lo, hi = raw["low"] - raw["value"] + v, raw["high"] - raw["value"] + v
-        rng = " Range: 10th to 90th percentile of the other days."
+        rng = M("proj.range10other", " Range: 10th to 90th percentile of the other days.")
     else:
         lo, hi = v - hw, v + hw
-        rng = f" Range: ± {_fmt(key, hw)}, the error that 8 in 10 past guesses like this at this hour stayed within."
+        rng = M("proj.rangeHw", f" Range: ± {_fmt(key, hw)}, the error that 8 in 10 past guesses like this at this hour stayed within.", v=_fmt(key, hw))
     low_conf = cov is not None and cov < LOW_CONF
     raw.update(value=v, low=max(0.0, min(lo, v)), high=min(cap, max(hi, v)), chosen=m, scores=ch["mae"], coverage=cov, lowConf=low_conf,
-               method=_words(key, m, raw, ch) + rng
-               + (f" Low confidence: on past days the actual landed inside a range like this only {round(100 * cov)}% of the time." if low_conf else ""))
+               method=_method3(_words(key, m, raw, ch), rng,
+                               M("proj.lowConf", f" Low confidence: on past days the actual landed inside a range like this only {round(100 * cov)}% of the time.",
+                                 pct=round(100 * cov)) if low_conf else ""))
     return raw
 
 
@@ -302,15 +321,17 @@ def text(f: dict) -> str:
         return "–"
     if f.get("done"):
         return _fmt(k, f["value"])
-    return f"about {_fmt(k, f['value'])} ({_fmt(k, f['low'])}–{_fmt(k, f['high'])})" + (" · low confidence" if f.get("lowConf") else "")
+    return M("proj.aboutLow" if f.get("lowConf") else "proj.about",
+             f"about {_fmt(k, f['value'])} ({_fmt(k, f['low'])}–{_fmt(k, f['high'])})" + (" · low confidence" if f.get("lowConf") else ""),
+             v=_fmt(k, f["value"]), lo=_fmt(k, f["low"]), hi=_fmt(k, f["high"]))
 
 
 def shown(f: dict, label: str) -> dict:
     """The one way a projection is shown (UX fix 14b): 'Projected <label>', the range, and the method on hover.
     Once the target time has passed it is the result instead."""
     if f.get("done"):
-        return {"label": f"Result: {label}", "text": text(f), "method": f["method"], "done": True}
-    return {"label": f"Projected {label}", "text": text(f), "method": f["method"], "done": False,
+        return {"label": M("proj.resultLab", f"Result: {label}", label=label), "text": text(f), "method": f["method"], "done": True}
+    return {"label": M("proj.projLab", f"Projected {label}", label=label), "text": text(f), "method": f["method"], "done": False,
             "lowConf": bool(f.get("lowConf"))}
 
 
@@ -352,24 +373,27 @@ def likely_late(i: int, t: int, excl: tuple = ()) -> dict | None:
         return None
     pct = 100 * late / n
     kind = "weekend days" if day in WEEKEND else "weekdays"
-    why = (f"{late} of {n} similar orders were late on the other {kind}: same forwarder ({D.fwds[D.o_fwd[i]]}), "
-           f"created {'before' if early else 'after'} 12:00, {'packed' if packed else 'not packed'} by {hhmm(t)}, "
-           f"due on their own day. Late = released after the planned day.")
-    return {"pct": pct, "n": n, "late": late, "text": f"{to_fixed(pct, 0)}% · {n} similar", "why": why}
+    why = M("proj.likely", f"{late} of {n} similar orders were late on the other {kind}: same forwarder ({D.fwds[D.o_fwd[i]]}), "
+            f"created {'before' if early else 'after'} 12:00, {'packed' if packed else 'not packed'} by {hhmm(t)}, "
+            f"due on their own day. Late = released after the planned day.",
+            late=late, n=n, kind=M("proj.weekendDays" if day in WEEKEND else "proj.weekdays", kind), fwd=D.fwds[D.o_fwd[i]],
+            ba=M("proj.before" if early else "proj.after", "before" if early else "after"),
+            pk=M("proj.packed" if packed else "proj.notPacked", "packed" if packed else "not packed"), at=Hm(t))
+    return {"pct": pct, "n": n, "late": late, "text": M("proj.similar", f"{to_fixed(pct, 0)}% · {n} similar", pct=Fix(pct, 0), n=n), "why": why}
 
 
 # ---------------------------------------------------------------- how good are our projections? (UX fix 14d)
 # The projections the screens make: measure, target time of day (minutes; 1440 = midnight), where it is shown
 TARGETS = [
-    ("handed", 18 * 60, "Outbound Dashboard: handed over by 18:00"),
-    ("due", 18 * 60, "Outbound: orders still open at the 18:00 cut-off (OUT-03 card)"),
-    ("ontime", 1440, "Outbound and manager: on time by midnight"),
-    ("past", 1440, "Projection mode and timeline: past planned day at midnight"),
-    ("packed", 12 * 60, "Planner: packed at the 12:00 check"),
-    ("dock", 18 * 60, "Inbound Dashboard: at the dock at 18:00"),
-    ("inusual", 18 * 60, "Inbound goal: within usual time by 18:00"),
-    ("issues", 18 * 60, "Data owner: open data issues at 18:00"),
-    ("lines", 1440, "Manager: lines today (People needed)"),
+    ("handed", 18 * 60, M("proj.pq.handed18", "Outbound Dashboard: handed over by 18:00")),
+    ("due", 18 * 60, M("proj.pq.open18", "Outbound: orders still open at the 18:00 cut-off (OUT-03 card)")),
+    ("ontime", 1440, M("proj.pq.ontimeMid", "Outbound and manager: on time by midnight")),
+    ("past", 1440, M("proj.pq.pastMid", "Projection mode and timeline: past planned day at midnight")),
+    ("packed", 12 * 60, M("proj.pq.packed12", "Planner: packed at the 12:00 check")),
+    ("dock", 18 * 60, M("proj.pq.dock18", "Inbound Dashboard: at the dock at 18:00")),
+    ("inusual", 18 * 60, M("proj.pq.inusual18", "Inbound goal: within usual time by 18:00")),
+    ("issues", 18 * 60, M("proj.pq.issues18", "Data owner: open data issues at 18:00")),
+    ("lines", 1440, M("proj.pq.lines", "Manager: lines today (People needed)")),
 ]
 ORIGINS = (9 * 60, 12 * 60, 15 * 60)
 

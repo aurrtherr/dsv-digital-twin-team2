@@ -8,6 +8,7 @@ from collections import Counter
 
 import numpy as np
 
+from ..i18n import Day, DayS, Fix, Hm, M, mday, mdayn, mwhen, When
 from ..dataset import NULL
 from ..engine import Ctx, DQ_WAIT, Snap, snapshot, WEEK
 from ..fmt import day_label, day_n, fmt, hrs, js_num, js_round, pct, to_fixed, when
@@ -15,8 +16,8 @@ from .common import bars_spec, order_table, ratio_text
 
 
 # I4: stage timing for exactly linked Milkrun cartons (review notebook §3.1)
-STAGES = [["Dock → receipt", "c_dock", "c_gr"], ["Receipt → order", "c_gr", "c_created"],
-          ["Order → handover", "c_created", "c_hand"], ["Dock → handover", "c_dock", "c_hand"]]
+STAGES = [[M("trends.b.st.dockRcpt", "Dock → receipt"), "c_dock", "c_gr"], [M("trends.b.st.rcptOrder", "Receipt → order"), "c_gr", "c_created"],
+          [M("trends.b.st.orderHand", "Order → handover"), "c_created", "c_hand"], [M("trends.b.st.dockHand", "Dock → handover"), "c_dock", "c_hand"]]
 
 
 def stage_timing(D, t: int) -> list[dict]:
@@ -52,9 +53,9 @@ def stage_view(D, t: int) -> dict:
              "tips": ["median " + h(x["median"]), "P90 " + h(x["p90"])]}
             for x in st if x["p90"] is not None]
     return {
-        "at": when(t), "n": fmt(st[0]["cartons"]),
-        "chart": bars_spec(rows, "Median and P90 hours by stage", top, [g for g in range(0, int(top) + 1, step)], lambda g: f"{g} h",
-                           names=["Median", "P90 (9 in 10 done within)"]),
+        "at": mwhen(t), "n": fmt(st[0]["cartons"]),
+        "chart": bars_spec(rows, M("trends.b.st.chart", "Median and P90 hours by stage"), top, [g for g in range(0, int(top) + 1, step)], lambda g: f"{g} h",
+                           names=[M("trends.st.median", "Median"), M("trends.b.st.p90", "P90 (9 in 10 done within)")]),
         "rows": [{"lab": x["lab"], "done": fmt(x["done"]), "median": h(x["median"]), "p90": h(x["p90"]),
                   "doneOver": fmt(x["doneOver"]) if x["p90"] is not None else "–",
                   "open": fmt(x["open"]) if x["canWait"] else "n/a",
@@ -73,12 +74,12 @@ FIRST, LAST = 16, 23                 # 17–24 Aug
 WEEKEND = {21, 22}                    # Sat 22, Sun 23
 STAFF = 20
 LATE_DEFS = {   # I6: an order planned for day d is late when released strictly after this minute (A = the rules' definition)
-    "A": ("A · released on a later day than planned", lambda d: (d + 1) * 1440 - 1),
-    "B": ("B · released 2 or more days after the planned day", lambda d: (d + 2) * 1440 - 1),
-    "C": ("C · released after 18:00 on the planned day or later", lambda d: d * 1440 + 18 * 60),
-    "D": ("D · released after 12:00 on the day after the planned day", lambda d: (d + 1) * 1440 + 12 * 60),
+    "A": (M("trends.b.late.A", "A · released on a later day than planned"), lambda d: (d + 1) * 1440 - 1),
+    "B": (M("trends.b.late.B", "B · released 2 or more days after the planned day"), lambda d: (d + 2) * 1440 - 1),
+    "C": (M("trends.b.late.C", "C · released after 18:00 on the planned day or later"), lambda d: d * 1440 + 18 * 60),
+    "D": (M("trends.b.late.D", "D · released after 12:00 on the day after the planned day"), lambda d: (d + 1) * 1440 + 12 * 60),
 }   # over all planned orders: A 23.4%, B 5.6%, C 56.8%, D 20.0% (as in docs/analysis, Block 14d)
-FLOWS = {"all": "All flows", "milk": "Milkrun", "normal": "Normal", "other": "Other (RMA, AIFTA, stock transfer, scrap)"}
+FLOWS = {"all": M("trends.b.flow.all", "All flows"), "milk": M("trends.b.flow.milk", "Milkrun"), "normal": M("trends.b.flow.normal", "Normal"), "other": M("trends.b.flow.other", "Other (RMA, AIFTA, stock transfer, scrap)")}
 _ZONE_LINES: dict = {}
 
 
@@ -182,7 +183,7 @@ def _mini(vals: list[tuple[str, float, str, bool]], ref: float | None = None, un
 def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
     D, cfg, t, day = ctx.D, ctx.cfg, snap.t, snap.day
     f = parse_filters(p, day)
-    days, dn = f["days"], (lambda d: day_n(d))
+    days, dn = f["days"], (lambda d: mdayn(d))
     part = lambda d: d >= day                                   # today so far
     can = ctx.role in ("mgr", "plan") and ctx.can_act()
     om = order_mask(D, f)
@@ -202,9 +203,9 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
         if not partial and not small and v is not None:
             done_days.append((d, v, n, lt))
         # a partial day shows no bar: only the orders already handed over are known, which would read as near 100%
-        rows_a.append({"label": dn(d), "sub": ("partial" if partial else f"{fmt(n)} orders"), "vals": [0 if partial else (v or 0)],
+        rows_a.append({"label": dn(d), "sub": ("partial" if partial else M("trends.b.nOrders", f"{fmt(n)} orders", n=n)), "vals": [0 if partial else (v or 0)],
                        "faint": partial or small, "colors": ["var(--ok)" if (v or 0) >= tgt else "var(--late)"],
-                       "valLabels": ["so far" if partial else f"{to_fixed(v, 1)}%" if v is not None else "–"], "pick": f"dl|{d}",
+                       "valLabels": [M("outbound.b.soFar", "so far") if partial else f"{to_fixed(v, 1)}%" if v is not None else "–"], "pick": f"dl|{d}",
                        **({"cmp": [None]} if partial else {}),   # a partial day is not compared with the target
                        "tips": [(f"{to_fixed(v, 1)}% on time, " if v is not None else "") + f"{fmt(lt)} late of {fmt(n)} orders"
                                 + (f" · {fmt(unk)} not known yet (partial)" if partial else "") + (" · under 100 orders" if small else "")]})
@@ -215,7 +216,7 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
     all_late = sum(r[1] for r in fl.values())
     if done_days:
         lo = min(done_days, key=lambda x: x[1])
-        ans_a = (f"On time {len(met)} of {len(done_days)} weekday{'s' if len(done_days) != 1 else ''}; {day_n(lo[0])} "
+        ans_a = (f"On time {len(met)} of {len(done_days)} weekday{'s' if len(done_days) != 1 else ''}; {mdayn(lo[0])} "
                  f"{'lowest at ' if len(done_days) > 1 else 'at '}{to_fixed(lo[1], 1)}% (target {js_num(tgt)}%)")
     else:
         ans_a = "No complete day in this range yet"
@@ -231,13 +232,13 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
                                   "flag": pk == "fw" and 100 * r[1] / r[0] >= cfg["fwdLate"]}
     past = [i for i in snap.past if om[i] and int(D.o_planned[i]) in days]
     from .outbound import overdue_matrix
-    sec_a = {"q": "Are we shipping on time?", "answer": ans_a,
-             "chart": bars_spec(rows_a, f"On-time share by planned day ({defl})", 110, [0, 25, 50, 75, 100], lambda g: f"{g}%", tgt,
-                                f"Target {js_num(tgt)}% on time (Settings)", names=["On time"], ref_name="the target", pct=True),
+    sec_a = {"q": M("trends.b.q.a", "Are we shipping on time?"), "answer": ans_a,
+             "chart": bars_spec(rows_a, M("trends.b.a.chart", f"On-time share by planned day ({defl})", defl=defl), 110, [0, 25, 50, 75, 100], lambda g: f"{g}%", tgt,
+                                M("trends.b.a.target", f"Target {js_num(tgt)}% on time (Settings)", tgt=tgt), names=[M("rules.kpi.ontime", "On time")], ref_name=M("trends.b.theTarget", "the target"), pct=True),
              "fwd": [lr(k, r, D.fwds, "fw") for k, r in fwd_rows], "ctry": [lr(k, r, D.countries, "ct") for k, r in ctry_rows],
-             "fwdNote": f"Forwarders with {js_num(cfg['fwdMin'])}+ orders planned in the range and handed over by {when(t)}. "
-                        f"Flagged = {js_num(cfg['fwdLate'])}%+ late (MGR-02). A ranking, not a cause.",
-             "matrix": overdue_matrix(D, past, None), "matrixAt": when(t)}
+             "fwdNote": M("trends.b.a.fwdNote", f"Forwarders with {js_num(cfg['fwdMin'])}+ orders planned in the range and handed over by {mwhen(t)}. "
+                        f"Flagged = {js_num(cfg['fwdLate'])}%+ late (MGR-02). A ranking, not a cause.", min=cfg['fwdMin'], t=When(t), late=cfg['fwdLate']),
+             "matrix": overdue_matrix(D, past, None), "matrixAt": mwhen(t)}
 
     # ---- b. Is inbound keeping up?
     am = _flow_a(D, f["flow"]) & D.a_has_gr & (D.a_gr <= t) & np.isin(D.a_gr // 1440, days)
@@ -252,9 +253,9 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
         r = med / us if us else 0
         if r > 1.02:
             over_t.append((ty, r))
-        rows_w.append({"label": ty.replace("Milkrun to ABC", "Milkrun"), "sub": f"{len(w)} ASNs", "vals": [r], "pick": f"ty|{k}",
+        rows_w.append({"label": ty.replace("Milkrun to ABC", "Milkrun"), "sub": M("trends.b.nAsns", f"{len(w)} ASNs", n=len(w)), "vals": [r], "pick": f"ty|{k}",
                        "colors": ["var(--due)" if r > 1.02 else "var(--bar)"], "valLabels": [f"{ratio_text(r)}×"],
-                       "tips": [f"median {to_fixed(med, 1)} h against a usual {js_num(us)} h ({ratio_text(r)}× usual)"]})
+                       "tips": [M("trends.b.b.waitTip", f"median {to_fixed(med, 1)} h against a usual {js_num(us)} h ({ratio_text(r)}× usual)", med=Fix(med, 1), us=us, r=ratio_text(r))]})
     zl = zone_lines(D)
     rows_r, rows_z, zone_hi = [], [], []
     tot_z = {z: 0 for z in D.zones}
@@ -262,7 +263,7 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
         md = am & (D.a_gr // 1440 == d)
         n_asn, n_ln = int(md.sum()), int(D.a_line_n[md].sum())
         rows_r.append({"label": dn(d), "sub": "partial" if part(d) else "", "vals": [n_asn], "faint": part(d), "pick": f"rc|{d}",
-                       "colors": ["var(--bar)"], "valLabels": [fmt(n_asn)], "tips": [f"{fmt(n_asn)} ASNs received, {fmt(n_ln)} lines"]})
+                       "colors": ["var(--bar)"], "valLabels": [fmt(n_asn)], "tips": [M("trends.b.b.rcTip", f"{fmt(n_asn)} ASNs received, {fmt(n_ln)} lines", asn=n_asn, ln=n_ln)]})
         k_seq = int(D.a_line_seq[md].sum())
         for z in D.zones:
             tot_z[z] += int(zl[z][md].sum())
@@ -270,26 +271,26 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
         hi = n_ln >= 100 and sh > cfg["zone"] and not part(d)
         if hi:
             zone_hi.append((d, sh, k_seq, n_ln))
-        rows_z.append({"label": dn(d), "sub": "partial" if part(d) else f"{fmt(n_ln)} lines", "vals": [sh], "faint": part(d) or n_ln < 100,
+        rows_z.append({"label": dn(d), "sub": "partial" if part(d) else M("trends.b.nLines", f"{fmt(n_ln)} lines", ln=n_ln), "vals": [sh], "faint": part(d) or n_ln < 100,
                        **({"cmp": [None]} if part(d) else {}),
                        "colors": ["var(--due)" if hi else "var(--bar)"], "valLabels": [f"{to_fixed(sh, 0)}%"], "pick": f"zn|{d}",
-                       "tips": [f"{to_fixed(sh, 1)}% of {fmt(n_ln)} received lines went to SEQ / HBS ({fmt(k_seq)})"]})
+                       "tips": [M("trends.b.b.znTip", f"{to_fixed(sh, 1)}% of {fmt(n_ln)} received lines went to SEQ / HBS ({fmt(k_seq)})", sh=Fix(sh, 1), ln=n_ln, k=k_seq)]})
     zsum = sum(tot_z.values()) or 1
     mix = ", ".join(f"{'blank' if z == '?' else z} {to_fixed(100 * tot_z[z] / zsum, 0)}%" for z in ["AS", "SEQ", "HBS", "?"] if z in tot_z)
     zdays = [x for x in rows_z if not x["faint"]]
     ans_b = (f"Dock waits within usual for {len(rows_w) - len(over_t)} of {len(rows_w)} delivery types"
              + (f"; {over_t[0][0]} at {ratio_text(max(over_t, key=lambda x: x[1])[1])}× usual" if over_t else "")
              + f". SEQ / HBS share above the {js_num(cfg['zone'])}% limit on {len(zone_hi)} of {len(zdays)} days"
-             + (f" ({day_n(max(zone_hi, key=lambda x: x[1])[0])}: {to_fixed(max(zone_hi, key=lambda x: x[1])[1], 0)}%)" if zone_hi else "") + ".")
-    sec_b = {"q": "Is inbound keeping up?", "answer": ans_b,
-             "waits": bars_spec(rows_w, "Median dock-to-receipt time against usual, by delivery type", max([r["vals"][0] for r in rows_w] + [1.5]) * 1.15,
-                                [0, 0.5, 1, 1.5, 2], lambda g: f"{g}×", 1, "Usual for the type (1×)",
-                                names=["Median wait ÷ usual"], ref_name="usual", vf=lambda v: f"{to_fixed(v, 2)}×"),
-             "receipts": bars_spec(rows_r, "ASNs received per day", max([r["vals"][0] for r in rows_r] + [10]) * 1.15,
-                                   _grid(max([r["vals"][0] for r in rows_r] + [10])), fmt, names=["ASNs received"]),
-             "zones": bars_spec(rows_z, "Share of received lines going to SEQ / HBS zones", 100, [0, 25, 50, 75, 100], lambda g: f"{g}%",
-                                cfg["zone"], f"MGR-03 limit {js_num(cfg['zone'])}%", names=["SEQ / HBS share"], ref_name="the limit", pct=True),
-             "mix": f"Received lines in the range by zone: {mix}."}
+             + (f" ({mdayn(max(zone_hi, key=lambda x: x[1])[0])}: {to_fixed(max(zone_hi, key=lambda x: x[1])[1], 0)}%)" if zone_hi else "") + ".")
+    sec_b = {"q": M("trends.b.q.b", "Is inbound keeping up?"), "answer": ans_b,
+             "waits": bars_spec(rows_w, M("trends.b.b.waitsChart", "Median dock-to-receipt time against usual, by delivery type"), max([r["vals"][0] for r in rows_w] + [1.5]) * 1.15,
+                                [0, 0.5, 1, 1.5, 2], lambda g: f"{g}×", 1, M("trends.b.b.usualType", "Usual for the type (1×)"),
+                                names=[M("trends.b.b.ratio", "Median wait ÷ usual")], ref_name="usual", vf=lambda v: f"{to_fixed(v, 2)}×"),
+             "receipts": bars_spec(rows_r, M("trends.b.b.rcChart", "ASNs received per day"), max([r["vals"][0] for r in rows_r] + [10]) * 1.15,
+                                   _grid(max([r["vals"][0] for r in rows_r] + [10])), fmt, names=[M("trends.b.b.rcName", "ASNs received")]),
+             "zones": bars_spec(rows_z, M("trends.b.b.znChart", "Share of received lines going to SEQ / HBS zones"), 100, [0, 25, 50, 75, 100], lambda g: f"{g}%",
+                                cfg["zone"], M("trends.b.b.znLimit", f"MGR-03 limit {js_num(cfg['zone'])}%", z=cfg['zone']), names=[M("trends.b.b.znName", "SEQ / HBS share")], ref_name=M("trends.b.theLimit", "the limit"), pct=True),
+             "mix": M("trends.b.b.mix", f"Received lines in the range by zone: {mix}.", mix=mix)}
 
     # ---- c. Is the workload above what 20 people can handle?
     av = week_average(D, f)
@@ -303,28 +304,28 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
         hi = not part(d) and v > lim
         if hi:
             over_c.append((d, r))
-        rows_c.append({"label": dn(d), "sub": "partial" if part(d) else f"≈ {need} people", "vals": [v], "faint": part(d), "pick": f"wl|{d}",
+        rows_c.append({"label": dn(d), "sub": "partial" if part(d) else M("trends.b.c.people", f"≈ {need} people", need=need), "vals": [v], "faint": part(d), "pick": f"wl|{d}",
                        **({"cmp": [None]} if part(d) else {}),
                        "colors": ["var(--due)" if hi else "var(--bar)"], "valLabels": [f"{ratio_text(r)}×"], "day": d,
-                       "tips": [f"{fmt(v)} lines ({fmt(i_n)} in + {fmt(o_n)} out), {ratio_text(r)}× the weekday average, ≈ {need} people for {STAFF}"
+                       "tips": [M("trends.b.c.tip", f"{fmt(v)} lines ({fmt(i_n)} in + {fmt(o_n)} out), {ratio_text(r)}× the weekday average, ≈ {need} people for {STAFF}", v=v, i=i_n, o=o_n, r=ratio_text(r), need=need, staff=STAFF)
                                 + (" · partial" if part(d) else "")]})
     full = [(x["day"], x["vals"][0]) for x in rows_c if not x["faint"]]
     busy = max(full, key=lambda x: x[1]) if full else None
     ans_c = (f"Above the {js_num(cfg['load'])}× limit on {len(over_c)} of {len(full)} days"
-             + (f"; busiest {day_n(busy[0])} at {ratio_text(busy[1] / av)}× the weekday average (≈ {math.ceil(busy[1] / (av / STAFF) - 1e-9)} people for {STAFF})" if busy and av else "")
+             + (f"; busiest {mdayn(busy[0])} at {ratio_text(busy[1] / av)}× the weekday average (≈ {math.ceil(busy[1] / (av / STAFF) - 1e-9)} people for {STAFF})" if busy and av else "")
              + ".")
-    sec_c = {"q": f"Is the workload above what {STAFF} people can handle?", "answer": ans_c,
-             "chart": bars_spec(rows_c, "Inbound + outbound lines per day", max([x["vals"][0] for x in rows_c] + [lim]) * 1.15,
+    sec_c = {"q": M("trends.b.q.c", f"Is the workload above what {STAFF} people can handle?", staff=STAFF), "answer": ans_c,
+             "chart": bars_spec(rows_c, M("trends.b.c.chart", "Inbound + outbound lines per day"), max([x["vals"][0] for x in rows_c] + [lim]) * 1.15,
                                 _grid(max([x["vals"][0] for x in rows_c] + [lim])), fmt, lim,
-                                f"MGR-04 limit: {js_num(cfg['load'])}× the weekday average ({fmt(js_round(av))} lines)",
-                                names=["Inbound + outbound lines"], ref_name="the limit"),
-             "busy": day_n(busy[0]) if busy else None,
-             "basis": f"Weekday average {fmt(js_round(av))} lines a day = {STAFF} people, so one person ≈ {fmt(js_round(av / STAFF))} lines (the What-if basis)."}
+                                M("trends.b.c.limit", f"MGR-04 limit: {js_num(cfg['load'])}× the weekday average ({fmt(js_round(av))} lines)", x=cfg['load'], av=js_round(av)),
+                                names=[M("trends.b.c.name", "Inbound + outbound lines")], ref_name=M("trends.b.theLimit", "the limit")),
+             "busy": mdayn(busy[0]) if busy else None,
+             "basis": M("trends.b.c.basis", f"Weekday average {fmt(js_round(av))} lines a day = {STAFF} people, so one person ≈ {fmt(js_round(av / STAFF))} lines (the What-if basis).", av=js_round(av), staff=STAFF, per=js_round(av / STAFF))}
 
     # ---- d. Can we trust the data?
-    checks = [("DQ-01", "Planned date before order date", "early"), ("DQ-06", "Identical outbound rows", "identical"),
-              ("DQ-07", "Inbound rows with no dock time", "no_dock"), ("DQ-07", "Inbound rows with no putaway zone", "no_zone"),
-              ("DQ-07", "Placeholder carton size", "placeholder"), ("DQ-07", "Carton IDs shared by more than one order", "shared")]
+    checks = [("DQ-01", M("trends.b.dq.planBefore", "Planned date before order date"), "early"), ("DQ-06", M("trends.b.dq.identical", "Identical outbound rows"), "identical"),
+              ("DQ-07", M("trends.b.dq.noDock", "Inbound rows with no dock time"), "no_dock"), ("DQ-07", M("trends.b.dq.noZone", "Inbound rows with no putaway zone"), "no_zone"),
+              ("DQ-07", M("trends.b.dq.placeholder", "Placeholder carton size"), "placeholder"), ("DQ-07", M("trends.b.dq.shared", "Carton IDs shared by more than one order"), "shared")]
     per = {}
     no_plan = ~D.o_has_plan & _flow_o(D, f["flow"]) & (D.o_created <= t)
     for d in days:
@@ -347,22 +348,22 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
     npl = totals.get("DQ-02 · No planned date", 0)
     ans_d = (f"{fmt(n_all)} records flagged in this range" + (f"; the largest check is {big[0].split(' · ')[1].lower()} ({fmt(big[1])})" if big and big[1] else "")
              + f". {fmt(npl)} order{'s have' if npl != 1 else ' has'} no planned date and {'are' if npl != 1 else 'is'} left out of on-time.")
-    sec_d = {"q": "Can we trust the data?", "answer": ans_d,
-             "chart": bars_spec(rows_d, "Records flagged by the data checks, per day", max([x["vals"][0] for x in rows_d] + [10]) * 1.15,
-                                _grid(max([x["vals"][0] for x in rows_d] + [10])), fmt, names=["Records flagged"]),
+    sec_d = {"q": M("trends.b.q.d", "Can we trust the data?"), "answer": ans_d,
+             "chart": bars_spec(rows_d, M("trends.b.d.chart", "Records flagged by the data checks, per day"), max([x["vals"][0] for x in rows_d] + [10]) * 1.15,
+                                _grid(max([x["vals"][0] for x in rows_d] + [10])), fmt, names=[M("trends.b.d.name", "Records flagged")]),
              "table": [{"check": k, "n": fmt(v)} for k, v in sorted(totals.items(), key=lambda kv: -kv[1]) if v]}
 
     cards = insight_cards(ctx, snap, f, done_days, flag, elig, all_late, zone_hi, over_c, av)
     return {
         "purpose": "Look back over the week, find what keeps going wrong and why, and decide what to change.",
         "filters": {"from": f["from"], "to": f["to"], "wk": f["wk"], "flow": f["flow"], "fwd": f["fwd"], "ctry": f["ctry"], "late": f["late"],
-                    "days": [[d, day_label(d), day_n(d)] for d in range(FIRST, LAST + 1)], "today": day,
-                    "shown": (f"{day_n(days[0])} – {day_n(days[-1])}" if days else "no days") + (" · today so far is partial" if days and days[-1] >= day else "")
+                    "days": [[d, mday(d), mdayn(d)] for d in range(FIRST, LAST + 1)], "today": day,
+                    "shown": (f"{mdayn(days[0])} – {mdayn(days[-1])}" if days else M("trends.b.noDays", "no days")) + (" · today so far is partial" if days and days[-1] >= day else "")
                              + (" · later days are hidden until the replay reaches them" if f["to"] > day else ""),
                     "flows": [[k, v] for k, v in FLOWS.items()], "lates": [[k, v[0]] for k, v in LATE_DEFS.items()],
                     "fwds": [[k, D.fwds[k]] for k, _ in sorted(Counter(int(x) for x in D.o_fwd).items(), key=lambda kv: -kv[1])],
                     "ctrys": [[k, D.countries[k]] for k, _ in sorted(Counter(int(x) for x in D.o_country).items(), key=lambda kv: -kv[1])],
-                    "note": "Forwarder and country apply to the outbound parts only."},
+                    "note": M("trends.b.fwdCtryNote", "Forwarder and country apply to the outbound parts only.")},
         "sections": [sec_a, sec_b, sec_c, sec_d], "cards": cards, "canAct": can, "isMgr": ctx.role == "mgr" and ctx.can_act(),
         "drill": drill(ctx, snap, f, str(p.get("trSel") or "")),
         "projQuality": proj_quality(), "stages": stage_view(D, t),
@@ -373,9 +374,9 @@ def proj_quality() -> dict:
     """UX fix 14d / 14i: how good are our projections? Every projection the screens make, made at 09:00, 12:00 and 15:00
     on every day, against what happened, two ways: leave-one-day-out (the app's method) and rolling origin."""
     from ..forecast import MEASURES, backtest
-    NAME = {"proj": "Our projection", "usual": "Usual for this hour", "now": "Same as now"}
+    NAME = {"proj": M("trends.b.pq.ours", "Our projection"), "usual": M("trends.b.pq.usual", "Usual for this hour"), "now": M("trends.b.pq.now", "Same as now")}
     loo, roll = backtest(False), backtest(True)
-    f = lambda k, v: "–" if v is None else (f"{to_fixed(v, 1)} pts" if MEASURES[k][3] == "%" else fmt(js_round(v)))
+    f = lambda k, v: "–" if v is None else (M("trends.b.pts", f"{to_fixed(v, 1)} pts", v=Fix(v, 1)) if MEASURES[k][3] == "%" else fmt(js_round(v)))
     pc = lambda v: "–" if v is None else f"{to_fixed(100 * v, 0)}%"
     at = lambda m: "midnight" if m == 1440 else f"{m // 60:02d}:00"
     cell = lambda r: ({"n": r["n"], "proj": f(r["key"], r["mae"]), "usual": f(r["key"], r["maeUsual"]), "now": f(r["key"], r["maeNow"]),
@@ -428,38 +429,38 @@ def insight_cards(ctx: Ctx, snap: Snap, f: dict, done_days, flag, elig, all_late
     miss = [x for x in done_days if x[1] < tgt]
     if miss:
         w = min(miss, key=lambda x: x[1])
-        out.append({"rule": "MGR-01", "limit": f"Target {js_num(tgt)}% on time", "limitKey": "ontime",
+        out.append({"rule": "MGR-01", "limit": M("trends.b.card.target", f"Target {js_num(tgt)}% on time", tgt=tgt), "limitKey": "ontime",
                     "finding": f"On time missed the {js_num(tgt)}% target on {len(miss)} of {len(done_days)} weekdays{defl}: "
-                               + ", ".join(f"{day_n(d)} {to_fixed(v, 1)}%" for d, v, _, _ in sorted(miss, key=lambda x: x[1])) + ".",
-                    "chart": _mini([(day_n(d).split()[0], v, f"{to_fixed(v, 0)}%", v < tgt) for d, v, _, _ in done_days], tgt, "%"),
-                    "action": {"kind": "task", "lab": "Create task", "title": f"Review pickup windows for the days under {js_num(tgt)}% on time ({day_n(w[0])} lowest)",
+                               + ", ".join(f"{mdayn(d)} {to_fixed(v, 1)}%" for d, v, _, _ in sorted(miss, key=lambda x: x[1])) + ".",
+                    "chart": _mini([(mdayn(d).split()[0], v, f"{to_fixed(v, 0)}%", v < tgt) for d, v, _, _ in done_days], tgt, "%"),
+                    "action": {"kind": "task", "lab": M("dialogs.nt.ok", "Create task"), "title": M("trends.b.card.reviewPickup", f"Review pickup windows for the days under {js_num(tgt)}% on time ({mdayn(w[0])} lowest)", tgt=tgt, d=DayS(w[0])),
                                "assign": ["mgr", "out"]}})
     if flag:
         top = flag[0]
         flate = sum(r[1] for _, r in flag)
         od = Counter(int(D.o_fwd[i]) for i in snap.past)
         n_od = od.get(top[0], 0)
-        out.append({"rule": "MGR-02", "limit": f"{js_num(cfg['fwdLate'])}%+ late, {js_num(cfg['fwdMin'])}+ orders", "limitKey": "fwdLate",
+        out.append({"rule": "MGR-02", "limit": M("trends.b.card.fwdLim", f"{js_num(cfg['fwdLate'])}%+ late, {js_num(cfg['fwdMin'])}+ orders", late=cfg['fwdLate'], min=cfg['fwdMin']), "limitKey": "fwdLate",
                     "finding": f"{len(flag)} of {len(elig)} forwarders hold {to_fixed(pct(flate, all_late), 0)}% of late orders{defl}. "
                                f"Biggest: {D.fwds[top[0]]} ({fmt(top[1][1])} of {fmt(top[1][0])} late"
-                               + (f"; {fmt(n_od)} overdue at {when(t)})." if n_od else ")."),
+                               + (f"; {fmt(n_od)} overdue at {mwhen(t)})." if n_od else ")."),
                     "chart": _mini([(D.fwds[k].replace("FORWARDER ", ""), 100 * r[1] / r[0], f"{to_fixed(pct(r[1], r[0]), 0)}%", True) for k, r in flag[:8]],
                                    cfg["fwdLate"], "%"),
-                    "action": {"kind": "task", "lab": "Create task", "title": f"Set up a weekly review with {D.fwds[top[0]]}", "assign": ["mgr", "transport"]}})
+                    "action": {"kind": "task", "lab": M("dialogs.nt.ok", "Create task"), "title": M("trends.b.card.fwdReview", f"Set up a weekly review with {D.fwds[top[0]]}", fwd=D.fwds[top[0]]), "assign": ["mgr", "transport"]}})
     if zone_hi:
         w = max(zone_hi, key=lambda x: x[1])
-        out.append({"rule": "MGR-03", "limit": f"SEQ / HBS share above {js_num(cfg['zone'])}% of received lines", "limitKey": "zone",
+        out.append({"rule": "MGR-03", "limit": M("trends.b.card.znLim", f"SEQ / HBS share above {js_num(cfg['zone'])}% of received lines", z=cfg['zone']), "limitKey": "zone",
                     "finding": f"SEQ / HBS share was above {js_num(cfg['zone'])}% on {len(zone_hi)} day{'s' if len(zone_hi) != 1 else ''}; "
-                               f"highest {day_n(w[0])} at {to_fixed(w[1], 1)}% ({fmt(w[2])} of {fmt(w[3])} lines).",
-                    "chart": _mini([(day_n(d).split()[0], sh, f"{to_fixed(sh, 0)}%", True) for d, sh, _, _ in zone_hi], cfg["zone"], "%"),
-                    "action": {"kind": "limit", "lab": "Change limit", "title": f"Check SEQ / HBS space after {day_n(w[0])}", "assign": ["mgr", "in"]}})
+                               f"highest {mdayn(w[0])} at {to_fixed(w[1], 1)}% ({fmt(w[2])} of {fmt(w[3])} lines).",
+                    "chart": _mini([(mdayn(d).split()[0], sh, f"{to_fixed(sh, 0)}%", True) for d, sh, _, _ in zone_hi], cfg["zone"], "%"),
+                    "action": {"kind": "limit", "lab": M("trends.b.card.changeLimit", "Change limit"), "title": M("trends.b.card.znCheck", f"Check SEQ / HBS space after {mdayn(w[0])}", d=DayS(w[0])), "assign": ["mgr", "in"]}})
     if over_c:
         w = max(over_c, key=lambda x: x[1])
-        out.append({"rule": "MGR-04", "limit": f"{js_num(cfg['load'])}× the weekday average workload", "limitKey": "load",
+        out.append({"rule": "MGR-04", "limit": M("trends.b.card.loadLim", f"{js_num(cfg['load'])}× the weekday average workload", x=cfg['load']), "limitKey": "load",
                     "finding": f"Workload was above {js_num(cfg['load'])}× the weekday average on {len(over_c)} day{'s' if len(over_c) != 1 else ''}; "
-                               f"highest {day_n(w[0])} at {ratio_text(w[1])}× ({fmt(js_round(w[1] * av))} lines, ≈ {math.ceil(w[1] * STAFF - 1e-9)} people for {STAFF}).",
-                    "chart": _mini([(day_n(d).split()[0], r, f"{ratio_text(r)}×", True) for d, r in over_c], cfg["load"], "×"),
-                    "action": {"kind": "whatif", "lab": "Open What-if", "day": day_n(w[0])}})
+                               f"highest {mdayn(w[0])} at {ratio_text(w[1])}× ({fmt(js_round(w[1] * av))} lines, ≈ {math.ceil(w[1] * STAFF - 1e-9)} people for {STAFF}).",
+                    "chart": _mini([(mdayn(d).split()[0], r, f"{ratio_text(r)}×", True) for d, r in over_c], cfg["load"], "×"),
+                    "action": {"kind": "whatif", "lab": M("trends.b.card.openWhatif", "Open What-if"), "day": mdayn(w[0])}})
     # OUT-04 / OUT-05: groups over the overdue limit at the end of 2 or more days
     om = order_mask(D, f)
     for rid, lim_key, key, names, unit in (("OUT-04", "fwd", D.o_fwd, D.fwds, "forwarder"), ("OUT-05", "ctry", D.o_country, D.countries, "country")):
@@ -476,10 +477,10 @@ def insight_cards(ctx: Ctx, snap: Snap, f: dict, done_days, flag, elig, all_late
             dmax, nmax = max(v, key=lambda x: x[1])
             out.append({"rule": rid, "limit": f"{js_num(lim)}+ overdue orders per {unit}", "limitKey": lim_key,
                         "finding": f"{len(rep)} {unit if len(rep) == 1 else ('countries' if unit == 'country' else 'forwarders')} had {js_num(lim)}+ overdue orders at the end of 2 or more days. "
-                                   f"Most often: {names[k]} on {len(v)} of {len(days)} days (most {fmt(nmax)}, {day_n(dmax)}).",
-                        "chart": _mini([(day_n(d).split()[0], n, fmt(n), True) for d, n in v], lim, ""),
-                        "action": {"kind": "task", "lab": "Create task",
-                                   "title": f"Call {names[k]} about overdue orders that repeat" if rid == "OUT-04" else f"Put {names[k]} first in the plan while overdue orders repeat",
+                                   f"Most often: {names[k]} on {len(v)} of {len(days)} days (most {fmt(nmax)}, {mdayn(dmax)}).",
+                        "chart": _mini([(mdayn(d).split()[0], n, fmt(n), True) for d, n in v], lim, ""),
+                        "action": {"kind": "task", "lab": M("dialogs.nt.ok", "Create task"),
+                                   "title": M("trends.b.card.call", f"Call {names[k]} about overdue orders that repeat", name=names[k]) if rid == "OUT-04" else M("trends.b.card.putFirst", f"Put {names[k]} first in the plan while overdue orders repeat", name=names[k]),
                                    "assign": ["transport"] if rid == "OUT-04" else ["plan"]}})
     return out
 
@@ -497,7 +498,7 @@ def drill(ctx: Ctx, snap: Snap, f: dict, sel: str) -> dict | None:
     om = order_mask(D, f)
     if kind in ("dl", "fw", "ct"):
         if kind == "dl":
-            ds, title = [v], f"Late orders planned {day_label(v)}"
+            ds, title = [v], M("trends.b.dr.late", f"Late orders planned {mday(v)}", v=Day(v))
             m = om & (D.o_planned == v)
         else:
             ds = [d for d in f["days"] if d < snap.day]
@@ -508,25 +509,25 @@ def drill(ctx: Ctx, snap: Snap, f: dict, sel: str) -> dict | None:
         return {"kind": "orders", "title": title, "n": len(ids), "table": order_table(ctx, ids, t)}
     if kind == "wl":
         ids = [int(i) for i in np.flatnonzero(_flow_o(D, f["flow"]) & (D.o_hand // 1440 == v) & (D.o_hand <= t))]
-        return {"kind": "orders", "title": f"Orders handed over {day_label(v)}", "n": len(ids), "table": order_table(ctx, ids, t)}
+        return {"kind": "orders", "title": M("trends.b.dr.handed", f"Orders handed over {mday(v)}", v=Day(v)), "n": len(ids), "table": order_table(ctx, ids, t)}
     if kind == "dq":
         ids = [int(i) for i in np.flatnonzero(~D.o_has_plan & _flow_o(D, f["flow"]) & (D.o_created // 1440 == v) & (D.o_created <= t))]
-        return {"kind": "orders", "title": f"Orders created {day_label(v)} with no planned date (DQ-02)", "n": len(ids),
-                "table": order_table(ctx, ids, t), "more": "The other checks count rows, not orders: open Data checks for them."}
+        return {"kind": "orders", "title": M("trends.b.dr.noPlan", f"Orders created {mday(v)} with no planned date (DQ-02)", v=Day(v)), "n": len(ids),
+                "table": order_table(ctx, ids, t), "more": M("trends.b.dr.otherChecks", "The other checks count rows, not orders: open Data checks for them.")}
     am = _flow_a(D, f["flow"]) & D.a_has_gr & (D.a_gr <= t)
     if kind == "ty":
         wait = D.a_gr - D.a_dock
         m = am & np.isin(D.a_gr // 1440, f["days"]) & (D.a_type == v) & D.a_has_dock & (wait > D.a_usual_min) & (wait <= DQ_WAIT)
-        title = f"{D.types[v]} deliveries that waited longer than usual"
+        title = M("trends.b.dr.waited", f"{D.types[v]} deliveries that waited longer than usual", type=D.types[v])
     elif kind == "rc":
-        m, title = am & (D.a_gr // 1440 == v), f"Deliveries received {day_label(v)}"
+        m, title = am & (D.a_gr // 1440 == v), M("trends.b.dr.received", f"Deliveries received {mday(v)}", v=Day(v))
     elif kind == "zn":
-        m, title = am & (D.a_gr // 1440 == v) & (D.a_line_seq > 0), f"Deliveries received {day_label(v)} with lines to SEQ / HBS"
+        m, title = am & (D.a_gr // 1440 == v) & (D.a_line_seq > 0), M("trends.b.dr.receivedSeq", f"Deliveries received {mday(v)} with lines to SEQ / HBS", v=Day(v))
     else:
         return None
     ids = sorted((int(i) for i in np.flatnonzero(m)), key=lambda i: -int(D.a_gr[i]))
-    rows = [{"i": i, "asn": D.asns[i][0], "type": D.types[D.a_type[i]], "docked": when(int(D.a_dock[i])) if D.a_has_dock[i] else "—",
-             "received": when(int(D.a_gr[i])), "wait": hrs(int(D.a_gr[i] - D.a_dock[i])) + " h" if D.a_has_dock[i] else "—",
+    rows = [{"i": i, "asn": D.asns[i][0], "type": D.types[D.a_type[i]], "docked": mwhen(int(D.a_dock[i])) if D.a_has_dock[i] else "—",
+             "received": mwhen(int(D.a_gr[i])), "wait": hrs(int(D.a_gr[i] - D.a_dock[i])) + " h" if D.a_has_dock[i] else "—",
              "lines": int(D.a_line_n[i]), "seq": int(D.a_line_seq[i])} for i in ids[:60]]
     return {"kind": "asns", "title": title, "n": len(ids), "rows": rows,
-            "more": f"Showing 60 of {fmt(len(ids))}, latest first." if len(ids) > 60 else None}
+            "more": M("trends.b.dr.showing", f"Showing 60 of {fmt(len(ids))}, latest first.", n=len(ids)) if len(ids) > 60 else None}

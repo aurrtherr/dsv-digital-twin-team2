@@ -19,6 +19,7 @@ import time
 from typing import Any
 
 from . import service as svc
+from .i18n import M
 from .fmt import hhmm, when
 
 # Providers and the models offered for each (Settings > Assistant). Gemini: Flash-Lite only (team decision, 2 Dec).
@@ -251,7 +252,18 @@ SUGGEST: dict[str, list[str]] = {
 
 
 def suggestions(view: str, role: str) -> list[str]:
-    return SUGGEST.get(f"{view}:{role}") or SUGGEST.get(view) or SUGGEST[f"dashboard:{role}" if f"dashboard:{role}" in SUGGEST else "dashboard:out"]
+    k = f"{view}:{role}" if f"{view}:{role}" in SUGGEST else view if view in SUGGEST else f"dashboard:{role}" if f"dashboard:{role}" in SUGGEST else "dashboard:out"
+    # UX fix 16b: each suggestion is a message (assistant.s.<screen>.<n>), so it shows in the person's language
+    return [M(f"assistant.s.{k.replace(':', '_')}.{i}", q) for i, q in enumerate(SUGGEST[k])]
+
+
+# UX fix 16b: the assistant answers in the language chosen in Settings › Display
+LANG_NOTE = {"zh": "\n\nAnswer in Simplified Chinese (简体中文). Keep rule IDs (such as OUT-01), forwarder and country codes, ASN, order and carton "
+                   "numbers, and every number exactly as the tools give them; do not translate them."}
+
+
+def _system(ctx: dict) -> str:
+    return SYSTEM + LANG_NOTE.get(ctx.get("lang") or "en", "")
 
 
 def status(view: str = "dashboard", role: str = "out") -> dict:
@@ -292,7 +304,7 @@ def ask(body: dict, user_key: str | None = None) -> dict:
                     "Reload the page to start a new one.", "numbers": [], "task": None, "left": 0}
         _sessions[sess] = used + 1
     ctx = {"role": body.get("role") or "out", "t": int(body.get("t") or svc.T0), "at": body.get("at"),
-           "params": body.get("params") or {}, "view": body.get("view") or "dashboard"}
+           "params": body.get("params") or {}, "view": body.get("view") or "dashboard", "lang": "zh" if body.get("lang") == "zh" else "en"}
     ctx["t"] = svc._clamp_t(ctx["t"])
     try:
         out = _loop_gemini(key, ctx, q, model) if prov == "gemini" else _loop(key, ctx, q, model)
@@ -506,7 +518,7 @@ def _loop(key: str, ctx: dict, q: str, model: str = MODEL) -> dict:
         left = deadline - time.monotonic()
         if left <= 1:
             raise TimeoutError
-        r = client.beta.messages.create(model=model, max_tokens=MAX_TOKENS, system=SYSTEM, tools=TOOLS, messages=messages,
+        r = client.beta.messages.create(model=model, max_tokens=MAX_TOKENS, system=_system(ctx), tools=TOOLS, messages=messages,
                                         output_config={"effort": "low"}, timeout=left, **extra)
         if r.stop_reason == "refusal":
             return dict(REFUSED)
@@ -557,7 +569,7 @@ def _loop_gemini(key: str, ctx: dict, q: str, model: str) -> dict:
         if left <= 1:
             raise TimeoutError
         # ANY: every turn is a tool call, so the answer always arrives through the `answer` tool with its numbers
-        r = _gemini_post(model, key, {"systemInstruction": {"parts": [{"text": SYSTEM}]}, "contents": contents, "tools": _gemini_tools(),
+        r = _gemini_post(model, key, {"systemInstruction": {"parts": [{"text": _system(ctx)}]}, "contents": contents, "tools": _gemini_tools(),
                                       "toolConfig": {"functionCallingConfig": {"mode": "ANY"}},
                                       "generationConfig": {"maxOutputTokens": MAX_TOKENS}}, left)
         cands = r.get("candidates") or []

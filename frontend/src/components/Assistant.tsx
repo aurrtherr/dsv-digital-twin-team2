@@ -1,7 +1,7 @@
 // Ask Dymos (UX fix 15): a side panel that answers questions from the twin's own data (backend/app/assistant.py).
 // It may draft a task the person clicks to create; it never approves cards or changes settings.
 // At 1440 px and wider it docks at the right without moving the page; narrower, it slides over the page.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from '../api';
 import { useApp } from '../ctx';
 import type { AsstAnswer, AsstStatus } from '../types';
@@ -9,7 +9,8 @@ import { Icon, Pal, Status } from './common';
 import { BulletGraph } from './charts';
 import { AsstChart } from './AsstChart';
 import { when } from '../format';
-import i18n from '../i18n';
+import i18n, { trDeep } from '../i18n';
+import { useTranslation } from 'react-i18next';
 
 const ta = (k: string, o?: Record<string, unknown>) => i18n.t(`assistant.${k}`, o ?? {}) as string;
 import { Select } from './Select';
@@ -70,8 +71,9 @@ type Turn = { q: string; a?: AsstAnswer; err?: string };
 
 export function useAsstStatus(view: string, role: string): AsstStatus | null {
   const [st, setSt] = useState<AsstStatus | null>(null);
+  const { i18n: i18 } = useTranslation();
   useEffect(() => { let live = true; api.assistantStatus(view, role).then(s => { if (live) setSt(s); }).catch(() => undefined); return () => { live = false; }; }, [view, role]);
-  return st;
+  return useMemo(() => (st ? trDeep(st) : null), [st, i18.language]);   // UX fix 16b: suggested questions in the current language
 }
 
 // From 1280 px the panel is a column of the app shell (UX fix 15e): closing first animates the column away (200 ms)
@@ -179,7 +181,7 @@ export function Assistant() {
     const params = { obBy: ui.obBy, obSel: ui.obSel, arSel: ui.arSel, traceQ: ui.traceQ, inZone: ui.inZone, trF: ui.trF, trSel: ui.trSel, wi: ui.wi };
     let res: Turn = { q: question };
     try {
-      const a = await api.ask({ question, role: ui.role, view: ui.view, t: ui.t, at: ui.at, params, session: sessionId(), provider: ch.provider, model: ch.model },
+      const a = await api.ask({ question, role: ui.role, view: ui.view, t: ui.t, at: ui.at, params, session: sessionId(), provider: ch.provider, model: ch.model, lang: i18n.language },
         !ch.server && key && secureLink() ? key : undefined);
       res = { q: question, a: { ...a, answer: noClientName(a.answer), numbers: (a.numbers || []).map(n => ({ ...n, what: noClientName(n.what) })),
         task: a.task ? { title: noClientName(a.task.title), note: noClientName(a.task.note) } : null } };
@@ -241,7 +243,7 @@ export function Assistant() {
               <p className="asst-q">{t.q}</p>
               {!t.a && !t.err && <div className="asst-a"><p className="asst-muted" role="status">{ta('looking')}</p></div>}
               {t.err && <div className="asst-a"><p className="asst-err">{t.err}</p></div>}
-              {t.a && <Answer a={t.a} viewName={viewName} goNumber={goNumber} canAct={app.canAct}
+              {t.a && <Answer a={trDeep(t.a)} viewName={viewName} goNumber={goNumber} canAct={app.canAct}
                 onTask={() => app.newTaskWith({ title: t.a!.task!.title, note: t.a!.task!.note })} onSettings={() => app.go('settings')} />}
             </div>
           ))}
@@ -277,9 +279,9 @@ export function Assistant() {
 
 // Paragraphs of at most 3 sentences; the numbers the answer used are bold links inside the text
 const paras = (s: string): string[] => {
-  const sent = (s || '').split(/(?<=[.!?])\s+/);   // only at a full stop followed by a space, so 2.4 h stays whole
+  const sent = (s || '').split(/(?<=[.!?])\s+|(?<=[。！？])/);   // at a full stop and a space (so 2.4 h stays whole), or a Chinese full stop
   const out: string[] = [];
-  for (let i = 0; i < sent.length; i += 3) out.push(sent.slice(i, i + 3).join(' ').trim());
+  for (let i = 0; i < sent.length; i += 3) out.push(sent.slice(i, i + 3).join(/[。！？]$/.test(sent[i] || '') ? '' : ' ').trim());
   return out.filter(Boolean);
 };
 const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

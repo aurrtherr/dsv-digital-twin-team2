@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 from typing import Callable
 
+from ..i18n import Day, DayS, Fix, Hm, M, mdayn, mmin, mwhen, reason_msg, RM, task_text, When
 from ..engine import (
     all_cards, ASSIGN, auto_closed, can_tick, Ctx, group_by, kpi_fns, last_weekday, next_card_for,
     on_time, outcome, part_done, project, prop_status, ROLES, same_before, Snap, snapshot,
@@ -40,50 +41,50 @@ def avg(xs):
 #   ok   = OK        (at or better than usual)
 #   info = Info      (context, no good or bad direction)
 # The rules that decide a status are unchanged; only the names shown are.
-STATE_WORD = {"act": "Act now", "soon": "Coming up", "ok": "OK", "info": "Info"}
+STATE_WORD = {"act": M("common.st.act", "Act now"), "soon": M("common.st.soon", "Coming up"), "ok": "OK", "info": M("common.st.info", "Info")}
 def SEV_LAB(c: dict) -> list:
     """Card severity → badge (I34): red Act now = already late; amber Act next = not late yet.
     "Coming up" is kept only for the Coming up today section (predictions)."""
     if c["sev"] == "late":
-        return ["act", "Act now"]
+        return ["act", M("common.st.act", "Act now")]
     if c.get("tier") == "prevent":
-        return ["soon", "Coming up"]
-    return ["soon", "Act next"]
+        return ["soon", M("common.st.soon", "Coming up")]
+    return ["soon", M("priorities.actNext", "Act next")]
 
 # UX fix 10: each card says what the twin waits to see in the data, e.g. "We'll confirm when: the orders are handed over".
 # Plain wording for each rule's check (engine's "done" text); anything new falls back to the engine text.
 CONFIRM = {
-    "Order handed over": "the orders are handed over",
-    "Handed over or new date set": "the orders are handed over or get a new date",
-    "Overdue count drops": "the overdue count drops",
-    "Packed before pickup": "the orders are packed before pickup",
-    "Order linked to the carton": "each carton is linked to an order",
-    "Receipt posted": "the receipt is posted",
-    "Record labelled": "each record is marked as checked",
-    "Floor team ticks the inspection": "the floor team ticks the inspection",
-    "Reviewed in the staffing plan": "it is reviewed in the staffing plan",
-    "Reviewed with the inbound supervisor": "it is reviewed with the inbound supervisor",
-    "Today’s on-time figure": "today’s on-time figure is in",
-    "Next week’s on-time figure": "next week’s on-time figure is in",
-    "Next week’s late rate for these forwarders": "next week’s late rate for these forwarders is in",
+    "Order handed over": M("common.confirm.handed", "the orders are handed over"),
+    "Handed over or new date set": M("common.confirm.handedOrNew", "the orders are handed over or get a new date"),
+    "Overdue count drops": M("common.confirm.drops", "the overdue count drops"),
+    "Packed before pickup": M("common.confirm.packed", "the orders are packed before pickup"),
+    "Order linked to the carton": M("common.confirm.linked", "each carton is linked to an order"),
+    "Receipt posted": M("common.confirm.receipt", "the receipt is posted"),
+    "Record labelled": M("common.confirm.checked", "each record is marked as checked"),
+    "Floor team ticks the inspection": M("common.confirm.floor", "the floor team ticks the inspection"),
+    "Reviewed in the staffing plan": M("common.confirm.staff", "it is reviewed in the staffing plan"),
+    "Reviewed with the inbound supervisor": M("common.confirm.reviewedIn", "it is reviewed with the inbound supervisor"),
+    "Today’s on-time figure": M("common.confirm.todayOnTime", "today’s on-time figure is in"),
+    "Next week’s on-time figure": M("common.confirm.nextOnTime", "next week’s on-time figure is in"),
+    "Next week’s late rate for these forwarders": M("common.confirm.nextLate", "next week’s late rate for these forwarders is in"),
 }
 
 
 def confirm_text(done: str | None) -> str:
     if not done:
-        return "everyone has ticked their part"
+        return M("common.confirm.everyone", "everyone has ticked their part")
     return CONFIRM.get(done, done[:1].lower() + done[1:])
 
 
-STAT = {"ok": ["✓", "OK"], "soon": ["●", "Coming up"], "act": ["▲", "Act now"], "info": ["", "Info"]}
+STAT = {"ok": ["✓", "OK"], "soon": ["●", M("common.st.soon", "Coming up")], "act": ["▲", M("common.st.act", "Act now")], "info": ["", M("common.st.info", "Info")]}
 
 
 ROLE_INFO = {
-    "out": {"intro": "Get today’s orders out the door. Start with the biggest overdue groups below.", "start": "outbound", "startLab": "Open Outbound"},
-    "plan": {"intro": "Plan today’s packing and pickups. Send your suggestions to the outbound supervisor to approve.", "start": "priorities", "startLab": "Open Priorities"},
-    "in": {"intro": "Keep deliveries moving from the dock to the shelves. Start with the ones waiting longest.", "start": "inbound", "startLab": "Open Inbound"},
-    "mgr": {"intro": "See how the week is going against target, and decide where the team needs help.", "start": "trends", "startLab": "Open Trends"},
-    "dq": {"intro": "Check records that look wrong, so everyone works from data they can trust.", "start": "checks", "startLab": "Open Data checks"},
+    "out": {"intro": M("common.intro.out", "Get today’s orders out the door. Start with the biggest overdue groups below."), "start": "outbound", "startLab": M("common.open.outbound", "Open Outbound")},
+    "plan": {"intro": M("common.intro.plan", "Plan today’s packing and pickups. Send your suggestions to the outbound supervisor to approve."), "start": "priorities", "startLab": M("common.open.priorities", "Open Priorities")},
+    "in": {"intro": M("common.intro.in", "Keep deliveries moving from the dock to the shelves. Start with the ones waiting longest."), "start": "inbound", "startLab": M("common.open.inbound", "Open Inbound")},
+    "mgr": {"intro": M("common.intro.mgr", "See how the week is going against target, and decide where the team needs help."), "start": "trends", "startLab": M("common.open.trends", "Open Trends")},
+    "dq": {"intro": M("common.intro.dq", "Check records that look wrong, so everyone works from data they can trust."), "start": "checks", "startLab": M("common.open.checks", "Open Data checks")},
 }
 
 
@@ -107,20 +108,23 @@ def card_view(ctx: Ctx, c: dict, snap: Snap) -> dict:
     done_prev = [x for x in prev if task_status(ctx, x, snap.t)["st"] == "done"]
     notes = []
     if open_prev:
-        notes.append(["soon", f"Same group already has an open task (since {when(open_prev[-1]['created'])})"])
+        notes.append(["soon", M("common.note.openTask", f"Same group already has an open task (since {mwhen(open_prev[-1]['created'])})", when=When(open_prev[-1]['created']))])
     elif done_prev:
-        notes.append(["info", f"Repeat · cleared before at {when(task_status(ctx, done_prev[-1], snap.t)['at'])}"])
+        notes.append(["info", M("common.note.repeat", f"Repeat · cleared before at {mwhen(task_status(ctx, done_prev[-1], snap.t)['at'])}", when=When(task_status(ctx, done_prev[-1], snap.t)['at']))])
     if prop:
-        notes.append(["info", f"Proposed by planner {hhmm(prop['created'])}"])
+        notes.append(["info", M("common.note.proposed", f"Proposed by planner {hhmm(prop['created'])}", at=Hm(prop['created']))])
     elif c.get("proposer"):
-        notes.append(["", "Planner proposes · supervisor approves"])
+        notes.append(["", M("common.note.planProposes", "Planner proposes · supervisor approves")])
     tier_tag = None
     if early:
         trig = c["trig"]
-        tier_tag = ["soon", f"Coming up · {'at midnight' if trig >= (snap.day + 1) * 1440 else 'at ' + hhmm(trig)} (in {in_min(num(max(0, trig - snap.t)))})"]
+        mid = trig >= (snap.day + 1) * 1440
+        tier_tag = ["soon", M("common.tier.soonMid" if mid else "common.tier.soonAt",
+                              f"Coming up · {'at midnight' if mid else 'at ' + hhmm(trig)} (in {in_min(num(max(0, trig - snap.t)))})",
+                              at=Hm(trig), m=mmin(num(max(0, trig - snap.t))))]
     sev = SEV_LAB(c)
     if not early and c.get("tier") == "review":
-        tier_tag = [sev[0], "For weekly review"]   # I34: keeps the card's colour (red = already late, amber = not late yet)
+        tier_tag = [sev[0], M("common.tier.weekly", "For weekly review")]   # I34: keeps the card's colour (red = already late, amber = not late yet)
     state = tier_tag[0] if tier_tag else sev[0]
     return {"key": c["key"], "rule": c["rule"], "sev": c["sev"], "state": state, "sevCls": sev[0], "sevLab": sev[1], "tier": c.get("tier"),
             "tierTag": tier_tag, "ownerName": ROLES[c["owner"]]["name"], "notes": notes, "title": c["title"], "why": c["why"],
@@ -137,12 +141,16 @@ def one_line(why: str) -> str:
     """The first sentence of a card's reason, for the collapsed card (the full text stays in `why`)."""
     s = why.strip()
     i = s.find(". ")
-    return s if i < 0 else s[:i + 1]
+    if i < 0:
+        return why
+    # UX fix 16b: a message is cut after it is translated (the frontend cuts at ". " or "。")
+    return M("common.firstSentence", s[:i + 1], v=why) if hasattr(why, "key") else s[:i + 1]
 
 
 def team_names(keys: list[str]) -> str:
     n = [ASSIGN[k]["short"] for k in keys if k in ASSIGN]
-    return n[0] if len(n) == 1 else ", ".join(n[:-1]) + " and " + n[-1] if n else ""
+    text = n[0] if len(n) == 1 else ", ".join(n[:-1]) + " and " + n[-1] if n else ""
+    return M("common.teamsAnd", text, a=n[:-1], b=n[-1]) if len(n) > 1 else text   # UX fix 16b
 
 
 def other_row(c: dict) -> dict:
@@ -157,22 +165,22 @@ def task_view(ctx: Ctx, x: dict, t: int) -> dict:
     ac = auto_closed(ctx, x, t)
     extra = []
     if s.get("late"):
-        extra.append(["act", "After the due time"])
+        extra.append(["act", M("common.task.afterDue", "After the due time")])
     if x.get("early"):
         av = " · avoided" if s["st"] == "done" and s.get("at") is not None and s["at"] <= x["trig"] else ""
-        extra.append(["soon", f"Early action · rule would fire {when(x['trig'])}{av}"])
+        extra.append(["soon", M("common.task.earlyAvoided" if av else "common.task.early", f"Early action · rule would fire {mwhen(x['trig'])}{av}", when=When(x["trig"]))])
     if x.get("repeatOf") is not None:
-        extra.append(["info", f"Repeat · same issue cleared {when(x['repeatOf'])}"])
+        extra.append(["info", M("common.task.repeat", f"Repeat · same issue cleared {mwhen(x['repeatOf'])}", when=When(x["repeatOf"]))])
     over = x.get("due") is not None and s["st"] not in ("done", "future") and t > x["due"]
     due_tag = None
     if x.get("due") is not None and s["st"] != "done":
-        due_tag = ["act", f"Act now · was due {when(x['due'])}"] if over else ["info", f"Due {when(x['due'])}"]
+        due_tag = ["act", M("common.task.wasDue", f"Act now · was due {mwhen(x['due'])}", when=When(x['due']))] if over else ["info", M("common.task.due", f"Due {mwhen(x['due'])}", when=When(x['due']))]
     prog = None
     if s["st"] != "future":
         if x["check"] == "manual":
-            prog = {"kind": "parts", "n": s["n"], "tot": s["tot"], "text": f"{s['n']} of {s['tot']} parts ticked"}
+            prog = {"kind": "parts", "n": s["n"], "tot": s["tot"], "text": M("common.task.partsTicked", f"{s['n']} of {s['tot']} parts ticked", n=s['n'], tot=s['tot'])}
         elif x["check"] not in ("label", "review"):
-            prog = {"kind": "data", "n": s["n"], "tot": s["tot"], "text": f"{fmt(s['n'])} of {fmt(s['tot'])} resolved in data"}
+            prog = {"kind": "data", "n": s["n"], "tot": s["tot"], "text": M("common.task.resolvedInData", f"{fmt(s['n'])} of {fmt(s['tot'])} resolved in data", n=s['n'], tot=s['tot'])}
     parts = []
     for a in x["assign"]:
         d = part_done(x, a, t)
@@ -181,28 +189,30 @@ def task_view(ctx: Ctx, x: dict, t: int) -> dict:
             parts.append({"a": a, "short": ASSIGN[a]["short"], "state": "nn"})
             continue
         parts.append({"a": a, "short": ASSIGN[a]["short"], "state": "ok" if d else "pending", "can": can,
-                      "suffix": (" (you)" if a == ctx.role else " (via you)") if can else "",
-                      "doneText": "done " + when(x["parts"][a]) if d else "pending",
-                      "btn": "Mark my part done" if a == ctx.role else f"Mark {ASSIGN[a]['short'].lower()} part done"})
-    return {"id": x["id"], "rule": x["rule"], "head": f"{'raised' if x['check'] == 'manual' else 'approved'} {when(x['created'])} by {ROLES[x['by']]['short']}",
-            "statusTag": [tag, s["label"]], "dueTag": due_tag, "extra": extra, "over": over, "action": x["action"],
-            "sub": x["title"] + (f" · “{x['note']}”" if x.get("note") else ""), "progress": prog, "parts": parts}
+                      "suffix": (M("common.task.you", " (you)") if a == ctx.role else M("common.task.viaYou", " (via you)")) if can else "",
+                      "doneText": M("common.task.doneAt", "done " + mwhen(x["parts"][a]), when=When(x["parts"][a])) if d else M("common.task.pending", "pending"),
+                      "btn": M("common.task.markMine", "Mark my part done") if a == ctx.role else M("common.task.markPart", f"Mark {ASSIGN[a]['short'].lower()} part done", team=M(f"common.teams.{a}.lower", ASSIGN[a]['short'].lower()))})
+    return {"id": x["id"], "rule": x["rule"], "head": M("common.task.headRaised" if x["check"] == "manual" else "common.task.headApproved",
+                                                        f"{'raised' if x['check'] == 'manual' else 'approved'} {mwhen(x['created'])} by {ROLES[x['by']]['short']}",
+                                                        when=When(x["created"]), who=ROLES[x["by"]]["short"]),
+            "statusTag": [tag, s["label"]], "dueTag": due_tag, "extra": extra, "over": over, "action": task_text(x, "action"),
+            "sub": task_text(x, "title") if not x.get("note") else M("common.task.subNote", x["title"] + f" · “{x['note']}”", t=task_text(x, "title"), note=x["note"]), "progress": prog, "parts": parts}
 
 
 def prop_view(ctx: Ctx, p: dict, t: int) -> dict:
     s = prop_status(ctx, p, t)
     owner = ROLES[p.get("owner") or "out"]["short"].lower()
-    steps = [["ok", f"Proposed {hhmm(p['created'])}"]]
+    steps = [["ok", M("common.prop.proposed", f"Proposed {hhmm(p['created'])}", at=Hm(p['created']))]]
     if s["st"] == "waiting":
-        steps.append(["info", "Waiting for the " + owner])
+        steps.append(["info", M("common.prop.waiting", "Waiting for the " + owner, who=M(f"common.teams.{p.get('owner') or 'out'}.lower", owner))])
     elif s["st"] == "approved":
-        steps.append(["ok", "Approved by the " + owner])
+        steps.append(["ok", M("common.prop.approved", "Approved by the " + owner, who=M(f"common.teams.{p.get('owner') or 'out'}.lower", owner))])
         ts = task_status(ctx, s["task"], t)
         steps.append(["ok" if ts["st"] == "done" else "info", ts["label"]])
     else:
-        steps.append(["act", "Dismissed by the " + owner])
-    return {"rule": p.get("rule") or "", "action": p.get("action") or "", "title": p.get("title") or "", "steps": steps,
-            "reason": s["d"]["reason"] if s["st"] == "dismissed" else None}
+        steps.append(["act", M("common.prop.dismissed", "Dismissed by the " + owner, who=M(f"common.teams.{p.get('owner') or 'out'}.lower", owner))])
+    return {"rule": p.get("rule") or "", "action": task_text(p, "action") or "", "title": task_text(p, "title") or "", "steps": steps,
+            "reason": reason_msg(s["d"]["reason"]) if s["st"] == "dismissed" else None}
 
 
 # ================================================================ KPIs
@@ -239,7 +249,7 @@ def day_chart(ctx: Ctx, k: dict, snap: Snap, st: str) -> dict:
         while u <= min(t1, ctx.t):
             after.append([u, fn(snapshot(u))])
             u += 60
-    aria = f"{k['lab']} through the day: now {fmt(js_round(k['val']))}" + (f", usual at this hour {fmt(js_round(k['base']))}" if base else "")
+    aria = M("common.chart.dayAria", f"{k['lab']} through the day: now {fmt(js_round(k['val']))}", lab=k['lab'], v=js_round(k['val'])) + (M("common.chart.dayAriaUsual", f", usual at this hour {fmt(js_round(k['base']))}", v=js_round(k['base'])) if base else "")
     # hover detail per hour (UX fix 5d): today, usual, and in the past view what happened next
     f = (lambda v: to_fixed(v, 1) + "%") if k.get("pct") else (lambda v: fmt(js_round(v)))
     col = {"act": "var(--late)", "soon": "var(--due)", "ok": "var(--ok)"}.get(st, "var(--accent)")
@@ -248,16 +258,16 @@ def day_chart(ctx: Ctx, k: dict, snap: Snap, st: str) -> dict:
     for u, b in (base or [[u2, None] for u2, _ in today]):
         rows, v = [], None
         if u in T_:
-            v = T_[u]; rows.append(trow("Today", f(v), col))
+            v = T_[u]; rows.append(trow(M("common.chart.today", "Today"), f(v), col))
         elif u in A_:
-            v = A_[u]; rows.append(trow("What happened next", f(v), "var(--muted)"))
+            v = A_[u]; rows.append(trow(M("common.chart.next", "What happened next"), f(v), "var(--muted)"))
         if b is not None:
-            rows.append(trow("Usual this week, same hour", f(b), "var(--muted)"))
+            rows.append(trow(M("common.chart.usual", "Usual this week, same hour"), f(b), "var(--muted)"))
         if rows:
             hover.append({"x": u, **tipd(hhmm(u), rows, tip_cmp(v, b, "usual", f, pct=bool(k.get("pct"))))})
     t1_lab = hhmm(t1 - 1 if t1 % 1440 == 0 else t1).replace("23:59", "24:00")
     return {"type": "day", "t0": t0, "t1": t1, "t": t, "val": k["val"], "today": today, "base": base, "after": after, "st": st,
-            "aria": aria, "t0Lab": hhmm(t0), "nowLab": hhmm(t) if ctx.mode == "past" else "Now", "t1Lab": t1_lab, "hover": hover}
+            "aria": aria, "t0Lab": hhmm(t0), "nowLab": hhmm(t) if ctx.mode == "past" else M("common.chart.now", "Now"), "t1Lab": t1_lab, "hover": hover}
 
 
 def week_bars(ctx: Ctx, k: dict) -> dict:
@@ -274,16 +284,16 @@ def week_bars(ctx: Ctx, k: dict) -> dict:
         mx = max(vals + [ref or 0]) * 1.12
     good = lambda v: v >= k["target"] if k["kind"] == "ontime" else (v <= ctx.cfg["load"] * k["base"] if k.get("dir") == "down" else True)
     lab = lambda v: to_fixed(v, 0) + "%" if k.get("pct") else fmt(v)
-    ref_name = "target" if k["kind"] == "ontime" else "week average"
-    ref_row = lambda: trow(f"Target" if k["kind"] == "ontime" else "Week average", lab(ref) if ref is not None else "–")
-    bars = [{"label": day_n(d), "valText": lab(v), "frac": v / mx if mx else 0, "good": good(v), "current": d == k["yd"],
-             "tip": tipd(day_n(d), [trow(k["lab"], lab(v)), ref_row()],
+    ref_name = "target" if k["kind"] == "ontime" else M("common.chart.weekAvgLow", "week average")
+    ref_row = lambda: trow(M("common.chart.target", f"Target") if k["kind"] == "ontime" else M("common.chart.weekAvg", "Week average"), lab(ref) if ref is not None else "–")
+    bars = [{"label": mdayn(d), "valText": lab(v), "frac": v / mx if mx else 0, "good": good(v), "current": d == k["yd"],
+             "tip": tipd(mdayn(d), [trow(k["lab"], lab(v)), ref_row()],
                          tip_cmp(v, ref, ref_name, lambda x: fmt(js_round(x)), pct=bool(k.get("pct")), ratio=not k.get("pct")))}
             for d, v in zip(days, vals)]
     return {"type": "week", "bars": bars, "refFrac": (ref / mx) if (ref is not None and mx) else None, "info": k.get("dir") == "info",
-            "aria": f"{k['lab']} by day: " + ", ".join(f"{b['label']} {b['valText']}" for b in bars),
-            "refLab": f"Target {js_num(k['target'])}%" if k["kind"] == "ontime" else "Week average",
-            "badLab": "Act now · below target" if k["kind"] == "ontime" else "Act now · over the limit"}
+            "aria": M("common.chart.byDayAria", f"{k['lab']} by day: ", lab=k['lab']) + ", ".join(f"{b['label']} {b['valText']}" for b in bars),
+            "refLab": M("common.chart.targetPct", f"Target {js_num(k['target'])}%", tg=k['target']) if k["kind"] == "ontime" else M("common.chart.weekAvg", "Week average"),
+            "badLab": M("common.kpi.belowTarget", "Act now · below target") if k["kind"] == "ontime" else M("common.kpi.overLimit", "Act now · over the limit")}
 
 
 def kpi_card(ctx: Ctx, k: dict, snap: Snap, big: bool = True) -> dict:
@@ -293,16 +303,18 @@ def kpi_card(ctx: Ctx, k: dict, snap: Snap, big: bool = True) -> dict:
     cmp = ""
     if k.get("mode") == "target":
         d = k["val"] - k["target"]
-        cmp = f"{'▲' if d >= 0 else '▼'} {to_fixed(abs(d), 1)} pts vs {js_num(k['target'])}% target"
+        cmp = M("common.kpi.ptsVsTarget", f"{'▲' if d >= 0 else '▼'} {to_fixed(abs(d), 1)} pts vs {js_num(k['target'])}% target", arrow='▲' if d >= 0 else '▼', d=Fix(abs(d), 1), tg=k['target'])
     elif k.get("base") is not None and k.get("mode") not in ("review", "info"):
         d = 100 * (k["val"] - k["base"]) / k["base"] if k["base"] else 0
-        cmp = (f"Same as {k['baseLab']} ({f(k['base'])})" if abs(d) < 1
-               else f"{'▲' if d > 0 else '▼'} {to_fixed(abs(d), 0)}% vs {k['baseLab']} ({f(k['base'])})")
+        cmp = (M("common.kpi.sameAs", f"Same as {k['baseLab']} ({f(k['base'])})", base=k['baseLab'], v=f(k['base'])) if abs(d) < 1
+               else M("common.kpi.pctVs", f"{'▲' if d > 0 else '▼'} {to_fixed(abs(d), 0)}% vs {k['baseLab']} ({f(k['base'])})", arrow='▲' if d > 0 else '▼', d=Fix(abs(d), 0), base=k['baseLab'], v=f(k['base'])))
     elif k.get("mode") == "review":
-        cmp = "Mark each record as checked; nothing is deleted" if k["val"] else "Nothing to review"
+        cmp = M("common.kpi.markChecked", "Mark each record as checked; nothing is deleted") if k["val"] else M("common.kpi.nothingReview", "Nothing to review")
     if k.get("mode") == "info" and k.get("base") is not None:
         d = 100 * (k["val"] - k["base"]) / k["base"] if k["base"] else 0
-        cmp = f"{'Same as' if abs(d) < 1 else ('▲ ' if d > 0 else '▼ ') + to_fixed(abs(d), 0) + '% vs'} {k['baseLab']} ({f(k['base'])})"
+        cmp = (M("common.kpi.sameAs", f"Same as {k['baseLab']} ({f(k['base'])})", base=k["baseLab"], v=f(k["base"])) if abs(d) < 1 else
+               M("common.kpi.pctVs", f"{('▲ ' if d > 0 else '▼ ') + to_fixed(abs(d), 0) + '% vs'} {k['baseLab']} ({f(k['base'])})",
+                 arrow='▲' if d > 0 else '▼', d=Fix(abs(d), 0), base=k["baseLab"], v=f(k["base"])))
     chart = None
     if big:
         chart = day_chart(ctx, k, snap, st) if k.get("key") else week_bars(ctx, k)
@@ -312,9 +324,9 @@ def kpi_card(ctx: Ctx, k: dict, snap: Snap, big: bool = True) -> dict:
 
 def kpi_tip(k: dict, f: Callable) -> dict:
     """Hover detail for a KPI tile (UX fix 5d): value, target or usual, and the difference."""
-    rows = [trow("Now", f(k["val"]))]
+    rows = [trow(M("common.chart.now", "Now"), f(k["val"]))]
     if k.get("mode") == "target":
-        rows.append(trow("Target", f"{js_num(k['target'])}%"))
+        rows.append(trow(M("common.chart.target", "Target"), f"{js_num(k['target'])}%"))
         return tipd(k["lab"], rows, tip_cmp(k["val"], k["target"], "target", pct=True))
     if k.get("base") is not None and k.get("mode") != "review":
         rows.append(trow(k.get("baseLab", "usual").capitalize(), f(k["base"])))
@@ -327,45 +339,45 @@ def role_kpis(ctx: Ctx, snap: Snap, pick: list[str] | None = None, view: str | N
     K = kpi_fns(ctx)
     t, hh = snap.t, hhmm(snap.t)
     wk_idx = WEEK.index(snap.day) if snap.day in WEEK else -1
-    tl = [day_n(d) for d in WEEK]
+    tl = [mdayn(d) for d in WEEK]
 
     def hour_kpi(key, **o):
         tr = [K[key](snapshot(d * 1440 + (t % 1440))) for d in WEEK]
-        return {"key": key, "val": K[key](snap), "base": avg(tr), "baseLab": f"week avg at {hh}", "trend": tr, "cur": wk_idx, "tlabels": tl, **o}
+        return {"key": key, "val": K[key](snap), "base": avg(tr), "baseLab": M("common.kpi.weekAvgAt", f"week avg at {hh}", hh=hh), "trend": tr, "cur": wk_idx, "tlabels": tl, **o}
 
     y = last_weekday(snap.day)
     ys = [d for d in WEEK if D.late_by_day.get(dkey(d)) and D.late_by_day[dkey(d)][0] >= 100]
-    on_k = None if y is None else {"kind": "ontime", "yd": y, "lab": f"On time, orders planned {day_n(y)}", "val": on_time(y), "pct": True,
-                                   "mode": "target", "target": cfg["ontime"], "def": f"Share handed over on their planned day. Target: {js_num(cfg['ontime'])}%.",
-                                   "go": "trends", "goLab": "See trend"}
+    on_k = None if y is None else {"kind": "ontime", "yd": y, "lab": M("common.kpi.ontimeLab", f"On time, orders planned {mdayn(y)}", day=DayS(y)), "val": on_time(y), "pct": True,
+                                   "mode": "target", "target": cfg["ontime"], "def": M("common.kpi.ontimeDef", f"Share handed over on their planned day. Target: {js_num(cfg['ontime'])}%.", tg=cfg['ontime']),
+                                   "go": "trends", "goLab": M("common.kpi.seeTrend", "See trend")}
 
     def lines(src, lab, defn, dirn):
         if y is None:
             return None
         tr = [src(dkey(d)) for d in WEEK]
-        return {"kind": "lines", "src": src, "yd": y, "lab": lab, "val": src(dkey(y)), "base": avg(tr), "baseLab": "week avg", "dir": dirn,
+        return {"kind": "lines", "src": src, "yd": y, "lab": lab, "val": src(dkey(y)), "base": avg(tr), "baseLab": M("common.kpi.weekAvgShort", "week avg"), "dir": dirn,
                 "mode": "info" if dirn == "info" else None, "def": defn}
 
     wk = lambda k: D.in_lines_day.get(k, 0) + D.out_lines_day.get(k, 0)
-    yl = day_n(y) if y is not None else ""
-    past_k = hour_kpi("past", lab="Open orders past planned day", **{"def": "Not yet handed over, and the planned day has passed."}, go="outbound", goLab="See orders")
-    np_k = hour_kpi("notPacked", lab="Due today, not fully packed", **{"def": "Planned for today with cartons still to pack."}, go="outbound", goLab="See orders")
-    top_g = lambda: hour_kpi("topGroup", lab="Largest overdue group", **{"def": "Most past-due orders for one country and forwarder. One pickup clears it."}, go="outbound", goLab="See groups")
-    due_k = lambda go: hour_kpi("due", lab="Orders due today", mode="info", **{"def": "Planned for today and not yet handed over."}, go=go, goLab="See packing priorities" if go == "atrisk" else "See orders")
-    packed_k = lambda: hour_kpi("packedDue", lab="Due today already packed", pct=True, dir="up", **{"def": "Share of today’s orders ready for pickup."})
-    dock_k = lambda: hour_kpi("dock", lab="Deliveries waiting at the dock", **{"def": "Docked but not yet received."}, go="inbound", goLab="See deliveries")
-    over_k = lambda: hour_kpi("dockOver", lab="Waiting longer than usual", **{"def": "Over the usual dock-to-receipt time for their type (90% finish within it)."}, go="inbound", goLab="See deliveries")
-    lines_in = lambda: lines(lambda k: D.in_lines_day.get(k, 0), f"Lines received {yl}", "Inbound lines received that day.", "info")
-    stuck_k = lambda d="Almost certainly a data issue, not a real wait. Sent to the data owner.", goLab="See data checks": hour_kpi("stuck", lab="At the dock over 5 days", mode="review", **{"def": d}, go="checks", goLab=goLab)
-    fwd_k = lambda lab, d: hour_kpi("fwd20", lab=lab, **{"def": d}, go="outbound", goLab="See forwarders")
-    work_k = lambda: lines(wk, f"Workload {yl} (lines)", f"Inbound + outbound lines. Over {js_num(cfg['load'])}× the week average means plan extra people.", "down")
-    noplan_k = lambda: hour_kpi("noPlan", lab="Open orders with no planned date", mode="review", **{"def": "Internal movements (Milkrun to ABC, Scrap): not judged late."}, go="checks", goLab="Review")
-    early_k = lambda: hour_kpi("early", lab="Planned before they were created", mode="review", **{"def": "They look overdue the moment they appear. Label them; don’t delete."}, go="checks", goLab="Review")
+    yl = mdayn(y) if y is not None else ""
+    past_k = hour_kpi("past", lab=M("common.kpi.past", "Open orders past planned day"), **{"def": M("common.kpi.pastDef", "Not yet handed over, and the planned day has passed.")}, go="outbound", goLab=M("common.kpi.seeOrders", "See orders"))
+    np_k = hour_kpi("notPacked", lab=M("common.kpi.notPacked", "Due today, not fully packed"), **{"def": M("common.kpi.notPackedDef", "Planned for today with cartons still to pack.")}, go="outbound", goLab=M("common.kpi.seeOrders", "See orders"))
+    top_g = lambda: hour_kpi("topGroup", lab=M("common.kpi.largest", "Largest overdue group"), **{"def": M("common.kpi.largestDef", "Most past-due orders for one country and forwarder. One pickup clears it.")}, go="outbound", goLab=M("common.kpi.seeGroups", "See groups"))
+    due_k = lambda go: hour_kpi("due", lab=M("common.kpi.due", "Orders due today"), mode="info", **{"def": M("common.kpi.dueDef", "Planned for today and not yet handed over.")}, go=go, goLab=M("common.kpi.seePacking", "See packing priorities") if go == "atrisk" else M("common.kpi.seeOrders", "See orders"))
+    packed_k = lambda: hour_kpi("packedDue", lab=M("common.kpi.packed", "Due today already packed"), pct=True, dir="up", **{"def": M("common.kpi.packedDef", "Share of today’s orders ready for pickup.")})
+    dock_k = lambda: hour_kpi("dock", lab=M("common.kpi.dock", "Deliveries waiting at the dock"), **{"def": M("common.kpi.dockDef", "Docked but not yet received.")}, go="inbound", goLab=M("common.kpi.seeDeliveries", "See deliveries"))
+    over_k = lambda: hour_kpi("dockOver", lab=M("common.kpi.overUsual", "Waiting longer than usual"), **{"def": M("common.kpi.overUsualDef", "Over the usual dock-to-receipt time for their type (90% finish within it).")}, go="inbound", goLab=M("common.kpi.seeDeliveries", "See deliveries"))
+    lines_in = lambda: lines(lambda k: D.in_lines_day.get(k, 0), M("common.kpi.lines", f"Lines received {yl}", yl=yl), M("common.kpi.linesDef", "Inbound lines received that day."), "info")
+    stuck_k = lambda d=M("common.kpi.dqDef", "Almost certainly a data issue, not a real wait. Sent to the data owner."), goLab=M("common.kpi.seeChecks", "See data checks"): hour_kpi("stuck", lab=M("common.kpi.dock5", "At the dock over 5 days"), mode="review", **{"def": d}, go="checks", goLab=goLab)
+    fwd_k = lambda lab, d: hour_kpi("fwd20", lab=lab, **{"def": d}, go="outbound", goLab=M("common.kpi.seeFwds", "See forwarders"))
+    work_k = lambda: lines(wk, M("common.kpi.workload", f"Workload {yl} (lines)", yl=yl), M("common.kpi.workloadDef", f"Inbound + outbound lines. Over {js_num(cfg['load'])}× the week average means plan extra people.", lim=cfg['load']), "down")
+    noplan_k = lambda: hour_kpi("noPlan", lab=M("common.kpi.noPlan", "Open orders with no planned date"), mode="review", **{"def": M("common.kpi.noPlanDef", "Internal movements (Milkrun to ABC, Scrap): not judged late.")}, go="checks", goLab=M("common.kpi.review", "Review"))
+    early_k = lambda: hour_kpi("early", lab=M("common.kpi.planBefore", "Planned before they were created"), mode="review", **{"def": M("common.kpi.planBeforeDef", "They look overdue the moment they appear. Label them; don’t delete.")}, go="checks", goLab=M("common.kpi.review", "Review"))
 
     if pick:
         lib = {"past": lambda: past_k, "notPacked": lambda: np_k, "onTime": lambda: on_k, "topGroup": top_g, "due": lambda: due_k("atrisk"),
                "packedDue": packed_k, "dock": dock_k, "dockOver": over_k, "linesIn": lines_in, "stuck": stuck_k,
-               "fwd20": lambda: fwd_k(f"Forwarders with {js_num(cfg['fwd'])}+ overdue", f"Forwarders holding {js_num(cfg['fwd'])} or more overdue orders. Worth a call."),
+               "fwd20": lambda: fwd_k(M("common.kpi.fwdOver", f"Forwarders with {js_num(cfg['fwd'])}+ overdue", n=cfg['fwd']), M("common.kpi.fwdOverDef", f"Forwarders holding {js_num(cfg['fwd'])} or more overdue orders. Worth a call.", n=cfg['fwd'])),
                "work": work_k, "noPlan": noplan_k, "early": early_k}
         ks = [k for k in (lib[n]() for n in pick) if k]
         out = []
@@ -379,8 +391,8 @@ def role_kpis(ctx: Ctx, snap: Snap, pick: list[str] | None = None, view: str | N
         "out": [past_k, np_k, top_g(), on_k],
         "plan": [due_k("outbound"), np_k, packed_k(), past_k],
         "in": [dock_k(), over_k(), lines_in(), stuck_k()],
-        "mgr": [on_k, past_k, fwd_k("Forwarders with 20+ overdue", "Forwarders holding 20 or more overdue orders. Worth a call."), work_k()],
-        "dq": [noplan_k(), early_k(), stuck_k("Docked weeks ago with no receipt. Confirm or close the record.", "Review")],
+        "mgr": [on_k, past_k, fwd_k(M("common.kpi.fwd20", "Forwarders with 20+ overdue"), M("common.kpi.fwd20Def", "Forwarders holding 20 or more overdue orders. Worth a call.")), work_k()],
+        "dq": [noplan_k(), early_k(), stuck_k(M("common.kpi.dock5Def", "Docked weeks ago with no receipt. Confirm or close the record."), M("common.kpi.review", "Review"))],
     }
     return [k for k in sets.get(ctx.role, sets["out"]) if k]
 
@@ -403,15 +415,15 @@ def page_cards(ctx: Ctx, snap: Snap, test: Callable[[dict], bool], title: str) -
     cs = [c for c in all_cards(ctx, snap) if test(c)]
     mine_c = [c for c in cs if c["owner"] == ctx.role or c.get("proposer") == ctx.role]
     rest = [c for c in cs if c not in mine_c]
-    return {"title": title, "n": len(cs), "sub": "Cards raised by the rules for this screen." if cs else f"No rule has fired for this screen at {hhmm(snap.t)}.",
+    return {"title": title, "n": len(cs), "sub": M("common.page.cardsSub", "Cards raised by the rules for this screen.") if cs else M("common.page.noCards", f"No rule has fired for this screen at {hhmm(snap.t)}.", at=Hm(snap.t)),
             "mine": [card_view(ctx, c, snap) for c in mine_c], "rest": [other_row(c) for c in rest]}
 
 
 # ================================================================ projections
 def rng(e: dict) -> dict:
     if e["mid"] is not None:
-        return {"main": f"about {fmt(e['mid'])}", "sub": f"({fmt(e['lo'])}–{fmt(e['hi'])})", "method": e.get("method")}
-    return {"main": f"up to {fmt(e['worst'])}", "sub": None}
+        return {"main": M("common.proj.about", f"about {fmt(e['mid'])}", v=e['mid']), "sub": f"({fmt(e['lo'])}–{fmt(e['hi'])})", "method": e.get("method")}
+    return {"main": M("common.proj.upTo", f"up to {fmt(e['worst'])}", v=e['worst']), "sub": None}
 
 
 def proj_series(ctx: Ctx, snap: Snap, T: int, key: str) -> dict:
@@ -437,7 +449,7 @@ def proj_series(ctx: Ctx, snap: Snap, T: int, key: str) -> dict:
 
 
 def _at_label(snap: Snap, T: int) -> str:
-    return "midnight" if T == (snap.day + 1) * 1440 else hhmm(T) if day_of(T) == snap.day else when(T)
+    return "midnight" if T == (snap.day + 1) * 1440 else hhmm(T) if day_of(T) == snap.day else mwhen(T)
 
 
 def proj_kpis(ctx: Ctx, snap: Snap, T: int) -> dict:
@@ -452,53 +464,53 @@ def proj_kpis(ctx: Ctx, snap: Snap, T: int) -> dict:
 
     def past_c():
         e = p["past"]
-        foot = (f"Projected. {e['method']} {fmt(e['worst'])} if nothing ships."
-                if e["mid"] is not None else f"If nothing ships. {e.get('method') or ''}")
+        foot = (M("common.proj.pastFoot", f"Projected. {e['method']} {fmt(e['worst'])} if nothing ships.", method=e['method'], worst=e['worst'])
+                if e["mid"] is not None else M("common.proj.ifNothing", f"If nothing ships. {e.get('method') or ''}", method=e.get('method') or ''))
         st = "act" if e["mid"] is not None and e["mid"] > len(snap.past) else "soon"
-        return card(f"Past planned day at {at}", rng(e), foot, st, proj_series(ctx, snap, T, "past"), [[(snap.day + 1) * 1440, "Midnight"]])
+        return card(M("common.proj.pastAt", f"Past planned day at {at}", at=at), rng(e), foot, st, proj_series(ctx, snap, T, "past"), [[(snap.day + 1) * 1440, M("dashboard.midnight", "Midnight")]])
 
     def due_c():
         if not p["due"]:
             return None
-        return card(f"Due today, still open at {at}", rng(p["due"]), f"Projected. {fmt(p['due']['worst'])} are open now; anything still open at midnight becomes late. {p['due'].get('method') or ''}",
-                    "soon", proj_series(ctx, snap, T, "due"), [[cut_t, f"Cut-off {js_num(cfg['cut'])}:00"]])
+        return card(M("common.proj.dueAt", f"Due today, still open at {at}", at=at), rng(p["due"]), M("common.proj.dueFoot", f"Projected. {fmt(p['due']['worst'])} are open now; anything still open at midnight becomes late. {p['due'].get('method') or ''}", n=p['due']['worst'], method=p['due'].get('method') or ''),
+                    "soon", proj_series(ctx, snap, T, "due"), [[cut_t, M("common.proj.cutoff", f"Cut-off {js_num(cfg['cut'])}:00", h=cfg['cut'])]])
 
     def ot_c():
         o = p["ontime"]
         if not o:
             return None
-        val = ({"main": f"about {to_fixed(o['mid'], 0)}%", "sub": f"({to_fixed(o['mn'], 0)}–{to_fixed(o['mx'], 0)}%)"} if o["mid"] is not None
+        val = ({"main": M("common.proj.aboutPct", f"about {to_fixed(o['mid'], 0)}%", v=Fix(o['mid'], 0)), "sub": f"({to_fixed(o['mn'], 0)}–{to_fixed(o['mx'], 0)}%)"} if o["mid"] is not None
                else {"main": f"{to_fixed(o['lo'], 0)}–100%", "sub": None})
         done = 100 * o["shipped"] / o["N"]
         chart = {"type": "ontime", "done": done, "mid": o["mid"], "mn": o["mn"], "mx": o["mx"], "target": cfg["ontime"],
                  "doneText": to_fixed(done, 0), "midText": to_fixed(o["mid"], 0) if o["mid"] is not None else "?"}
-        return card("On time today, by midnight", val,
-                    f"Projected. Target {js_num(cfg['ontime'])}%. {fmt(o['shipped'])} of {fmt(o['N'])} orders planned today have left so far; {fmt(o['D'])} are still open. {o.get('method') or ''}",
+        return card(M("common.proj.ontimeLab", "On time today, by midnight"), val,
+                    M("common.proj.ontimeFoot", f"Projected. Target {js_num(cfg['ontime'])}%. {fmt(o['shipped'])} of {fmt(o['N'])} orders planned today have left so far; {fmt(o['D'])} are still open. {o.get('method') or ''}", tg=cfg['ontime'], shipped=o['shipped'], n=o['N'], open=o['D'], method=o.get('method') or ''),
                     "act" if o["mid"] is not None and o["mid"] < cfg["ontime"] else "ok", chart)
 
     def np_c():
         sr = proj_series(ctx, snap, T, "np")
         first = sr["hist"][0][1]
         n = p["notPacked"]
-        foot = (f"Must be packed before the {js_num(cfg['cut'])}:00 cut-off" + (f" (in {in_min(cut_t - snap.t)})" if snap.t < cut_t else "") + ". "
-                + (f"{fmt(first - n)} packed since {hhmm(sr['t0'])}." if first > n else ""))
-        return card("Not packed, due today", {"main": fmt(n), "sub": None}, foot, "soon" if n else "ok", sr, [[cut_t, f"Cut-off {js_num(cfg['cut'])}:00"]])
+        foot = (M("common.proj.packBefore", f"Must be packed before the {js_num(cfg['cut'])}:00 cut-off", h=cfg['cut']) + (M("common.proj.inMin", f" (in {in_min(cut_t - snap.t)})", m={"m": cut_t - snap.t}) if snap.t < cut_t else "") + ". "
+                + (M("common.proj.packedSince", f"{fmt(first - n)} packed since {hhmm(sr['t0'])}.", n=first - n, at=Hm(sr['t0'])) if first > n else ""))
+        return card(M("common.proj.notPackedDue", "Not packed, due today"), {"main": fmt(n), "sub": None}, foot, "soon" if n else "ok", sr, [[cut_t, M("common.proj.cutoff", f"Cut-off {js_num(cfg['cut'])}:00", h=cfg['cut'])]])
 
     def dock_c():
         D = ctx.D
         W = max(60, T - snap.t)
         pts = [{"asn": D.asns[x["i"]][0], "atHH": hhmm(x["at"]), "left": 100 * (x["at"] - snap.t) / W, "type": D.types[D.a_type[x["i"]]]} for x in p["dockPass"]]
         n = len(pts)
-        chart = {"type": "dock", "points": pts, "nowLab": hhmm(snap.t), "endLab": when(T)}
-        return card(f"Deliveries passing usual time by {at}", {"main": fmt(n), "sub": None},
-                    "Each dot is a delivery now at the dock, at the moment it goes over its usual time." if n else "None of the deliveries now at the dock goes over before then.",
+        chart = {"type": "dock", "points": pts, "nowLab": hhmm(snap.t), "endLab": mwhen(T)}
+        return card(M("common.proj.dockPass", f"Deliveries passing usual time by {at}", at=at), {"main": fmt(n), "sub": None},
+                    M("common.proj.dockDot", "Each dot is a delivery now at the dock, at the moment it goes over its usual time.") if n else M("common.proj.dockNone", "None of the deliveries now at the dock goes over before then."),
                     "soon" if n else "ok", chart)
 
     sets = {"out": [past_c, due_c, ot_c], "plan": [due_c if p["due"] else past_c, np_c, ot_c], "in": [dock_c, past_c],
             "mgr": [ot_c, past_c, due_c], "dq": []}
     cards = [c for c in (f() for f in sets.get(role, [])) if c]
-    known = hhmm(snap.t) if day_of(T) == snap.day else when(snap.t)
-    return {"cards": cards, "legend": f"Projections use what is known at {known} and the usual pattern of the other days of this week (never the projected day itself), and stop at midnight. The range is the 10th to 90th percentile of those days; see how good they have been on Trends."}
+    known = hhmm(snap.t) if day_of(T) == snap.day else mwhen(snap.t)
+    return {"cards": cards, "legend": M("common.proj.legend", f"Projections use what is known at {known} and the usual pattern of the other days of this week (never the projected day itself), and stop at midnight. The range is the 10th to 90th percentile of those days; see how good they have been on Trends.", known=known)}
 
 
 def proj_panel(ctx: Ctx, snap: Snap, page: str):
@@ -508,12 +520,12 @@ def proj_panel(ctx: Ctx, snap: Snap, page: str):
     p = project(ctx, snap, ctx.at)
     at = _at_label(snap, ctx.at)
     if page == "inbound":
-        rows = [{"asn": D.asns[x["i"]][0], "type": D.types[D.a_type[x["i"]]], "docked": when(int(D.a_dock[x["i"]])), "passes": hhmm(x["at"])} for x in p["dockPass"]]
+        rows = [{"asn": D.asns[x["i"]][0], "type": D.types[D.a_type[x["i"]]], "docked": mwhen(int(D.a_dock[x["i"]])), "passes": hhmm(x["at"])} for x in p["dockPass"]]
         return {"at": at, "kind": "inbound", "rows": rows}
-    chips = [R(f"Projected past planned day at {at}: ", (_rng_text(p["past"]), True))]
+    chips = [RM("common.proj.chipPast", R(f"Projected past planned day at {at}: ", (_rng_text(p["past"]), True)), at=at, v=_rng_text(p["past"]))]
     if p["due"]:
-        chips.append(R(f"Projected due today, still open at {at}: ", (_rng_text(p["due"]), True)))
-    chips.append(R("Not packed now: ", (fmt(p["notPacked"]), True)))
+        chips.append(RM("common.proj.chipDue", R(f"Projected due today, still open at {at}: ", (_rng_text(p["due"]), True)), at=at, v=_rng_text(p["due"])))
+    chips.append(RM("common.proj.chipNotPacked", R("Not packed now: ", (fmt(p["notPacked"]), True)), v=p["notPacked"]))
     return {"at": at, "kind": "orders", "chips": chips, "lanes": p["lanes"], "method": p["past"].get("method")}
 
 
@@ -527,7 +539,8 @@ def hindsight(ctx: Ctx, snap: Snap) -> dict:
     os_ = [outcome(ctx, c, snap.t)["k"] for c in cs]
     n = lambda k: sum(1 for x in os_ if x == k)
     gone = sum(1 for i in snap.past if ctx.D.o_hand[i] <= ctx.t)
-    return {"sub": f"Looking back from {when(ctx.t)} at the {len(cs)} card{'' if len(cs) == 1 else 's'} you had at {when(snap.t)}.",
+    return {"sub": M("common.hind.sub", f"Looking back from {mwhen(ctx.t)} at the {len(cs)} card{'' if len(cs) == 1 else 's'} you had at {mwhen(snap.t)}.",
+                     now=When(ctx.t), count=len(cs), n=len(cs), then=When(snap.t)),
             "approved": n("approved"), "dismissed": n("dismissed"), "self": n("self"), "open": n("open"),
             "pastThen": fmt(len(snap.past)), "gone": fmt(gone)}
 
@@ -544,11 +557,11 @@ def recs(ctx: Ctx, snap: Snap, mine_c: list[dict]) -> dict:
     t = snap.t
     if ctx.mode == "next":
         cs = [c for c in mine_c if c.get("tier") == "prevent" and c["trig"] <= ctx.at]
-        return {"kind": "next", "atWhen": when(ctx.at), "atHH": hhmm(ctx.at), "cards": [card_view(ctx, c, snap) for c in cs]}
+        return {"kind": "next", "atWhen": mwhen(ctx.at), "atHH": hhmm(ctx.at), "cards": [card_view(ctx, c, snap) for c in cs]}
     if not mine_c:
         nx = next_card_for(ctx, ctx.role, t) if ctx.can_act() else None
         return {"kind": "empty", "hh": hhmm(t),
-                "next": {"rule": nx["c"]["rule"], "title": nx["c"]["title"], "t": nx["t"], "when": when(nx["t"])} if nx else None}
+                "next": {"rule": nx["c"]["rule"], "title": nx["c"]["title"], "t": nx["t"], "when": mwhen(nx["t"])} if nx else None}
     tiers = []
     for k in TIER_ORDER.get(ctx.role, TIER_ORDER["out"]):
         cs = sorted([c for c in mine_c if c.get("tier") == k], key=urgency)
@@ -568,42 +581,42 @@ def look_first(ctx: Ctx, snap: Snap) -> dict:
     D, r, t = ctx.D, ctx.role, snap.t
     if r == "plan":
         g = [[k, len(v)] for k, v in group_by(snap.notPacked, D.lane)[:8]]
-        return {"h": "Where to look first", "sub": "Due today and not fully packed, by country · forwarder. Pack the top lanes first.",
-                "body": hbars(g, g[0][1], "acc") if g else {"kind": "empty", "text": "Everything due today is packed."}}
+        return {"h": M("common.look.h", "Where to look first"), "sub": M("common.look.packSub", "Due today and not fully packed, by country · forwarder. Pack the top lanes first."),
+                "body": hbars(g, g[0][1], "acc") if g else {"kind": "empty", "text": M("common.look.allPacked", "Everything due today is packed.")}}
     if r == "in":
         rows = sorted([[f"{D.asns[i][0]} · {D.types[D.a_type[i]]}", js_round((t - D.a_dock[i]) / 60), ctx.usual_min(i) / 60] for i in snap.dock],
                       key=lambda x: -x[1])[:8]
         body = ({"kind": "dock", "rows": [{"nm": nm, "h": h, "hText": fmt(h), "over": h > u, "frac": min(1, h / max(u * 1.5, 1))} for nm, h, u in rows]}
-                if rows else {"kind": "empty", "text": "No deliveries waiting at the dock."})
-        return {"h": "Where to look first", "sub": "Deliveries waiting at the dock, longest wait first.", "body": body}
+                if rows else {"kind": "empty", "text": M("common.look.noDock", "No deliveries waiting at the dock.")})
+        return {"h": M("common.look.h", "Where to look first"), "sub": M("common.look.dockSub", "Deliveries waiting at the dock, longest wait first."), "body": body}
     if r == "mgr":
         rows = []
         for d in WEEK:
             v = D.late_by_day.get(dkey(d))
             if v and v[0] >= 100:
-                rows.append({"nm": day_n(d), "v": 100 * v[1] / v[0], "sub": "n=" + fmt(v[0])})
-        return {"h": "Where to look first", "sub": "Late rate by planned day (weekdays). On-time target 70% = late at most 30%; red bars miss it.",
+                rows.append({"nm": mdayn(d), "v": 100 * v[1] / v[0], "sub": "n=" + fmt(v[0])})
+        return {"h": M("common.look.h", "Where to look first"), "sub": M("common.look.lateSub", "Late rate by planned day (weekdays). On-time target 70% = late at most 30%; red bars miss it."),
                 "body": {"kind": "pct", "rows": [{**x, "vText": to_fixed(x["v"], 0) + "%", "frac": min(100, x["v"]) / 100, "red": x["v"] >= 30} for x in rows]}}
     if r == "dq":
         K = kpi_fns(ctx)
-        g = sorted([["DQ-02 · no planned date", K["noPlan"](snap)], ["DQ-01 · planned before created", K["early"](snap)],
-                    ["DQ-03 · docked over 5 days", K["stuck"](snap)]], key=lambda x: -x[1])
-        return {"h": "Where to look first", "sub": "Open suspect records by data check, at this hour.", "body": hbars(g, max(1, g[0][1]), "acc")}
+        g = sorted([[M("common.look.dq02", "DQ-02 · no planned date"), K["noPlan"](snap)], [M("common.look.dq01", "DQ-01 · planned before created"), K["early"](snap)],
+                    [M("common.look.dq03", "DQ-03 · docked over 5 days"), K["stuck"](snap)]], key=lambda x: -x[1])
+        return {"h": M("common.look.h", "Where to look first"), "sub": M("common.look.dqSub", "Open suspect records by data check, at this hour."), "body": hbars(g, max(1, g[0][1]), "acc")}
     g = [[k, len(v)] for k, v in group_by(snap.past, D.lane)[:8]]
-    return {"h": "Where to look first", "sub": "Open orders past their planned day, by country · forwarder",
-            "body": hbars(g, g[0][1]) if g else {"kind": "empty", "text": "No past-due orders at this time."}}
+    return {"h": M("common.look.h", "Where to look first"), "sub": M("common.look.pastSub", "Open orders past their planned day, by country · forwarder"),
+            "body": hbars(g, g[0][1]) if g else {"kind": "empty", "text": M("common.look.noPast", "No past-due orders at this time.")}}
 
 
 def order_state(ctx: Ctx, i: int, t: int) -> str:
     D = ctx.D
     if D.o_created[i] > t:
-        return "Not created yet"
+        return M("common.order.notCreated", "Not created yet")
     if D.o_hand[i] <= t:
-        return "Handed over"
+        return M("common.order.handed", "Handed over")
     if not D.o_has_plan[i]:
-        return "No planned date"
+        return M("common.order.noPlan", "No planned date")
     d = day_of(t)
-    return "Past planned day" if D.o_planned[i] < d else "Due today" if D.o_planned[i] == d else "Planned later"
+    return M("common.order.past", "Past planned day") if D.o_planned[i] < d else M("common.order.due", "Due today") if D.o_planned[i] == d else M("common.order.later", "Planned later")
 
 
 def order_table(ctx: Ctx, ids: list[int], t: int, cap: int = 60, hide: str = "", likely: bool = False) -> dict:
@@ -616,15 +629,16 @@ def order_table(ctx: Ctx, ids: list[int], t: int, cap: int = 60, hide: str = "",
     rows = []
     for i in srt[:cap]:
         rows.append({"i": i, "key": D.order_keys[i], "country": D.countries[D.o_country[i]], "fwd": D.fwds[D.o_fwd[i]],
-                     "planned": day_n(int(D.o_planned[i])) if D.o_has_plan[i] else "—", "state": order_state(ctx, i, t),
+                     "planned": mdayn(int(D.o_planned[i])) if D.o_has_plan[i] else "—", "state": order_state(ctx, i, t),
+                     "stK": order_state(ctx, i, t).key.split(".")[-1],
                      "packed": hhmm(int(D.o_ready[i])) if D.o_has_ready[i] and D.o_ready[i] <= t else None,
                      "lines": int(D.o_lines[i]), "cartons": int(D.o_cartons[i]),
                      **({"likely": lk.get(i)} if likely else {})})
     return {"rows": rows, "hideC": "c" in hide, "hideF": "f" in hide, "total": len(ids), "cap": cap,
-            **({"likelyCol": True, "likelyNote": f"Likely late = the late share of similar orders on the other days of this week "
+            **({"likelyCol": True, "likelyNote": M("common.likely.note", f"Likely late = the late share of similar orders on the other days of this week "
                                                  f"(same forwarder, created before or after 12:00, packed or not by now). "
-                                                 f"Shown for orders due today with at least {MIN_SIMILAR} similar orders."} if likely else {}),
-            "more": f"Showing {cap} of {fmt(len(ids))}, oldest planned day first." if len(ids) > cap else None}
+                                                 f"Shown for orders due today with at least {MIN_SIMILAR} similar orders.", n=MIN_SIMILAR)} if likely else {}),
+            "more": M("common.table.showing", f"Showing {cap} of {fmt(len(ids))}, oldest planned day first.", cap=cap, n=len(ids)) if len(ids) > cap else None}
 
 
 def bars_spec(rows: list[dict], label: str, mx: float, grid: list, gfmt: Callable, ref=None, ref_label=None,
@@ -639,7 +653,7 @@ def bars_spec(rows: list[dict], label: str, mx: float, grid: list, gfmt: Callabl
             continue
         rs = refs if refs is not None else [ref] * len(r["vals"]) if ref is not None else None
         if rs is not None:
-            r["cmp"] = [tip_cmp(v, b, ref_name or ref_label or "the line", vf, pct=pct) for v, b in zip(r["vals"], rs)]
+            r["cmp"] = [tip_cmp(v, b, ref_name or ref_label or M("common.chart.theLine", "the line"), vf, pct=pct) for v, b in zip(r["vals"], rs)]
     return {"label": label, "max": mx, "grid": [[g, gfmt(g)] for g in grid], "rows": rows, "ref": ref, "refLabel": ref_label,
             "names": names}
 
@@ -658,9 +672,9 @@ def tip_cmp(v: float | None, ref: float | None, name: str, f: Callable = lambda 
     if v is None or ref is None:
         return None
     d = v - ref
-    mag = f"{to_fixed(abs(d), 1)} pts" if pct else f(abs(d))
-    if mag in (f(0), "0.0 pts", "0 pts"):
-        s = f"Same as {name}"
+    mag = M("common.cmp.pts", f"{to_fixed(abs(d), 1)} pts", d=Fix(abs(d), 1)) if pct else f(abs(d))
+    if mag in (f(0), M("common.cmp.pts0d", "0.0 pts"), M("common.cmp.pts0", "0 pts")):
+        s = M("common.cmp.sameAs", f"Same as {name}", name=name)
     else:
         s = f"{'+' if d > 0 else '−'}{mag} {'above' if d > 0 else 'below'} {name}"
     if ratio and not pct and ref > 0:

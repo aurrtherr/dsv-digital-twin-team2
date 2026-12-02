@@ -2,6 +2,7 @@
 """
 from __future__ import annotations
 
+from ..i18n import Day, DayS, Fix, Hm, M, When
 from ..engine import all_cards, Ctx, group_by, Snap
 from ..fmt import fmt, js_num
 from .common import card_view, order_table, page_kpis, proj_panel, R
@@ -21,11 +22,11 @@ def v_atrisk(ctx: Ctx, snap: Snap, p: dict) -> dict:
         gs.append({"k": k, "ids": ids, "all": len(allg), "lab": D.lane(ids[0]), "late": sum(1 for i in ids if i in late)})
     sel = next((g for g in gs if g["k"] == p.get("arSel")), gs[0] if gs else None)
     if np_:
-        lead = R((f"{fmt(len(np_))} of {fmt(len(due))} orders due today are not fully packed.", True), " Pack the top lanes first; the rest only need a pickup.")
+        lead = R((M("atrisk.b.lead", f"{fmt(len(np_))} of {fmt(len(due))} orders due today are not fully packed.", np=len(np_), due=len(due)), True), M("atrisk.b.leadRest", " Pack the top lanes first; the rest only need a pickup."))
     else:
-        lead = R(("Everything due today is packed.", True), f" {fmt(len(due))} orders only need a pickup.")
+        lead = R((M("common.look.allPacked", "Everything due today is packed."), True), M("atrisk.b.onlyPickup", f" {fmt(len(due))} orders only need a pickup.", due=len(due)))
     if late:
-        lead += R(f" {len(late)} were created after {js_num(cfg['created'])}:00 and usually leave late (OUT-02).")
+        lead += R(M("atrisk.b.createdLate", f" {len(late)} were created after {js_num(cfg['created'])}:00 and usually leave late (OUT-02).", late=len(late), h=cfg['created']))
     return {"lead": lead, "proj": proj_panel(ctx, snap, "atrisk"), "kpis": page_kpis(ctx, snap, ["due", "notPacked", "packedDue", "past"], "atrisk"),
             "hasLate": bool(late),
             "lanes": [{"k": g["k"], "lab": g["lab"], "n": fmt(len(g["ids"])), "pk": g["all"] - len(g["ids"]), "all": g["all"],

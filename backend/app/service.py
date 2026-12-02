@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+from .i18n import Day, DayS, Fix, Hm, M, When, to_store
 from .dataset import T0, T1, get_dataset
 from .engine import ASSIGN, ROLES, Ctx, all_cards, rules, same_before, snapshot, task_status, todo
 from .fmt import day_label, day_of, fmt, hhmm, when
@@ -55,7 +56,7 @@ def frames(t: int, ats: list[int | None], role: str, view: str, params: dict) ->
     """Several hours of one screen in one response (UX fix 6b: the timeline pre-loads every visible hour).
     Each entry is exactly what /api/frame returns for that hour; at = None means now."""
     if len(ats) > FRAMES_MAX:
-        raise ActionError(f"At most {FRAMES_MAX} hours per request.")
+        raise ActionError(M("svc.e.maxHours", f"At most {FRAMES_MAX} hours per request.", n=FRAMES_MAX))
     return {"frames": [frame(t, a, role, view, params) for a in ats]}
 
 
@@ -81,14 +82,14 @@ def frame(t: int, at: int | None, role: str, view: str, params: dict) -> dict:
 def get_order(i: int, t: int, at: int | None, role: str) -> dict:
     ctx = make_ctx(t, at, role)
     if not 0 <= i < ctx.D.n_orders:
-        raise ActionError("No such order")
+        raise ActionError(M("svc.e.noOrder", "No such order"))
     return order_detail(ctx, i)
 
 
 def get_asn(i: int, t: int, at: int | None, role: str) -> dict:
     ctx = make_ctx(t, at, role)
     if not 0 <= i < len(ctx.D.asns):
-        raise ActionError("No such ASN")
+        raise ActionError(M("svc.e.noAsn", "No such ASN"))
     return asn_detail(ctx, i)
 
 
@@ -106,19 +107,19 @@ def get_whatif(wi: int | str = 0, prev: int = 0) -> dict:
 def _find_card(ctx: Ctx, key: str) -> dict:
     c = next((x for x in all_cards(ctx, snapshot(ctx.t)) if x["key"] == key), None)
     if not c:
-        raise ActionError("That card is no longer raised at this time. Refresh and try again.")
+        raise ActionError(M("svc.e.noCard", "That card is no longer raised at this time. Refresh and try again."))
     return c
 
 
 def _need_now(ctx: Ctx) -> None:
     if not ctx.can_act():
-        raise ActionError("Actions are only possible in Now, not in Past or Projection.")
+        raise ActionError(M("svc.e.nowOnly", "Actions are only possible in Now, not in Past or Projection."))
 
 
 def _assign(a: list[str]) -> list[str]:
     a = [x for x in a if x in ASSIGN]
     if not a:
-        raise ActionError("Tick at least one role who will do this.")
+        raise ActionError(M("dialogs.err.tick", "Tick at least one role who will do this."))
     return a
 
 
@@ -127,9 +128,9 @@ def approve(t: int, role: str, key: str, assign: list[str], due: int | None, not
     _need_now(ctx)
     c = _find_card(ctx, key)
     if c["owner"] != ctx.role:
-        raise ActionError(f"Only the {ROLES[c['owner']]['short'].lower()} can approve this card.")
+        raise ActionError(M("svc.e.onlyApprove", f"Only the {ROLES[c['owner']]['short'].lower()} can approve this card.", who=M(f"common.teams.{c['owner']}.lower", ROLES[c['owner']]['short'].lower())))
     if c.get("proposer") and not any(p["key"] == key and p["created"] <= ctx.t for p in ctx.store.proposals):
-        raise ActionError("This card must be proposed by the planner first.")
+        raise ActionError(M("svc.e.proposeFirst", "This card must be proposed by the planner first."))
     assign = _assign(assign)
     early = c.get("tier") == "prevent"
     with ctx.store.lock:
@@ -138,14 +139,16 @@ def approve(t: int, role: str, key: str, assign: list[str], due: int | None, not
              "repeatOf": task_status(ctx, dp[-1], ctx.t)["at"] if dp else None, "kind": c["kind"], "check": c["check"], "ids": c["ids"],
              "title": c["title"], "action": c["action"], "assign": assign, "due": int(due) if due not in (None, "") else None,
              "note": (note or "").strip(), "by": ctx.role, "created": ctx.t,
-             "why": c["why"], "doer": c["doer"], "done": c["done"]}   # full card text for the Tasks side panel (UX fix 4)
+             "why": c["why"], "doer": c["doer"], "done": c["done"],   # full card text for the Tasks side panel (UX fix 4)
+             "msg": {k: to_store(c[k]) for k in ("title", "action", "why", "doer", "done") if k in c}}   # UX fix 16b: the same text as messages, so it can be translated after a restart
         if early:
             x["early"] = True
             x["trig"] = c["trig"]
         ctx.store.tasks.append(x)
         ctx.store.save()
     to = " and ".join(ASSIGN[a]["short"] for a in assign)
-    return {"toast": f"Added to Tasks · {c['rule']} {'early action' if early else ''} sent to {to}".replace('  ', ' '),
+    return {"toast": M("svc.t.addedEarly" if early else "svc.t.added", f"Added to Tasks · {c['rule']} {'early action' if early else ''} sent to {to}".replace('  ', ' '),
+                       rule=c["rule"], to=[ASSIGN[a]["short"] for a in assign]),
             "undo": {"type": "task", "id": x["id"]}}
 
 
@@ -154,15 +157,16 @@ def dismiss(t: int, role: str, key: str, reason: str, details: str = "") -> dict
     _need_now(ctx)
     c = _find_card(ctx, key)
     if c["owner"] != ctx.role:
-        raise ActionError(f"Only the {ROLES[c['owner']]['short'].lower()} can dismiss this card.")
+        raise ActionError(M("svc.e.onlyDismiss", f"Only the {ROLES[c['owner']]['short'].lower()} can dismiss this card.", who=M(f"common.teams.{c['owner']}.lower", ROLES[c['owner']]['short'].lower())))
     if reason == "Other" and not (details or "").strip():
-        raise ActionError("Add a few words on why, so the team knows.")
+        raise ActionError(M("dialogs.err.why", "Add a few words on why, so the team knows."))
     full = reason + (": " + details.strip() if (details or "").strip() else "")
-    d = {"id": new_id(), "rule": c["rule"], "key": c["key"], "ids": c["ids"], "title": c["title"], "reason": full, "by": ctx.role, "created": ctx.t}
+    d = {"id": new_id(), "rule": c["rule"], "key": c["key"], "ids": c["ids"], "title": c["title"], "reason": full, "by": ctx.role, "created": ctx.t,
+         "msg": {"title": to_store(c["title"])}}
     with ctx.store.lock:
         ctx.store.dismissed.append(d)
         ctx.store.save()
-    return {"toast": f"{c['rule']} dismissed", "undo": {"type": "dismissed", "id": d["id"]}}
+    return {"toast": M("svc.t.dismissed", f"{c['rule']} dismissed", rule=c['rule']), "undo": {"type": "dismissed", "id": d["id"]}}
 
 
 def propose(t: int, role: str, key: str) -> dict:
@@ -170,12 +174,13 @@ def propose(t: int, role: str, key: str) -> dict:
     _need_now(ctx)
     c = _find_card(ctx, key)
     if c.get("proposer") != ctx.role:
-        raise ActionError("Only the planner proposes this card.")
-    p = {"id": new_id(), "key": key, "created": ctx.t, "by": ctx.role, "rule": c["rule"], "title": c["title"], "action": c["action"], "owner": c["owner"]}
+        raise ActionError(M("svc.e.onlyPlanner", "Only the planner proposes this card."))
+    p = {"id": new_id(), "key": key, "created": ctx.t, "by": ctx.role, "rule": c["rule"], "title": c["title"], "action": c["action"], "owner": c["owner"],
+         "msg": {"title": to_store(c["title"]), "action": to_store(c["action"])}}
     with ctx.store.lock:
         ctx.store.proposals.append(p)
         ctx.store.save()
-    return {"toast": f"{c['rule']} proposed · waiting for the {ROLES[c['owner']]['short'].lower()}", "undo": {"type": "proposal", "id": p["id"]}}
+    return {"toast": M("svc.t.proposed", f"{c['rule']} proposed · waiting for the {ROLES[c['owner']]['short'].lower()}", rule=c['rule'], who=M(f"common.teams.{c['owner']}.lower", ROLES[c['owner']]['short'].lower())), "undo": {"type": "proposal", "id": p["id"]}}
 
 
 def tick(t: int, role: str, task_id: str, part: str, done: bool = True) -> dict:
@@ -184,9 +189,9 @@ def tick(t: int, role: str, task_id: str, part: str, done: bool = True) -> dict:
     _need_now(ctx)
     x = next((y for y in ctx.store.tasks if y["id"] == task_id), None)
     if not x or part not in x["assign"]:
-        raise ActionError("No such task part.")
+        raise ActionError(M("svc.e.noPart", "No such task part."))
     if not can_tick(x, part, ctx.role):
-        raise ActionError("You cannot tick this part.")
+        raise ActionError(M("svc.e.cannotTick", "You cannot tick this part."))
     with ctx.store.lock:
         prev = x["parts"].get(part)
         if done:
@@ -196,7 +201,7 @@ def tick(t: int, role: str, task_id: str, part: str, done: bool = True) -> dict:
         ctx.store.save()
     if not done:
         return {"toast": None, "undo": None}
-    return {"toast": f"{x['rule']} · {ASSIGN[part]['short']} part marked done", "undo": {"type": "part", "id": task_id, "part": part, "prev": prev}}
+    return {"toast": M("svc.t.ticked", f"{x['rule']} · {ASSIGN[part]['short']} part marked done", rule=x['rule'], team=ASSIGN[part]['short']), "undo": {"type": "part", "id": task_id, "part": part, "prev": prev}}
 
 
 def new_task(t: int, role: str, title: str, assign: list[str], due: int | None, note: str = "", link: str = "") -> dict:
@@ -204,7 +209,7 @@ def new_task(t: int, role: str, title: str, assign: list[str], due: int | None, 
     _need_now(ctx)
     title = (title or "").strip()
     if not title:
-        raise ActionError("Say what needs doing.")
+        raise ActionError(M("dialogs.err.what", "Say what needs doing."))
     assign = _assign(assign)
     x = {"id": new_id(), "parts": {}, "rule": "TASK", "key": "manual|" + new_id(), "kind": None, "check": "manual", "ids": [],
          "title": "Raised by the " + ROLES[ctx.role]["short"].lower(), "action": title[:120], "assign": assign,
@@ -212,12 +217,12 @@ def new_task(t: int, role: str, title: str, assign: list[str], due: int | None, 
     if (link or "").strip():   # optional order or ASN number (UX fix 4)
         hit = lookup(ctx, link.strip())
         if hit.get("kind") not in ("order", "asn"):
-            raise ActionError(hit.get("msg") or "No order or ASN with that number.")
+            raise ActionError(hit.get("msg") or M("svc.e.noRecord", "No order or ASN with that number."))
         x["link"] = {"kind": hit["kind"], "i": hit["i"], "label": link.strip()}
     with ctx.store.lock:
         ctx.store.tasks.append(x)
         ctx.store.save()
-    return {"toast": f"Task created · {len(assign)} role{'s' if len(assign) > 1 else ''}", "undo": {"type": "task", "id": x["id"]}}
+    return {"toast": M("svc.t.taskCreated", f"Task created · {len(assign)} role{'s' if len(assign) > 1 else ''}", count=len(assign), n=len(assign)), "undo": {"type": "task", "id": x["id"]}}
 
 
 # ---------------------------------------------------------------- task edits (UX fix 4)
@@ -225,9 +230,9 @@ def _own_task(ctx: Ctx, task_id: str) -> dict:
     from .engine import can_tick_any
     x = next((y for y in ctx.store.tasks if y["id"] == task_id and y["created"] <= ctx.t), None)
     if not x:
-        raise ActionError("No such task.")
+        raise ActionError(M("svc.e.noTask", "No such task."))
     if x["by"] != ctx.role and not can_tick_any(x, ctx.role):
-        raise ActionError("Only the person who set this task, or someone on it, can change it.")
+        raise ActionError(M("svc.e.notYours", "Only the person who set this task, or someone on it, can change it."))
     return x
 
 
@@ -240,11 +245,11 @@ def edit_task(t: int, role: str, task_id: str, due: int | None = None, assign: l
     prev = copy.deepcopy({k: x.get(k) for k in ("due", "assign", "parts", "notes", "edits")})
     ch = []
     if clear_due and x.get("due") is not None:
-        ch.append("Due time removed")
+        ch.append(M("svc.ed.dueRemoved", "Due time removed"))
         x_due = None
     elif due not in (None, "") and int(due) != x.get("due"):
         x_due = int(due)
-        ch.append(f"Due changed to {when(x_due)}")
+        ch.append(M("svc.ed.due", f"Due changed to {when(x_due)}", when=When(x_due)))
     else:
         x_due = x.get("due")
     new_assign = None
@@ -252,12 +257,12 @@ def edit_task(t: int, role: str, task_id: str, due: int | None = None, assign: l
         a = _assign(assign)
         if sorted(a) != sorted(x["assign"]):
             new_assign = a
-            ch.append("Team changed to " + " and ".join(ASSIGN[k]["short"] for k in a))
+            ch.append(M("svc.ed.team", "Team changed to " + " and ".join(ASSIGN[k]["short"] for k in a), teams=[ASSIGN[k]["short"] for k in a]))
     note = (note or "").strip()
     if note:
-        ch.append(f"Note: “{note[:200]}”")
+        ch.append(M("svc.ed.note", f"Note: “{note[:200]}”", note=note[:200]))
     if not ch:
-        return {"toast": "No changes", "undo": None}
+        return {"toast": M("svc.t.noChanges", "No changes"), "undo": None}
     with ctx.store.lock:
         x["due"] = x_due
         if new_assign is not None:
@@ -265,9 +270,11 @@ def edit_task(t: int, role: str, task_id: str, due: int | None = None, assign: l
             x["parts"] = {k: v for k, v in (x.get("parts") or {}).items() if k in new_assign}
         if note:
             x.setdefault("notes", []).append({"t": ctx.t, "by": ctx.role, "text": note[:200]})
-        x.setdefault("edits", []).extend({"t": ctx.t, "by": ctx.role, "what": c} for c in ch)
+        x.setdefault("edits", []).extend({"t": ctx.t, "by": ctx.role, "what": c, "msg": to_store(c)} for c in ch)
         ctx.store.save()
-    return {"toast": f"{x['rule'] if x['rule'] != 'TASK' else 'Task'} · " + "; ".join(ch), "undo": {"type": "task-edit", "id": x["id"], "prev": prev}}
+    return {"toast": M("svc.t.edited", f"{x['rule'] if x['rule'] != 'TASK' else 'Task'} · " + "; ".join(ch),
+                       what=x["rule"] if x["rule"] != "TASK" else M("svc.t.task", "Task"), ch=M("svc.t.semi", "; ".join(ch), items=ch)),
+            "undo": {"type": "task-edit", "id": x["id"], "prev": prev}}
 
 
 def cancel_task(t: int, role: str, task_id: str) -> dict:
@@ -276,13 +283,14 @@ def cancel_task(t: int, role: str, task_id: str) -> dict:
     _need_now(ctx)
     x = _own_task(ctx, task_id)
     if x["by"] != ctx.role:
-        raise ActionError(f"Only the {ROLES[x['by']]['short'].lower()}, who set this task, can cancel it.")
+        raise ActionError(M("svc.e.onlyOwner", f"Only the {ROLES[x['by']]['short'].lower()}, who set this task, can cancel it.", who=M(f"common.teams.{x['by']}.lower", ROLES[x['by']]['short'].lower())))
     with ctx.store.lock:
         ctx.store.tasks.remove(x)
         x["cancelled"] = {"t": ctx.t, "by": ctx.role}
         ctx.store.s.setdefault("cancelled", []).append(x)
         ctx.store.save()
-    return {"toast": f"{x['rule'] if x['rule'] != 'TASK' else 'Task'} cancelled", "undo": {"type": "task-cancel", "id": x["id"]}}
+    return {"toast": M("svc.t.cancelled", f"{x['rule'] if x['rule'] != 'TASK' else 'Task'} cancelled", what=x["rule"] if x["rule"] != "TASK" else M("svc.t.task", "Task")),
+            "undo": {"type": "task-cancel", "id": x["id"]}}
 
 
 def seed(t: int, role: str) -> dict:
@@ -297,56 +305,58 @@ def seed(t: int, role: str) -> dict:
             if c:
                 ctx.store.tasks.append({"id": new_id(), "parts": {}, "rule": c["rule"], "key": c["key"], "grp": c.get("grp"), "kind": c["kind"],
                                         "check": c["check"], "ids": c["ids"], "title": c["title"], "action": c["action"], "assign": c["assign"],
-                                        "due": at + 180, "note": "Example task", "by": c["owner"], "created": at})
+                                        "due": at + 180, "note": "Example task", "by": c["owner"], "created": at, "msg": {k: to_store(c[k]) for k in ("title", "action", "why", "doer", "done") if k in c}})
                 made.append(c["rule"])
         if not any(x["rule"] == "IN-01" for x in cs):
             ctx.store.tasks.append({"id": new_id(), "parts": {}, "rule": "TASK", "key": "manual|" + new_id(), "kind": None, "check": "manual", "ids": [],
                                     "title": "Raised by the inbound sup.", "action": "Recount the oldest delivery at the dock with the floor team",
-                                    "assign": ["in", "floor"], "due": at + 120, "note": "Example task", "by": "in", "created": at})
+                                    "assign": ["in", "floor"], "due": at + 120, "note": "Example task", "by": "in", "created": at,
+                                    "msg": {"title": to_store(M("svc.seed.title", "Raised by the inbound sup.")),
+                                            "action": to_store(M("svc.seed.action", "Recount the oldest delivery at the dock with the floor team"))}})
             made.append("TASK")
         ctx.store.save()
-    return {"toast": f"Added {len(made)} example tasks ({', '.join(made)})", "undo": None}
+    return {"toast": M("svc.t.seeded", f"Added {len(made)} example tasks ({', '.join(made)})", count=len(made), n=len(made), rules=", ".join(made)), "undo": None}
 
 
 def save_cfg(t: int, role: str, values: dict) -> dict:
     ctx = make_ctx(t, None, role)
     _need_now(ctx)
     if ctx.role != "mgr":
-        raise ActionError("Only the operations manager can change the limits.")
+        raise ActionError(M("svc.e.onlyMgr", "Only the operations manager can change the limits."))
     prev = copy.deepcopy(ctx.store.cfg)
     ch, new = [], dict(ctx.store.cfg)
     for k, lab, unit, _, mn, mx, _st in CFG_META:
         try:
             v = float(values.get(k, ctx.store.cfg[k]))
         except (TypeError, ValueError):
-            raise ActionError(f"{lab}: enter {mn}–{mx}")
+            raise ActionError(M("svc.e.enter", f"{lab}: enter {mn}–{mx}", lab=lab, mn=mn, mx=mx))
         v = int(v) if v.is_integer() else v
         if not (mn <= v <= mx) or (k in CFG_CHOICES and v not in [c[0] for c in CFG_CHOICES[k]]):
-            raise ActionError(f"{lab}: enter {mn}–{mx}" if k not in CFG_CHOICES else f"{lab}: pick one of the choices")
+            raise ActionError(M("svc.e.enter2", f"{lab}: enter {mn}–{mx}", lab=lab, mn=mn, mx=mx) if k not in CFG_CHOICES else M("svc.e.pick", f"{lab}: pick one of the choices", lab=lab))
         if v != ctx.store.cfg[k]:
             ch.append(f"{lab} {ctx.store.cfg[k]} → {v}")
             new[k] = v
-    msgs = ["Changed limit: " + m for m in ch]
+    msgs = [M("svc.log.limit", "Changed limit: " + m, v=m) for m in ch]
     # Who each rule's tasks go to (I24): {rule: [assign keys]}; the default list means "no override"
     tch = []
     if "team" in values:
         from .teams import DEFAULT_TEAM, clean, names, overrides
         if not isinstance(values["team"], dict):
-            raise ActionError("Teams: send one list of teams per rule.")
+            raise ActionError(M("svc.e.teams", "Teams: send one list of teams per rule."))
         cur = overrides(ctx.store.cfg)
         team = dict(cur)
         for r, ks in values["team"].items():
             if r not in DEFAULT_TEAM:
-                raise ActionError(f"{r} has no cards to send.")
+                raise ActionError(M("svc.e.noCards", f"{r} has no cards to send.", r=r))
             ks = [ks] if isinstance(ks, str) else list(ks or [])
             if not ks:
-                raise ActionError(f"{r}: pick at least one team.")
+                raise ActionError(M("svc.e.pickTeam", f"{r}: pick at least one team.", r=r))
             if any(k not in ASSIGN for k in ks):
-                raise ActionError(f"{r}: unknown team.")
+                raise ActionError(M("svc.e.unknownTeam", f"{r}: unknown team.", r=r))
             c = clean(r, ks)
             was, now = cur.get(r, DEFAULT_TEAM[r]), c or DEFAULT_TEAM[r]
             if sorted(was) != sorted(now):
-                tch.append(f"Changed who {r} goes to: {names(was)} → {names(now)}")
+                tch.append(M("svc.log.teams", f"Changed who {r} goes to: {names(was)} → {names(now)}", r=r, was=names(was), now=names(now)))
             if c:
                 team[r] = c
             else:
@@ -354,27 +364,29 @@ def save_cfg(t: int, role: str, values: dict) -> dict:
         if tch:
             new["team"] = team
     if not ch and not tch:
-        return {"toast": "No changes", "undo": None}
+        return {"toast": M("svc.t.noChanges", "No changes"), "undo": None}
     with ctx.store.lock:
         ctx.store.s["cfg"] = new
         for m in msgs + tch:
-            ctx.store.log.append({"t": ctx.t, "by": ctx.role, "msg": m})
+            ctx.store.log.append({"t": ctx.t, "by": ctx.role, "msg": m, "m": to_store(m)})
         ctx.store.save()
-    parts = ([f"{len(ch)} limit{'s' if len(ch) > 1 else ''}"] if ch else []) + ([f"{len(tch)} rule team{'s' if len(tch) > 1 else ''}"] if tch else [])
-    return {"toast": " and ".join(parts) + " saved", "undo": {"type": "cfg", "prev": prev, "nlog": len(ch) + len(tch)}}
+    parts = ([M("svc.t.nLimits", f"{len(ch)} limit{'s' if len(ch) > 1 else ''}", count=len(ch), n=len(ch))] if ch else []) + \
+        ([M("svc.t.nTeams", f"{len(tch)} rule team{'s' if len(tch) > 1 else ''}", count=len(tch), n=len(tch))] if tch else [])
+    return {"toast": M("svc.t.saved", " and ".join(parts) + " saved", what=M("svc.t.and", " and ".join(parts), items=parts)),
+            "undo": {"type": "cfg", "prev": prev, "nlog": len(ch) + len(tch)}}
 
 
 def reset_cfg(t: int, role: str) -> dict:
     ctx = make_ctx(t, None, role)
     _need_now(ctx)
     if ctx.role != "mgr":
-        raise ActionError("Only the operations manager can change the limits.")
+        raise ActionError(M("svc.e.onlyMgr", "Only the operations manager can change the limits."))
     prev = copy.deepcopy(ctx.store.cfg)
     with ctx.store.lock:
         ctx.store.s["cfg"] = copy.deepcopy(CFG_DEF)
-        ctx.store.log.append({"t": ctx.t, "by": ctx.role, "msg": "Reset all limits to defaults"})
+        ctx.store.log.append({"t": ctx.t, "by": ctx.role, "msg": M("svc.log.reset", "Reset all limits to defaults")})
         ctx.store.save()
-    return {"toast": "Limits back to defaults", "undo": {"type": "cfg", "prev": prev, "nlog": 1}}
+    return {"toast": M("svc.t.reset", "Limits back to defaults"), "undo": {"type": "cfg", "prev": prev, "nlog": 1}}
 
 
 def undo(token: dict) -> dict:
@@ -416,11 +428,11 @@ def undo(token: dict) -> dict:
             if n:
                 del store.log[-n:]
         else:
-            raise ActionError("Nothing to undo.")
+            raise ActionError(M("svc.e.nothingUndo", "Nothing to undo."))
         store.save()
-    return {"toast": "Undone", "undo": None}
+    return {"toast": M("svc.t.undone", "Undone"), "undo": None}
 
 
 def reset_demo() -> dict:
     get_store().reset()
-    return {"toast": "Demo reset", "undo": None}
+    return {"toast": M("svc.t.demoReset", "Demo reset"), "undo": None}

@@ -10,6 +10,7 @@ This repo is a student prototype of a warehouse "digital twin" for DSV (SUTD 40.
 ## How the code is split
 - `backend/` (Python) does every calculation: data build, replay snapshot, rules, projections, KPIs, what-if, shared state.
 - `frontend/` (React + TypeScript) does layout and interaction only. Do not put business logic or calculations in `.tsx` files; add a field to the backend screen's output instead.
+- No hard-coded UI text; add it to en.json and zh.json. (`frontend/src/locales/`; backend text goes out as `M(key, english, values)` from `backend/app/i18n.py`.)
 - One screen = one backend file in `backend/app/screens/<screen>.py` (function `v_<screen>`) + one frontend file in `frontend/src/views/<Screen>.tsx`. The JSON shape is typed in `frontend/src/types.ts`.
 - Shared code (`backend/app/engine.py`, `dataset.py`, `build_data.py`, `screens/common.py`) is used by every screen. Change it only when the task is for F14, and keep existing function signatures working.
 - New rules: add them in a new file (for example `backend/app/rules_inbound.py`) and wire them in with as small a change to `engine.py` as possible.
