@@ -279,3 +279,38 @@ def test_providers_and_server_keys(fake, monkeypatch):
     assert claude["setup"] is True          # the server key is for Gemini; a question to Claude has no key
     with pytest.raises(svc.ActionError):
         A.ask({"question": "hi", "provider": "other", "t": FRI_0900})
+
+
+# ---------------------------------------------------------------- KPI tiles under an answer (I37)
+def _answer_with(value, what):
+    return [NS(stop_reason="tool_use", content=[_use("answer", {
+        "text": f"There are {value} {what} (Dashboard).", "numbers": [{"value": value, "what": what, "screen": "dashboard", "record": ""}],
+        "task": {"title": "", "note": ""}})])]
+
+
+def test_answer_shows_matching_dashboard_tile(fake, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SERVER_KEY)
+    tile = svc.frame(FRI_0900, None, "in", "dashboard", {})["data"]["tiles"][0]       # Deliveries waiting at the dock
+    fake(_answer_with(tile["valText"], "deliveries waiting at the dock"))
+    r = _ask("How many deliveries are waiting at the dock?", role="in", view="dashboard")
+    assert len(r["tiles"]) == 1
+    got = r["tiles"][0]
+    assert (got["lab"], got["valText"], got["st"], got["word"], got["bullet"]) == (tile["lab"], tile["valText"], tile["st"], tile["word"], tile["bullet"])
+
+
+def test_tile_needs_same_value_and_a_shared_word(fake, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SERVER_KEY)
+    tile = svc.frame(FRI_0900, None, "in", "dashboard", {})["data"]["tiles"][0]
+    fake(_answer_with(tile["valText"], "rule cards open"))                             # same value, unrelated words
+    assert _ask(role="in", view="dashboard")["tiles"] == []
+    A._sessions.clear()
+    fake(_answer_with("99999", "deliveries waiting at the dock"))                     # right words, other value
+    assert _ask(role="in", view="dashboard", session="s2")["tiles"] == []
+    assert A._norm("2.4 h") == A._norm("2.4 hours") == "2.4" and A._norm("1,460") == "1460"
+
+
+def test_no_tiles_when_not_answered(fake, monkeypatch):
+    assert _ask(role="in", view="dashboard").get("tiles", []) == []                   # no key: not set up
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SERVER_KEY)
+    fake([NS(stop_reason="refusal", content=[])])
+    assert _ask(role="in", view="dashboard", session="s3")["tiles"] == []

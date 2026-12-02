@@ -781,6 +781,9 @@ html[data-tour] .asst,html[data-tour] .asst-scrim,html[data-tour] .asst-btn{disp
 .asst-more{font-size:var(--fs-sm);color:var(--muted)}
 .asst-err{color:var(--late)}
 .asst-src{display:flex;flex-wrap:wrap;gap:6px}
+.asst-tiles{display:grid;gap:8px;margin:4px 0 8px}
+.asst-tiles .dtile{cursor:pointer}
+.asst-tiles .dt-val{font-size:calc(22px * var(--fs-scale))}
 .chip.sm{font-size:var(--fs-xs);padding:2px 10px;min-height:28px;cursor:pointer;color:var(--ink)}
 .chip.sm:hover{border-color:var(--accent)}
 .asst-task{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line);font-size:var(--fs-sm)}
