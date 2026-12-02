@@ -1,11 +1,10 @@
-# Builds the React frontend and publishes it to GitHub Pages on every push to main.
-# The Python backend runs on Render (see render.yaml); its URL comes from the
-# repo variable VITE_API_BASE (Settings → Secrets and variables → Actions → Variables).
+# OLD: the frontend now runs on Render (service dymos-digital-twin in render.yaml).
+# This workflow only runs by hand (Actions tab → Run workflow), as a fallback while
+# moving to Render. Delete this file once the Render site works.
+# The backend URL comes from the repo variable VITE_API_BASE.
 name: Deploy frontend to GitHub Pages
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

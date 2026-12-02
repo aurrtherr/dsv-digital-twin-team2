@@ -90,7 +90,8 @@ Pick your feature in `WORK_SPLIT.md` first, and only change the files listed for
 | `docs/analysis/` | Block-by-block explanation of the early analysis, and the DSV strategy check with sources. |
 | `docs/course/` | Course materials copied into the team doc: DSV brief, course addendum (7 Nov), midterm guideline. |
 | `docs/archive/` | Midterm Q&A prep. |
-| `.github/workflows/pages.yml`, `render.yaml` | Online demo: frontend build for GitHub Pages and backend setup for Render (see *Online demo*). |
+| `render.yaml` | Online demo: frontend and backend setup for Render (see *Online demo*). |
+| `.github/workflows/pages.yml` | Old GitHub Pages build, run by hand only. To be deleted once the Render site works. |
 | `data/` | Empty. Put the DSV Excel files here (they are not committed, see below). |
 
 ### Folder structure
@@ -100,8 +101,8 @@ DSV_DigitalTwin_Team2/
 ├── README.md                  # this file
 ├── AGENTS.md                  # rules for AI coding assistants
 ├── WORK_SPLIT.md              # features (F1–F16), improvements, owners, files
-├── render.yaml                # backend setup for Render
-├── .github/workflows/pages.yml  # frontend build for GitHub Pages
+├── render.yaml                # frontend and backend setup for Render
+├── .github/workflows/pages.yml  # old GitHub Pages build (run by hand only)
 ├── backend/                   # Python (FastAPI): every calculation
 │   ├── requirements.txt
 │   ├── app/
@@ -180,7 +181,7 @@ The port was checked against `prototype_archive/twin.html`:
 
 ## Online demo
 
-For the team to check progress: **https://aurrtherr.github.io/dsv-digital-twin-team2/**
+For the team to check progress: **https://dymos-digital-twin.onrender.com**
 
 ### Logging in
 
@@ -201,16 +202,16 @@ The app opens on a **Select your role** page with five cards. There is no name o
 
 ### How it is hosted
 
-- **Frontend** is on GitHub Pages. `.github/workflows/pages.yml` builds `frontend/` and publishes it every time something is merged into `main`, so the link always shows the latest `main`.
-- **Backend** is on Render's free plan, set up from `render.yaml`. GitHub Pages can only host static files, so the Python backend has to run somewhere else. The frontend finds it through the repo variable `VITE_API_BASE` (Settings → Secrets and variables → Actions → Variables).
+Both halves are on Render's free plan, set up from `render.yaml`. Render rebuilds them every time something is merged into `main`, so the link always shows the latest `main`.
+- **Frontend** is the static site `dymos-digital-twin`. It builds `frontend/` and serves the result. It does not sleep.
+- **Backend** is the web service `dsv-twin-api` (Python). The frontend finds it through the environment variable `VITE_API_BASE`, set on `dymos-digital-twin` in the Render dashboard (**Environment**).
 - The free backend goes to sleep after about 15 minutes with no use. The first load after that takes about a minute, so open the link early before a demo.
 - Tasks, approvals and limits changed on the online demo are shared by everyone using it, and reset when the backend is redeployed.
 
 One-time setup (only the repo owner needs to do this):
-1. On render.com: New → Blueprint → this repo. Copy the service URL.
-2. On GitHub: add the repo variable `VITE_API_BASE` = that URL, with no slash at the end.
-3. On GitHub: Settings → Pages → Source → **GitHub Actions**.
-4. Merge anything into `main`, or run the workflow by hand from the Actions tab.
+1. On render.com: New → Blueprint → this repo (or **Manual Sync** on the existing Blueprint). It creates `dsv-twin-api` and `dymos-digital-twin`.
+2. When asked for `VITE_API_BASE`, paste the URL of `dsv-twin-api`, with no slash at the end, then **Apply**.
+3. When `dymos-digital-twin` shows **Live**, check its link at the top of its page. If the name was taken, Render adds a random ending; update the link in this README.
 
 ### Updating the online demo
 
@@ -219,15 +220,14 @@ The online demo always shows what is on `main`. To update it, get your change me
 1. Push your branch and open a pull request (see *New to the repo? Start here*).
 2. Merge the pull request into `main`.
 3. Both halves update by themselves:
-   - **Frontend:** GitHub Actions rebuilds it. Watch the **Actions** tab: when "Deploy frontend to GitHub Pages" turns green (about 2 minutes), the site is updated.
+   - **Frontend:** Render rebuilds it (about 2–3 minutes). Progress is on the Render dashboard → `dymos-digital-twin` → **Events**; when it shows **Live**, the site is updated.
    - **Backend:** Render sees the new commit on `main` and redeploys it (about 2–5 minutes). Progress is on the Render dashboard → `dsv-twin-api` → **Events**.
 4. Open the demo link and hard-refresh (**Cmd + Shift + R** on Mac, **Ctrl + Shift + R** on Windows) so your browser does not show the old version.
 
 If it did not update:
-- **Actions run is red:** open it to see the error. It is usually a TypeScript error, so run `cd frontend && npm run build` locally, fix it, and merge the fix.
-- **Frontend to redeploy without a new commit:** Actions tab → **Deploy frontend to GitHub Pages** → **Run workflow** → branch `main`.
-- **Backend to redeploy by hand** (only the repo owner can do this): Render dashboard → `dsv-twin-api` → **Manual Deploy** → **Deploy latest commit**.
-- **Backend URL changed:** update the repo variable `VITE_API_BASE`, then run the frontend workflow again.
+- **Frontend deploy failed:** open it in `dymos-digital-twin` → **Events** to see the log. It is usually a TypeScript error, so run `cd frontend && npm run build` locally, fix it, and merge the fix.
+- **To redeploy by hand** (only the repo owner can do this): Render dashboard → `dymos-digital-twin` or `dsv-twin-api` → **Manual Deploy** → **Deploy latest commit**.
+- **Screens show no data, or the backend URL changed:** check `VITE_API_BASE` in `dymos-digital-twin` → **Environment**, then **Manual Deploy** → **Clear build cache & deploy** (the value is built into the site).
 
 Redeploying the backend clears tasks, approvals and limit changes made on the online demo.
 
