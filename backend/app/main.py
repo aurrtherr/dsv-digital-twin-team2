@@ -7,10 +7,11 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from . import assistant
 from . import service as svc
 
 app = FastAPI(title="Warehouse Twin API", version="1.0.0",
@@ -207,6 +208,17 @@ def cfg_reset(b: Base) -> dict:
 @app.post("/api/actions/undo")
 def undo(b: UndoIn) -> dict:
     return _wrap(svc.undo, b.token)
+
+
+@app.get("/api/assistant/status")
+def assistant_status() -> dict:
+    return assistant.status()
+
+
+@app.post("/api/assistant")
+def assistant_ask(b: dict[str, Any], x_user_key: Optional[str] = Header(default=None)) -> dict:
+    """Ask Dymos (UX fix 15). A key in X-User-Key is used for this request only: never stored, logged or returned."""
+    return _wrap(assistant.ask, b, x_user_key)
 
 
 @app.post("/api/actions/reset")
