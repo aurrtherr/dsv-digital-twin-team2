@@ -133,7 +133,7 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
         wk = lambda v: 100 * (ok + v / 100 * o["N"]) / (n + o["N"])
         if o and o["mid"] is not None:
             pj, plo, phi = wk(o["mid"]), wk(o["mn"]), wk(o["mx"])
-            ptxt = f"about {_pct(pj)} ({_pct(plo)}–{_pct(phi)})"
+            ptxt = f"about {_pct(pj)} ({_pct(plo)}–{_pct(phi)})" + (" · low confidence" if o["f"].get("lowConf") else "")
             meth = o["method"] + " Added to the earlier weekdays’ result."
         else:
             pj, plo, phi, ptxt, meth = now, None, None, _pct(now), None

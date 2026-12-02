@@ -577,7 +577,7 @@ def test_projections_shown_one_way(store, monkeypatch):
             assert pj and pj["method"] and goal["projMethod"]
             assert pj["label"].startswith(("Projected", "Result"))
             if not pj.get("done"):
-                assert re.match(r"about .+ \(.+–.+\)$", pj["text"]), pj
+                assert re.match(r"about .+ \(.+–.+\)( · low confidence)?$", pj["text"]), pj
             if r in ("plan", "dq"):          # the same measure on both screens
                 assert pj["text"] == goal["projText"], (r, t, pj["text"], goal["projText"])
             txt = json.dumps([dash, goal], ensure_ascii=False)
@@ -650,3 +650,17 @@ def test_best_method_per_measure_and_hour():
             else:
                 assert ch["mae"][f["chosen"]] == best
             assert f["method"] and not __import__("re").search(r"\b(will|AI)\b", f["method"])
+
+
+# ---------------------------------------------------------------- UX fix 14f: honest ranges
+def test_honest_ranges():
+    """Range = value ± the 80th percentile of past absolute errors (projected day left out); coverage is re-scored leave-
+    one-day-out; under 6 in 10 the projection says "low confidence"."""
+    from app.forecast import LOW_CONF, _halfwidth, coverage, forecast
+    t, T = FRI_0900, 20 * 1440 + 18 * 60
+    for k in ("due", "handed", "issues", "dock"):
+        f = forecast(k, t, T)
+        hw = _halfwidth(k, 540, 1080, (20,), f["chosen"])
+        assert abs((f["high"] - f["value"]) - hw) < 1e-6 or f["high"] == 100 or f["low"] == 0
+        assert f["coverage"] == coverage(k, 540, 1080, (20,))
+        assert f["lowConf"] == (f["coverage"] < LOW_CONF) and (("low confidence" in __import__("app.forecast", fromlist=["text"]).text(f)) == f["lowConf"])
