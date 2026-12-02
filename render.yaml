@@ -1,5 +1,6 @@
 # Render Blueprint for the Python backend (free plan; sleeps after ~15 min idle,
-# first request after that takes ~1 min). Shared demo state resets on each deploy.
+# first request after that takes ~1 min) and the frontend static site.
+# Shared demo state resets on each backend deploy.
 services:
   - type: web
     name: dsv-twin-api
@@ -17,3 +18,21 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+
+  # React frontend as a free static site; the link comes from the name:
+  # https://dymos-digital-twin.onrender.com
+  - type: web
+    name: dymos-digital-twin
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      # Backend URL, e.g. https://dsv-twin-api.onrender.com (no slash at the end).
+      # Set it in the Render dashboard; it is built into the site, so redeploy after changing it.
+      - key: VITE_API_BASE
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
