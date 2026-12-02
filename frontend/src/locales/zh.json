@@ -1407,12 +1407,15 @@
         "placeholderNote": "没有可用尺寸 · {{n}}",
         "shared": "被多个订单共用的纸箱编号",
         "urgent": "Urgent Flag = Y",
-        "urgentNote": "到目前为止 {{rows}} 个出库行中有 {{pct}}%，因此无法用来排序"
+        "urgentNote": "到目前为止 {{rows}} 个出库行中有 {{pct}}%，因此无法用来排序。在客户说明该标记的含义之前，计划日期早于下单日期的订单视为加急（DQ-01）",
+        "noRef": "没有货件参考号的 ASN",
+        "noRefNote": "{{types}} · 在客户确认使用哪个参考号之前，主管改按 ASN 核查 · {{n}}"
       },
       "leadRest": " 孪生把可疑记录标记为已核查并保留；不删除任何内容。数据问题交给您，而不是现场。",
       "cards": "数据卡片",
       "needLabel_one": "{{n}} 条未处理记录现在需要标记。",
-      "needLabel_other": "{{n}} 条未处理记录现在需要标记。"
+      "needLabel_other": "{{n}} 条未处理记录现在需要标记。",
+      "noneYet": "暂无"
     }
   },
   "rules": {

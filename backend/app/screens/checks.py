@@ -33,6 +33,14 @@ def v_checks(ctx: Ctx, snap: Snap, p: dict) -> dict:
         by_type[D.dns[D.o_dn[i]]] = by_type.get(D.dns[D.o_dn[i]], 0) + 1
     rows_t = int(D.o_rows[made].sum()) if D.dq_t else q["outbound_rows"]
     urg_t = int(D.o_urgent[made].sum()) if D.dq_t else q["urgent_y_rows"]
+    # I17: ASNs with no shipment ref, counted once the delivery has arrived (docked, or received when it has no dock time)
+    arrived = lambda i: (D.a_has_dock[i] and D.a_dock[i] <= t) or (not D.a_has_dock[i] and D.a_has_gr[i] and D.a_gr[i] <= t)
+    no_ref = [i for i in range(len(D.asns)) if not D.asns[i][5]]
+    no_ref_t, ref_types = 0, {}
+    for i in no_ref:
+        if arrived(i):
+            no_ref_t += 1
+            ref_types[D.types[D.a_type[i]]] = ref_types.get(D.types[D.a_type[i]], 0) + 1
     rows = [
         ["DQ-01", M("checks.b.c.planBefore", "Planned date before order date"), upto("early", q["planned_before_created"]), "orders",
          M("checks.b.c.planBeforeNote", f"Label as likely urgent orders · {wk(q['planned_before_created'])}", n=wk(q['planned_before_created']))],
@@ -47,7 +55,10 @@ def v_checks(ctx: Ctx, snap: Snap, p: dict) -> dict:
         ["DQ-07", M("checks.b.c.noZone", "Inbound rows with no putaway zone"), upto("no_zone", q["rows_no_zone"]), "rows", wk(q["rows_no_zone"])],
         ["DQ-07", M("checks.b.c.placeholder", "Placeholder carton size (“X X”)"), upto("placeholder", q["placeholder_sizes"]), "rows", M("checks.b.c.placeholderNote", f"No usable dimensions · {wk(q['placeholder_sizes'])}", n=wk(q['placeholder_sizes']))],
         ["DQ-07", M("checks.b.c.shared", "Carton IDs shared by more than one order"), upto("shared", q["shared_carton_ids"]), "cartons", wk(q["shared_carton_ids"])],
-        ["—", M("checks.b.c.urgent", "Urgent Flag = Y"), urg_t, "rows", M("checks.b.c.urgentNote", f"{to_fixed(pct(urg_t, rows_t), 0)}% of {fmt(rows_t)} outbound rows so far, so it cannot rank anything", pct=Fix(pct(urg_t, rows_t), 0), rows=rows_t)],
+        ["—", M("checks.b.c.noRef", "ASNs with no shipment ref"), no_ref_t, "ASNs",
+         M("checks.b.c.noRefNote", f"{', '.join(f'{k} {fmt(v)}' for k, v in sorted(ref_types.items(), key=lambda kv: -kv[1])) or 'None yet'} · supervisors check by ASN instead, until the client says which reference to use · {wk(len(no_ref))}",
+           types=", ".join(f"{k} {fmt(v)}" for k, v in sorted(ref_types.items(), key=lambda kv: -kv[1])) or M("checks.b.noneYet", "None yet"), n=wk(len(no_ref)))],
+        ["—", M("checks.b.c.urgent", "Urgent Flag = Y"), urg_t, "rows", M("checks.b.c.urgentNote", f"{to_fixed(pct(urg_t, rows_t), 0)}% of {fmt(rows_t)} outbound rows so far, so it cannot rank anything. Until the client says what the flag means, an order counts as urgent when its planned date is before its order date (DQ-01)", pct=Fix(pct(urg_t, rows_t), 0), rows=rows_t)],
     ]
 
 
