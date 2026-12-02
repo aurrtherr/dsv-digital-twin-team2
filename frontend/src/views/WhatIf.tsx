@@ -9,6 +9,41 @@ import { JOB } from '../components/common';
 // Details and table always agree. Older responses that arrive late are dropped.
 const PRESETS = [-20, -10, 10, 20, 50];
 
+// I8: earlier handover. The backend sends every step; the slider only picks which one to show.
+function Handover({ h }: { h: any }) {
+  const [mode, setMode] = useState(0);
+  const [at, setAt] = useState<number[]>(h.modes.map((m: any) => m.start));
+  const m = h.modes[mode], s = m.steps[at[mode]];
+  const pick = (i: number) => setAt(a => a.map((v, k) => (k === mode ? i : v)));
+  const rows = m.chart.rows.map((r: any) => ({ ...r, hl: r.h === s.h }));
+  return (
+    <>
+      <div className="head" style={{ marginTop: 28 }}><div><h2>Looking back: earlier handover</h2><p className="sub">If this week’s orders had been handed to the forwarder sooner, how many late ones would have been on time? {h.n} orders planned 17–23 Aug, whole week. It does not follow the replay time.</p></div>
+        <span className="chip">What happened: <b>{h.late0} late ({h.share0})</b></span></div>
+      <div className="wi" style={{ marginBottom: 20 }}>
+        <section className="panel">
+          <div className="chips" role="group" aria-label="Type of change">
+            {h.modes.map((x: any, i: number) => <button key={x.key} type="button" className={`btn sm${i === mode ? ' pri' : ''}`} aria-pressed={i === mode} onClick={() => setMode(i)}>{x.label}</button>)}
+          </div>
+          <p aria-live="polite" style={{ fontSize: 'var(--fs-lg)', lineHeight: 1.4, margin: '14px 0' }}><b>{s.answer}</b></p>
+          <label htmlFor="ho-slider" className="muted small">{m.slider}: <b className="num" style={{ color: 'var(--ink)' }}>{s.hText}</b></label>
+          <input id="ho-slider" type="range" min={0} max={m.steps.length - 1} step={1} value={at[mode]} aria-valuetext={s.hText} onChange={e => pick(+e.target.value)} />
+          <div className="muted small" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}><span>{m.steps[0].hText}</span><span>{m.steps[m.steps.length - 1].hText}</span></div>
+          <div className="tbl-wrap" style={{ marginTop: 12 }}><table><thead><tr><th>Order type</th><th className="r">Orders</th><th className="r">Late</th><th className="r">Late in scenario</th></tr></thead>
+            <tbody>{s.dn.map((r: any) => <tr key={r.name}><td>{r.name}</td><td className="r num">{r.orders}</td><td className="r num">{r.late0}</td><td className="r num"><b>{r.late}</b></td></tr>)}
+              <tr><td><b>All</b></td><td className="r num"><b>{h.n}</b></td><td className="r num"><b>{h.late0}</b></td><td className="r num"><b>{s.late}</b></td></tr></tbody></table></div>
+          <p className="muted small" style={{ margin: '10px 0 0' }}>{s.moved} of {h.n} orders move earlier in this scenario, including orders that were already on time.</p>
+        </section>
+        <section className="panel"><h2>Late orders by {m.label.toLowerCase()}</h2>
+          <SvgBars spec={{ ...m.chart, rows }} />
+          {h.facts.map((f: string) => <p key={f} className="small" style={{ margin: '8px 0 0' }}>{f}</p>)}
+          <p className="muted small" style={{ margin: '10px 0 0' }}>A look back at what was recorded, not a forecast and not a plan. An order is never moved before it was created and fully packed. Pickup times, trucks, docks and people are not modelled, so it does not show that an earlier handover was possible. “Ready” is a scan time, not proof that the goods were standing idle.</p>
+        </section>
+      </div>
+    </>
+  );
+}
+
 export default function WhatIf() {
   const { frame, ui, set } = useApp();
   const [d, setD] = useState<any>(frame.data);
@@ -67,6 +102,7 @@ export default function WhatIf() {
               <tbody>{d.table.map((r: any) => <tr key={r.day} className={r.weekend ? 'wkend' : ''}><td>{r.day}</td><td className="r num">{r.lines}</td><td className="r num">{r.linesX}</td><td className="r num">{r.people0}</td><td className="r num"><b>{r.people}</b></td><td style={{ color: r.over && !r.weekend ? 'var(--due)' : 'inherit' }}>{r.gap}</td></tr>)}</tbody></table></div></details>
         </section>
       </div>
+      {frame.data.handover && <Handover h={frame.data.handover} />}
       <section className="panel"><h2>How it is worked out</h2><p className="muted" style={{ margin: 0 }}>People needed = lines that day × (1 + change) ÷ lines per person, rounded up. Lines per person = this week’s average lines a day ÷ today’s 20 people, on weekdays unless Settings says all 7 days, so at 0% a typical weekday needs today’s 20. Assumptions to confirm with the client: the 20 people cover inbound and outbound together, each person handles the same number of lines however busy it gets, and the cost per extra person-day. A prototype on one week of data.</p></section>
     </>
   );
