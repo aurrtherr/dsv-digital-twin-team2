@@ -134,8 +134,8 @@ def test_priorities_goal_and_packing_per_role(store, monkeypatch):
         assert affected == sorted(affected, reverse=True), role   # ranked by orders or deliveries affected
     assert len(seen) == 5
     out = svc.frame(FRI_0900, None, "out", "priorities", {})["data"]["goal"]
-    assert (out["nowText"], out["nowWhat"]) == ("3%", "handed over so far")
-    assert "3% handed over so far" in out["sentence"] and "now 3%" not in out["sentence"]
+    assert (out["nowText"], out["nowWhat"]) == ("2.8%", "handed over so far")   # I35: measured shares show 1 decimal
+    assert "2.8% handed over so far" in out["sentence"] and "now 2.8%" not in out["sentence"]
     assert "atrisk" not in [v for g in svc.meta()["navGroups"] for v in g[2]]
 
 
@@ -459,7 +459,7 @@ def test_trends_numbers_match_the_rules(store, monkeypatch):
     a = {r["label"]: r for r in d["sections"][0]["chart"]["rows"]}
     for y in range(16, 21):                                       # MGR-01: on time per planned day
         n, late = D.late_by_day[f"2026-08-{y + 1:02d}"]
-        assert a[day_n(y)]["valLabels"][0] == f"{to_fixed(on_time(y), 0)}%"
+        assert a[day_n(y)]["valLabels"][0] == f"{to_fixed(on_time(y), 1)}%"   # I35: 1 decimal
         assert f"{late:,} late of {n:,} orders" in a[day_n(y)]["tips"][0]
     f = parse_filters({"trWk": True}, 23)                         # MGR-02: forwarder late share = engine.fwd_late
     assert {k: tuple(v) for k, v in late_by(D, f, t, 23, D.o_fwd).items()} == dict(fwd_late(23, t))
