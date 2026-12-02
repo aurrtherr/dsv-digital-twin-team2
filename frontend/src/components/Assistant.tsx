@@ -130,6 +130,36 @@ export function Assistant() {
   const keyBlocked = !!st && !ch.server && !!key && !secureLink();
   const viewName = (v: string) => SCREEN_NAME[v] || meta.views.find(x => x[0] === v)?.[1] || v;
 
+  // A suggested question fills the box (it is not sent): typed in quickly, at most 0.6 s; at once with reduced motion
+  const typing = useRef<{ timer: number; text: string } | null>(null);
+  const caretEnd = (text: string) => {
+    const el = input.current; if (!el) return;
+    el.focus();
+    requestAnimationFrame(() => el.setSelectionRange(text.length, text.length));
+  };
+  const finishTyping = (): string | null => {   // stop the effect and put the full text in; returns that text
+    const t = typing.current; if (!t) return null;
+    window.clearInterval(t.timer); typing.current = null;
+    setQ(t.text); caretEnd(t.text);
+    return t.text;
+  };
+  useEffect(() => () => { if (typing.current) window.clearInterval(typing.current.timer); }, []);
+  const fill = (text: string) => {
+    const was = !!typing.current;
+    if (typing.current) { window.clearInterval(typing.current.timer); typing.current = null; }
+    if (was || matchMedia('(prefers-reduced-motion: reduce)').matches) { setQ(text); caretEnd(text); return; }
+    const step = Math.max(1, Math.ceil(text.length / 40));   // 15 ms per tick, 40 ticks = 0.6 s at most
+    let i = 0;
+    setQ(''); input.current?.focus();
+    const timer = window.setInterval(() => {
+      i = Math.min(text.length, i + step);
+      setQ(text.slice(0, i));
+      if (i >= text.length) { window.clearInterval(timer); typing.current = null; caretEnd(text); }
+    }, 15);
+    typing.current = { timer, text };
+  };
+  const send = () => ask(finishTyping() ?? q);
+
   const ask = async (text: string) => {
     const question = text.trim();
     if (!question || busy) return;
@@ -190,7 +220,7 @@ export function Assistant() {
               <p>It reads the data; it cannot approve cards or change settings.</p>
               {sugg.length > 0 && (
                 <div className="asst-sugg col" aria-label="Suggested questions">
-                  {sugg.map(x => <button key={x} type="button" className="chip" disabled={busy} onClick={() => ask(x)}>{x}</button>)}
+                  {sugg.map(x => <button key={x} type="button" className="chip" onClick={() => fill(x)}>{x}</button>)}
                 </div>
               )}
             </div>
@@ -209,13 +239,21 @@ export function Assistant() {
           <div className="asst-foot">
             {!empty && sugg.length > 0 && (
               <div className="asst-sugg row" aria-label="Suggested questions">
-                {sugg.map(x => <button key={x} type="button" className="chip" title={x} disabled={busy} onClick={() => ask(x)}>{x}</button>)}
+                {sugg.map(x => <button key={x} type="button" className="chip" title={x} onClick={() => fill(x)}>{x}</button>)}
               </div>
             )}
-            <form className="asst-input" onSubmit={e => { e.preventDefault(); ask(q); }}>
+            <form className="asst-input" onSubmit={e => { e.preventDefault(); send(); }}>
               <label htmlFor="asst-q" className="sr-only">Your question</label>
               <textarea id="asst-q" ref={input} rows={1} maxLength={500} value={q} placeholder="Ask about this screen…" onChange={e => setQ(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(q); } }} />
+                onKeyDown={e => {
+                  if (typing.current) {   // typing while a suggestion appears: finish it, then apply the key
+                    e.preventDefault();
+                    const full = finishTyping()!;
+                    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) { setQ(full + e.key); caretEnd(full + e.key); }
+                    return;
+                  }
+                  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+                }} />
               <button type="submit" className="btn pri" disabled={busy || !q.trim() || left === 0}>Ask</button>
             </form>
             <p className="asst-left">{left == null ? `${st?.perSession ?? 20} questions per session` : `${left} question${left === 1 ? '' : 's'} left`}</p>
