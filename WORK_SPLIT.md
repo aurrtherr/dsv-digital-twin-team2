@@ -52,7 +52,7 @@ Status: *To do*, *Doing*, *Done*, *Waiting for DSV* (cannot finish until DSV ans
 | I9 | Show a SKU + lot match as a clearly labelled "possible link" for non-Milkrun flows (never as an exact trace) | F6 | Review notebook §5.1 *Optional experiment: suggesting an ASN from SKU, lot and receipt time* | Alicia | Decide first - not doing bc only tested on Milkrun cartons|
 | I10 | Shipped-quantity totals, counting Qty Shipped once per order line | F4 | Review notebook §2.1 *Outbound shipping activity and outstanding work*; Issue 1 (currently option D: no units total); DSV Round 2 Q5 | Ming Kai | Waiting for DSV - In Progress |
 | I11 | Capacity what-if: change in the share of receipts to non-AS zones (HBS + SEQ) → location capacity needed | F8 | DSV B9 (their first suggested what-if) |Ming Kai | Waiting for Review |
-| I12 | Use DSV's required shipment timing and forwarder cut-offs in OUT-02, OUT-03 and the "past planned day" logic | F14, F11 | DSV Round 2 Q1, Q2 | | Waiting for DSV |
+| I12 | Use DSV's required shipment timing and forwarder cut-offs in OUT-02, OUT-03 and the "past planned day" logic | F14, F11 | DSV Round 2 Q1, Q2 | alicia | Waiting for DSV - Covered by assumptions: WA-05 (late = after planned date) and WA-24 (18:00 and 12:00, editable on Settings). |
 | I13 | Use DSV's work per person and cost per extra person as the what-if baseline | F8 | DSV Round 2 Q3, Q4 |Ming Kai | Done |
 | I14 | Set default limits and rule owners from DSV's answers on alert thresholds and who acts | F11, F14 | DSV Round 2 Q7, Q8, Q9 | Alicia | Waiting for DSV - Done |
 | I15 | Order the cards by DSV's priority when several issues happen at once | F1, F14 | DSV Round 2 Q10 | Alicia | Waiting for DSV - Done (WA-21) |

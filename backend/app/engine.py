@@ -233,13 +233,13 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
         cards.append(dict(rule="DQ-01", sev="dq", owner="dq", kind="orders", check="label", assign=["dq"],
                           title=f"{fmt(len(ids))} open orders have a planned date before their order date",
                           why="They count as past due the moment they are created. Late figures on this screen keep them, labelled.",
-                          action="Label these records; ask the client which date is right.", doer="Data owner", ids=ids, done="Record labelled"))
+                          action="Label these records as likely urgent orders.", doer="Data owner", ids=ids, done="Record labelled"))
     ids2 = free("DQ-02", snap.noPlan)
     if ids2:
         cards.append(dict(rule="DQ-02", sev="dq", owner="dq", kind="orders", check="label", assign=["dq"],
                           title=f"{fmt(len(ids2))} open orders have no planned date",
                           why="Mostly Milkrun to ABC. They cannot be past due or due today, so they are left out of those counts.",
-                          action="Label these records; confirm with the client how they are planned.", doer="Data owner", ids=ids2, done="Record labelled"))
+                          action="Label these records as internal movements: not judged late.", doer="Data owner", ids=ids2, done="Record labelled"))
     
         # DQ-04 · Milkrun contents mismatch: received vs shipped by SKU + lot, shown once the order has been handed over
     ids4 = free("DQ-04", sorted(i for i in D.cm if D.o_hand[i] <= t))
