@@ -24,15 +24,15 @@ The order follows one rule: make the main job work (find the problem, act on it,
 | 10 | Plain language and tooltips | Best done once layouts are stable | 1 day |
 | 5d | Hover values on every chart | Added 1 Dec; done 2 Dec | Half a day |
 | 13 | Trends becomes the weekly review page | Added 1 Dec; done 2 Dec. Gives the manager-review rules (MGR) a home | 1.5 days |
-| 14 | Prediction layer you can check | Added 2 Dec, next to build. Projections already exist on every role but disagree and are never checked | 2–3 days |
-| 15 | Ask Dymos assistant panel | Added 2 Dec. After 14, so it can quote the projections | 2 days |
+| 14 | Prediction layer you can check | Added 2 Dec; done 2 Dec. Projections already exist on every role but disagree and are never checked | 2–3 days |
+| 15 | Ask Dymos assistant panel | Added 2 Dec; done 2 Dec. After 14, so it can quote the projections | 2 days |
 | 16 | Several languages (English and 中文) | Added 2 Dec. After 15 so the assistant's text is translated too; before 11 and 12 so the tour is written once in every language | 1.5 days |
 | 17 | Priorities and Tasks become one Work page | Added 2 Dec. Deciding and tracking are one loop; before 11 and 12 so navigation and the tour are built on the final pages | 1 day |
 | 11 | Each role sees its own screens | Safe once each screen has a clear job | Half a day |
 | 12 | Guided tour with Pallet Pal (short and full, per role) and ? help | Explains the finished interface, so it is built last | 2–3 days |
 | Last | Re-test and compare | Evidence for the final presentation | 30 min |
 
-**Build order from 2 Dec:** 14 (prediction) → 15 (assistant) → 16 (languages) → 17 (Work page) → 11 (role navigation) → 12 (tour) → the last step, the re-test. Fixes 1 to 10, 5b to 5d and 13 are done.
+**Build order from 2 Dec:** 14 (prediction) → 15 (assistant) → 16 (languages) → 17 (Work page) → 11 (role navigation) → 12 (tour) → the last step, the re-test. Fixes 1 to 10, 5b to 5d, 13, 14 and 15 are done; 16 is next.
 
 After every fix: run `pytest` in `backend/` and `npm run build` in `frontend/`, check the five role flows still work, and tick the fix in `WORK_SPLIT.md`.
 
@@ -105,7 +105,7 @@ Home becomes three pages with one job each, so no page mixes looking, deciding a
 
 &#91;embedded content: new Home · 3 pages, one loop\]
 
-The Dashboard is for seeing, Priorities for deciding, Tasks for doing and checking. Priorities opens by default after login, because testers went straight for the recommendations.
+The Dashboard is for seeing, Priorities for deciding, Tasks for doing and checking. The Dashboard opens after login, so each person first sees how today is going and then goes to Priorities to act (changed 2 Dec; the first build opened Priorities, because testers went straight for the recommendations).
 
 **Why this split matches industry practice.**
 
@@ -137,7 +137,7 @@ The Dashboard is for seeing, Priorities for deciding, Tasks for doing and checki
 
 **Change.**
 
-1. Add a page "Priorities" and open it by default after login and after a role switch.
+1. Add a page "Priorities", one click from the Dashboard (it opened by default after login until 2 Dec; the Dashboard opens first since then).
 2. At the top, a goal bar: the role's goal for today as a bullet graph \[2\] with the current value, the target and the projection to the cut-off. Example for the outbound supervisor: "Hand over 70% of today's orders on their planned day · now \[current\]", then a status in words with the projection: "✓ On track: heading for 76% by 18:00 (target 70%)", "● At risk: heading for 68%, 2 points short of 70%" or "▲ Behind: heading for 61%, 9 points short of 70%". At risk = within 5 points of the target (a setting the operations manager can change).
 3. Under it, three groups of short cards (Fix 3), ranked by orders or deliveries affected: **Act now**, **Coming up today** (with the time it becomes a problem), **Waiting on others** (proposals). A collapsed line closes the list: "On track: 4 checks need nothing from you".
 4. Each card has one main action. Approving moves it to Tasks and shows "Added to Tasks · Undo". This answers P1's naming point: the page lists what to act on, and only approved work is called a task.
@@ -155,12 +155,12 @@ The Dashboard is for seeing, Priorities for deciding, Tasks for doing and checki
 
 **Success criteria.**
 
-- Every role lands on Priorities after login, and its first action button is visible without scrolling at 1440 × 900.
+- Every role reaches Priorities in one click from the Dashboard, and its first action button is visible without scrolling at 1440 × 900.
 - The goal bar shows current value, target and projection, and differs for each of the 5 roles.
 - Packing groups appear only for the planner and the outbound supervisor.
 - In the re-test, Task 1 median time is 41 s or less (40% faster than P1's 68 s), at least 4 of 5 people complete it, and nobody calls the page or its name confusing.
 
-**How to test.** Switch through the 5 roles at Fri 21 Aug 09:00 and Tue 18 Aug 03:00. Each must land on Priorities with its own goal and list; approve one card and check it appears in Tasks.
+**How to test.** Switch through the 5 roles at Fri 21 Aug 09:00 and Tue 18 Aug 03:00. Each must land on its Dashboard and open Priorities with its own goal and list; approve one card and check it appears in Tasks.
 
 ## Fix 3: Shorter, scannable cards
 
@@ -521,29 +521,30 @@ One forecast engine powers every projection in the app, each shown with a range 
 
 A panel on the right answers questions about the twin from the twin's own data. It quotes numbers, links to the screen or records behind them and names the rule that applies, but it never invents a number, a cause or a recommendation of its own.
 
-**Why.** At 1440 px wide there is unused space on both sides of the content, and new users do not know which screen answers their question. The client asked for explainable, rule-based recommendations, so the assistant explains the twin rather than replacing its rules.
+**Why.** New users do not know which screen answers their question. The client asked for explainable, rule-based recommendations, so the assistant explains the twin rather than replacing its rules.
 
 **Change.**
 
-1. **Panel.** "Ask Dymos" opens from a button at the right of the header. At 1440 px and wider it sits in the right margin without moving the content; narrower, it slides over the page. It closes with Esc, remembers open or closed, and is hidden in Display mode.
-2. **It knows the context:** role, screen, replay time and filters. It starts with 3 to 4 suggested questions for that screen (Outbound: "Which forwarder should I call first?").
+1. **Panel.** "Ask Dymos" opens from a button at the right of the header. At 1280 px and wider it is a third column beside the page (sidebar | page | panel, 380–420 px): the page moves over and shrinks, so the panel never covers it, and goes back to its normal width when the panel closes (changed 2 Dec; the first build sat in the right margin and covered part of the page at 1440 px). Narrower, it slides over the page with a dimmed background. It closes with Esc, remembers open or closed, and is hidden in Display mode and during the tour.
+2. **It knows the context:** role, screen, replay time and filters. It starts with 3 suggested questions for that screen (Outbound: "Which forwarder should I call first?"). Clicking one fills the question box without sending it, so the person can edit it, then press Enter or Ask.
 3. **It answers from tools, not memory.** Read-only backend functions: the current screen's data, rules and limits, KPIs, projections from Fix 14, and order or ASN lookup. Each answer shows the numbers it used and links to them.
 4. **It cannot act on its own.** It can draft a task or point to a card; a person clicks to create or approve it. It cannot change limits or settings.
 5. **Rules for its answers.** Patterns, never causes; "the client", never the client's name; "I can't tell from this data" when the data is not there.
-6. **Limits.** At most 20 questions per session and a word limit per answer, so a demo cannot run up a large bill.
+6. **Limits.** At most 20 questions per session, 600 output tokens per answer and 30 seconds per answer, so a demo cannot run up a large bill.
+7. **Provider and model.** Settings > Assistant lets each person choose Claude (Sonnet, Opus or Haiku 5.5) or Gemini (3.5 Flash-Lite only), with one key per provider. The server key (`ANTHROPIC_API_KEY` or `GEMINI_API_KEY`) decides the default provider.
 
 **Where the API key lives.** Both ways work; use the first for the showcase.
 
 | Option | How it works | Use for | Risk |
 | --- | --- | --- | --- |
-| Server key (recommended) | The key sits in the backend's environment on Render; the browser never sees it | The deployed demo and the showcase | Low; the team pays for every visitor's questions, so keep the limits on |
-| Your own key in Settings | Settings > Assistant: paste a key, kept in this browser until "Forget key"; shown masked; it goes to our backend with each question and is never stored or logged there | Local testing; a teammate trying it | Anyone using that browser, or its developer tools, can read the key. The provider warns against keys held in a browser for this reason \[14\] |
+| Server key (recommended) | `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` sits in the backend's environment on Render; the browser never sees it | The deployed demo and the showcase | Low; the team pays for every visitor's questions, so keep the limits on |
+| Your own key in Settings | Settings > Assistant: choose the provider, paste its key, kept in this browser until "Forget key"; shown as its last 4 characters; it goes to our backend with each question and is never stored or logged there | Local testing; a teammate trying it | Anyone using that browser, or its developer tools, can read the key. The provider warns against keys held in a browser for this reason \[14\] |
 
-If the backend has a key, the app uses it and hides the key field. Never put a key in the code, the repo or `.env` files that are committed.
+If the backend has a key for the chosen provider, the app uses it and hides the key field. Never put a key in the code, the repo or `.env` files that are committed.
 
 **Before using it with real data.** The assistant sends the client's data to an outside AI provider. Check with Prof. Xu first, together with the data-privacy question already open under I19.
 
-**Files.** New `backend/app/assistant.py` (tools and the call to the provider), a route in both `main.py` and `dev_server.py`; new `components/Assistant.tsx`; Settings > Assistant in `views/Settings.tsx`.
+**Files.** New `backend/app/assistant.py` (tools and the calls to Claude and Gemini) and `backend/tests/test_assistant.py`, routes in both `main.py` and `dev_server.py`; new `components/Assistant.tsx` (panel and Settings > Assistant), shown in `App.tsx` and `views/Settings.tsx`.
 
 **Success criteria**
 
@@ -551,7 +552,7 @@ If the backend has a key, the app uses it and hides the key field. Never put a k
 - Asked "why is forwarder 013 late?", it describes the pattern and says it cannot tell the cause from this data.
 - A saved key is never shown again in full and "Forget key" removes it.
 - Without any key, the panel explains how to set one up instead of failing.
-- The main content does not move when the panel opens at 1440 px; the panel is hidden in Display mode.
+- At 1280 px and wider the panel never covers the page: nothing is cut off and nothing scrolls sideways with the panel open or closed; the panel is hidden in Display mode.
 - No answer contains the client's name.
 
 ## Fix 16: Several languages
