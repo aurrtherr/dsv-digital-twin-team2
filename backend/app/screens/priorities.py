@@ -9,6 +9,7 @@ All values come from existing engine functions (project, snapshot, kpi_fns, cove
 """
 from __future__ import annotations
 
+from ..i18n import Day, DayS, Fix, Hm, M, mwhen, When
 from ..forecast import forecast, text as ftext
 from ..engine import all_cards, Ctx, DQ_WAIT, kpi_fns, project, ROLES, Snap, snapshot, WEEK
 from ..fmt import day_of, dkey, fmt, hhmm, js_num, to_fixed, when
@@ -16,11 +17,11 @@ from .atrisk import v_atrisk
 from .common import card_view, urgency
 
 GOALS = {
-    "out": "Hand over today’s orders on their planned day",
-    "plan": "Pack today’s orders before the 12:00 packing check",
-    "in": "Receive deliveries within their usual dock-to-receipt time",
-    "mgr": "Keep this week’s on-time share at or above target",
-    "dq": "Label every record with a data issue",
+    "out": M("priorities.goals.out", "Hand over today’s orders on their planned day"),
+    "plan": M("priorities.goals.plan", "Pack today’s orders before the 12:00 packing check"),
+    "in": M("priorities.goals.in", "Receive deliveries within their usual dock-to-receipt time"),
+    "mgr": M("priorities.goals.mgr", "Keep this week’s on-time share at or above target"),
+    "dq": M("priorities.goals.dq", "Label every record with a data issue"),
 }
 
 
@@ -36,20 +37,24 @@ def goal_status(proj, target, better: str, margin_setting: float, by: str, count
     whichever is larger. count = (one, many) unit words for count goals (None for % goals).
     The status is judged on the rounded projection, so the sentence and the status always agree."""
     if proj is None:
-        return {"st": "info", "word": "No projection yet", "text": "No projection yet"}
+        none = M("priorities.goalBar.noProj", "No projection yet")
+        return {"st": "info", "word": none, "text": none}
     pr, tg = round(proj), target
     miss = (tg - pr) if better == "up" else (pr - tg)
     margin = margin_setting if count is None else max(0.1 * tg, margin_setting)
     st = "ok" if miss <= 0 else "soon" if miss <= margin else "act"
-    word = {"ok": "On track", "soon": "At risk", "act": "Behind"}[st]
+    word = M(f"priorities.goalBar.{st}", {"ok": "On track", "soon": "At risk", "act": "Behind"}[st])
     when = f" {by}" if by else ""
-    head = "usually at" if usual else "heading for"   # UX fix 14d: the usual level is not a projection
+    head = M("priorities.goalBar.usual" if usual else "priorities.goalBar.heading", "usually at" if usual else "heading for")   # UX fix 14d
+    b = "By" if by else ""          # UX fix 16b: one message per shape of sentence, with or without "by …"
     if count is not None:
-        text = f"{word}: {head} {fmt(pr)} {count[0] if pr == 1 else count[1]}{when} (target {fmt(tg)})"
+        text = M(f"priorities.goalBar.count{b}", f"{word}: {head} {fmt(pr)} {count[0] if pr == 1 else count[1]}{when} (target {fmt(tg)})",
+                 word=word, head=head, pr=pr, unit=count[0] if pr == 1 else count[1], by=by, tg=tg)
     elif st == "ok":
-        text = f"{word}: {head} {pr}%{when} (target {js_num(tg)}%)"
+        text = M(f"priorities.goalBar.pct{b}", f"{word}: {head} {pr}%{when} (target {js_num(tg)}%)", word=word, head=head, pr=pr, by=by, tg=tg)
     else:
-        text = f"{word}: {head} {pr}%, {miss} point{'s' if miss != 1 else ''} short of {js_num(tg)}%"
+        text = M("priorities.goalBar.short", f"{word}: {head} {pr}%, {miss} point{'s' if miss != 1 else ''} short of {js_num(tg)}%",
+                 word=word, head=head, pr=pr, count=miss, miss=miss, tg=tg)
     return {"st": st, "word": word, "text": text}
 
 
@@ -64,7 +69,7 @@ def _bar(lab: str, now, target, proj, unit: str, better: str, now_text: str, tar
     gs = goal_status(proj, target, better, margin, by, count, usual=fallback)
     st, word = gs["st"], gs["word"]
     return {"lab": lab, "unit": unit, "better": better, "st": st, "word": word, "statusText": gs["text"],
-            "sentence": f"{sentence} · {gs['text']}", "note": note,
+            "sentence": M("priorities.goalBar.sentence", f"{sentence} · {gs['text']}", s=sentence, status=gs["text"]), "note": note,
             "now": pos(now), "target": pos(target), "proj": pos(proj), "lo": pos(lo), "hi": pos(hi),
             "nowText": now_text, "targetText": target_text, "projText": proj_text,
             "nowWhat": what[0], "targetWhat": what[1], "projWhat": what[2], "scaleText": [f"0{unit}", f"{js_num(mx)}{unit}"],
@@ -77,18 +82,18 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
     target_ot = cfg["ontime"]
     m = cfg["atRisk"]     # at-risk margin (Settings)
     if role == "out":
-        w = ("handed over so far", "on time", "on time by midnight")
+        w = (M("priorities.what.handedSoFar", "handed over so far"), M("priorities.what.onTime", "on time"), M("priorities.what.onTimeMid", "on time by midnight"))
         o = project(ctx, snap, mid_t)["ontime"]
         if not o:
             return _bar(GOALS[role], None, target_ot, None, "%", "up", "–", f"{js_num(target_ot)}%", "–",
-                        f"Hand over {js_num(target_ot)}% of today’s orders on their planned day",
-                        "Fewer than 100 orders are planned for today, so there is no on-time share to track.", what=w, margin=m)
+                        M("priorities.out.sentence", f"Hand over {js_num(target_ot)}% of today’s orders on their planned day", tg=target_ot),
+                        M("priorities.out.few", "Fewer than 100 orders are planned for today, so there is no on-time share to track."), what=w, margin=m)
         now = 100 * o["shipped"] / o["N"]
         pj = o["mid"]
         return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), f"{js_num(target_ot)}%", ftext(o["f"]),
-                    f"Hand over {js_num(target_ot)}% of today’s orders on their planned day · {_pct(now)} handed over so far",
-                    f"{fmt(o['shipped'])} of {fmt(o['N'])} orders planned today have left.",
-                    lo=o["mn"], hi=o["mx"], what=w, margin=m, by="by midnight", method=o["method"])
+                    M("priorities.out.sentenceNow", f"Hand over {js_num(target_ot)}% of today’s orders on their planned day · {_pct(now)} handed over so far", tg=target_ot, now=_pct(now)),
+                    M("priorities.out.note", f"{fmt(o['shipped'])} of {fmt(o['N'])} orders planned today have left.", shipped=o['shipped'], n=o['N']),
+                    lo=o["mn"], hi=o["mx"], what=w, margin=m, by=M("priorities.by.midnight", "by midnight"), method=o["method"])
     if role == "plan":
         due, npk = len(snap.due), len(snap.notPacked)
         now = 100 * (due - npk) / due if due else 100.0
@@ -96,14 +101,16 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
         fc = forecast("packed", t, chk)          # UX fix 14a: the same projection as the planner's Dashboard chart
         if t >= chk:                            # UX fix 14b: the check has passed, so its result, not a projection
             from .dashboard import check_12
-            pj, when_txt, ptxt = fc["value"], "at the 12:00 check", check_12(D, day)
+            pj, when_txt, ptxt = fc["value"], M("priorities.by.check12", "at the 12:00 check"), check_12(D, day)
         else:
-            pj, when_txt, ptxt = fc["value"], "by 12:00", ftext(fc)
+            pj, when_txt, ptxt = fc["value"], M("priorities.by.noon", "by 12:00"), ftext(fc)
         return _bar(GOALS[role], now, 100, pj, "%", "up", _pct(now), "100%", ptxt,
-                    f"Pack every order due today before the 12:00 check · {_pct(now)} packed so far",
-                    f"{fmt(due - npk)} of {fmt(due)} orders due today are packed; {fmt(npk)} still to pack. "
-                    + ("" if pj is not None else "No other day to compare with yet."),
-                    what=("packed so far", "packed", "" if t >= chk else f"packed {when_txt}"), margin=m, by=when_txt,
+                    M("priorities.plan.sentence", f"Pack every order due today before the 12:00 check · {_pct(now)} packed so far", now=_pct(now)),
+                    M("proj.join2", f"{fmt(due - npk)} of {fmt(due)} orders due today are packed; {fmt(npk)} still to pack. "
+                      + ("" if pj is not None else "No other day to compare with yet."),
+                      a=M("priorities.plan.note", f"{fmt(due - npk)} of {fmt(due)} orders due today are packed; {fmt(npk)} still to pack. ", packed=due - npk, due=due, npk=npk),
+                      b="" if pj is not None else M("priorities.plan.noOther", "No other day to compare with yet.")),
+                    what=(M("priorities.what.packedSoFar", "packed so far"), "packed", "" if t >= chk else M("priorities.what.packedBy", f"packed {when_txt}", when=when_txt)), margin=m, by=when_txt,
                     lo=None if t >= chk else fc["low"], hi=None if t >= chk else fc["high"], method=fc["method"], done=t >= chk)
     if role == "in":
         T = cut_t if t < cut_t else mid_t
@@ -115,12 +122,12 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
         now = 100 * ok / len(rec) if rec else None
         fc = forecast("inusual", t, T)           # UX fix 14a: projected from the other days, not a worst case
         pj = fc["value"]
-        at = hhmm(T) if T < mid_t else "midnight"
+        at = hhmm(T) if T < mid_t else M("priorities.midnight", "midnight")
         return _bar(GOALS[role], now, 90, pj, "%", "up", _pct(now), "90%", ftext(fc),
-                    f"Receive 90% of deliveries within their usual time · {_pct(now)} within usual time so far today",
-                    f"{ok} of {len(rec)} deliveries received today were within their usual time. Of the {len(act)} now at the dock, "
-                    f"{len(act) - safe} pass their usual time by {at} if they are not received first. Usual time = 90% of that type finish within it.",
-                    what=("within usual time so far today", "within usual time", f"within usual time by {at}"), margin=m, by=f"by {at}",
+                    M("priorities.in.sentence", f"Receive 90% of deliveries within their usual time · {_pct(now)} within usual time so far today", now=_pct(now)),
+                    M("priorities.in.note", f"{ok} of {len(rec)} deliveries received today were within their usual time. Of the {len(act)} now at the dock, "
+                    f"{len(act) - safe} pass their usual time by {at} if they are not received first. Usual time = 90% of that type finish within it.", ok=ok, rec=len(rec), act=len(act), np=len(act) - safe, at=at),
+                    what=(M("priorities.what.inSoFar", "within usual time so far today"), M("priorities.what.in", "within usual time"), M("priorities.what.inBy", f"within usual time by {at}", at=at)), margin=m, by=M("priorities.by.at", f"by {at}", at=at),
                     lo=fc["low"], hi=fc["high"], method=fc["method"])
     if role == "mgr":
         n = ok = 0
@@ -133,14 +140,16 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
         wk = lambda v: 100 * (ok + v / 100 * o["N"]) / (n + o["N"])
         if o and o["mid"] is not None:
             pj, plo, phi = wk(o["mid"]), wk(o["mn"]), wk(o["mx"])
-            ptxt = f"about {_pct(pj, 0)} ({_pct(plo, 0)}–{_pct(phi, 0)})" + (" · low confidence" if o["f"].get("lowConf") else "")
-            meth = o["method"] + " Added to the earlier weekdays’ result."
+            ptxt = M("priorities.goalBar.aboutLow" if o["f"].get("lowConf") else "priorities.goalBar.about",
+                     f"about {_pct(pj, 0)} ({_pct(plo, 0)}–{_pct(phi, 0)})" + (" · low confidence" if o["f"].get("lowConf") else ""),
+                     v=_pct(pj, 0), lo=_pct(plo, 0), hi=_pct(phi, 0))
+            meth = M("priorities.goalBar.methAdded", o["method"] + " Added to the earlier weekdays’ result.", m=o["method"])
         else:
             pj, plo, phi, ptxt, meth = now, None, None, _pct(now), None
         return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), f"{js_num(target_ot)}%", ptxt,
-                    f"This week’s on-time share against the {js_num(target_ot)}% target · {_pct(now)} on time so far this week",
-                    f"{fmt(ok)} of {fmt(n)} orders planned on earlier weekdays left on their planned day. Today is added from its projection.",
-                    what=("on time so far this week", "on time this week", "on time this week with today"), margin=m, by="this week",
+                    M("priorities.mgr.sentence", f"This week’s on-time share against the {js_num(target_ot)}% target · {_pct(now)} on time so far this week", tg=target_ot, now=_pct(now)),
+                    M("priorities.mgr.note", f"{fmt(ok)} of {fmt(n)} orders planned on earlier weekdays left on their planned day. Today is added from its projection.", ok=ok, n=n),
+                    what=(M("priorities.what.weekSoFar", "on time so far this week"), M("priorities.what.week", "on time this week"), M("priorities.what.weekToday", "on time this week with today")), margin=m, by=M("priorities.by.week", "this week"),
                     lo=plo, hi=phi, method=meth)
     # data owner: suspect records not yet labelled (a task covers them once it is approved)
     K = kpi_fns(ctx)
@@ -149,16 +158,16 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
     open_n = (len(set(snap.noPlan) - ctx.covered("DQ-02", t)) + len(set(early) - ctx.covered("DQ-01", t))
               + len(set(stuck) - ctx.covered("DQ-03", t)))
     tot = K["noPlan"](snap) + K["early"](snap) + K["stuck"](snap)
-    dq_by = f"by {hhmm(cut_t)}" if t < cut_t else "by midnight"
+    dq_by = M("priorities.by.time", f"by {hhmm(cut_t)}", at=Hm(cut_t)) if t < cut_t else M("priorities.by.midnight", "by midnight")
     # UX fix 14a: the same measure and projection as the data owner's Dashboard chart (open data issues, forecast.py)
     fc = forecast("issues", t, cut_t if t < cut_t else mid_t)
     pj = fc["value"] if fc["value"] is not None else tot
     mx = max(10, tot, pj) * 1.25
     return _bar(GOALS[role], tot, 0, pj, "", "down", fmt(tot), "0", ftext(fc) if fc["value"] is not None else fmt(round(pj)),
-                f"Label every record with a data issue · {fmt(tot)} open, {fmt(open_n)} not yet labelled",
-                f"{fmt(tot)} records look wrong now; {fmt(tot - open_n)} are already in a labelling task. Records only clear when they are labelled.",
-                mx=mx, lo=fc["low"], hi=fc["high"], what=("open now", "open", f"open {dq_by}"),
-                margin=m, by=dq_by, count=("open issue", "open issues"), method=fc["method"])
+                M("priorities.dq.sentence", f"Label every record with a data issue · {fmt(tot)} open, {fmt(open_n)} not yet labelled", tot=tot, open=open_n),
+                M("priorities.dq.note", f"{fmt(tot)} records look wrong now; {fmt(tot - open_n)} are already in a labelling task. Records only clear when they are labelled.", tot=tot, inTask=tot - open_n),
+                mx=mx, lo=fc["low"], hi=fc["high"], what=(M("priorities.what.openNow", "open now"), "open", M("priorities.what.openBy", f"open {dq_by}", by=dq_by)),
+                margin=m, by=dq_by, count=(M("priorities.unit.issue", "open issue"), M("priorities.unit.issues", "open issues")), method=fc["method"])
 
 
 def _my_rules(role: str) -> list[list[str]]:
@@ -181,12 +190,13 @@ def v_priorities(ctx: Ctx, snap: Snap, p: dict) -> dict:
     soon = [v for c, v in views if v not in wait and c.get("tier") == "prevent"]
     now = [v for c, v in views if v not in wait and v not in soon]
     for v in soon:
-        v["when"] = f"at {hhmm(v['trig'])}" if v.get("trig") is not None and v["trig"] < (snap.day + 1) * 1440 else "at midnight"
+        v["when"] = M("priorities.when.at", f"at {hhmm(v['trig'])}", at=Hm(v['trig'])) if v.get("trig") is not None and v["trig"] < (snap.day + 1) * 1440 else M("priorities.when.midnight", "at midnight")
     units = {"orders": ("order", "orders"), "asns": ("delivery", "deliveries"), "cartons": ("carton", "cartons"),
              "days": ("day", "days"), "fwds": ("forwarder", "forwarders")}
     for c, v in views:
         one, many = units.get(c["kind"], ("record", "records"))
-        v["affects"] = f"{fmt(len(c['ids']))} {one if len(c['ids']) == 1 else many}"
+        v["affects"] = M(f"common.units.{c['kind'] if c['kind'] in units else 'records'}", f"{fmt(len(c['ids']))} {one if len(c['ids']) == 1 else many}",
+                         count=len(c["ids"]), n=len(c["ids"]))
     firing = {c["rule"] for c in cards}
     on_track = [r for r in _my_rules(role) if r[0] not in firing]
     packing = None
@@ -194,15 +204,16 @@ def v_priorities(ctx: Ctx, snap: Snap, p: dict) -> dict:
         a = v_atrisk(ctx, snap, p)
         packing = {"lead": a["lead"], "lanes": a["lanes"], "sel": a["sel"], "hasLate": a["hasLate"], "where": "main" if role == "plan" else "soon"}
     groups = [
-        {"k": "now", "name": "Act now", "sub": "The problem exists now", "cards": now},
-        {"k": "soon", "name": "Coming up today", "sub": "Will become a problem today if nothing changes", "cards": soon},
-        {"k": "wait", "name": "Waiting on others", "sub": "Proposals and cards someone else decides first", "cards": wait},
+        {"k": "now", "name": M("common.st.act", "Act now"), "sub": M("cards.tier.nowSub", "The problem exists now"), "cards": now},
+        {"k": "soon", "name": M("cards.tier.prevent", "Coming up today"), "sub": M("priorities.grp.soonSub", "Will become a problem today if nothing changes"), "cards": soon},
+        {"k": "wait", "name": M("priorities.grp.wait", "Waiting on others"), "sub": M("priorities.grp.waitSub", "Proposals and cards someone else decides first"), "cards": wait},
     ]
     return {
-        "title": f"Priorities · {ROLES[role]['name']}",
-        "sub": "Most urgent first. Approved cards move to Tasks.",   # after the screen’s job (UX fix 10); order by urgency (I15)
+        "title": M("priorities.title", f"Priorities · {ROLES[role]['name']}", role=ROLES[role]['name']),
+        "sub": M("priorities.sub", "Most urgent first. Approved cards move to Tasks."),   # after the screen’s job (UX fix 10); order by urgency (I15)
         "goal": goal_bar(ctx, snap), "groups": groups, "packing": packing,
         "onTrack": {"n": len(on_track), "rows": on_track,
-                    "text": f"On track: {len(on_track)} check{'s' if len(on_track) != 1 else ''} need{'s' if len(on_track) == 1 else ''} nothing from you"},
-        "hh": hhmm(snap.t), "atWhen": when(snap.t),
+                    "text": M("priorities.onTrack", f"On track: {len(on_track)} check{'s' if len(on_track) != 1 else ''} need{'s' if len(on_track) == 1 else ''} nothing from you",
+                              count=len(on_track), n=len(on_track))},
+        "hh": hhmm(snap.t), "atWhen": mwhen(snap.t),
     }

@@ -100,7 +100,7 @@ export interface TaskView {
 export interface PropView { rule: string; action: string; title: string; steps: Tag[]; reason: string | null }
 
 export interface OrderTable {
-  rows: { i: number; key: string; country: string; fwd: string; planned: string; state: string; packed: string | null; lines: number; cartons: number;
+  rows: { i: number; key: string; country: string; fwd: string; planned: string; state: string; stK?: string; packed: string | null; lines: number; cartons: number;
     likely?: { pct: number; n: number; late: number; text: string; why: string } | null }[];
   hideC: boolean; hideF: boolean; total: number; cap: number; more: string | null;
   likelyCol?: boolean; likelyNote?: string;   // UX fix 14c: Outbound "Likely late" column
@@ -117,7 +117,7 @@ export interface Frame<T = any> {
 export interface ActionResult { toast: string | null; undo: Record<string, unknown> | null }
 
 export interface OrderDetail {
-  i: number; key: string; state: string; dn: string; lane: string; created: string; planned: string; packed: string; handed: string;
+  i: number; key: string; state: string; stK?: string; dn: string; lane: string; created: string; planned: string; packed: string; handed: string;
   lines: { line: number; sku: string; qty: string; carton: string; milk: boolean }[]; foot: string;
 }
 export interface AsnDetail {

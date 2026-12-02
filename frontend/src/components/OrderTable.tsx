@@ -7,7 +7,8 @@ import { fmt } from '../format';
 
 const t = (k: string, o?: Record<string, unknown>) => i18n.t(`outbound.tbl.${k}`, o ?? {}) as string;
 
-const stateTag = (st: string) => (st === 'Past planned day' ? 'act' : st === 'Due today' ? 'soon' : 'info');
+// UX fix 16b: the state's code (stK) from the backend, since the state text is translated
+const stateTag = (k?: string) => (k === 'past' ? 'act' : k === 'due' ? 'soon' : 'info');
 
 // UX fix 14c: "82% · 41 similar", with the reason in words in the shared hover box
 function Likely({ l }: { l: { pct: number; text: string; why: string } }) {
@@ -26,7 +27,7 @@ export function OrderTable({ tb }: { tb: T }) {
             <tr key={o.i}>
               <td><button type="button" className="lnk num" onClick={() => openOrder(o.i)}>{o.key}</button></td>
               {!tb.hideC && <td>{o.country}</td>}{!tb.hideF && <td>{o.fwd}</td>}
-              <td>{o.planned}</td><td><span className={`tag st-${stateTag(o.state)}`}>{o.state}</span></td>
+              <td>{o.planned}</td><td><span className={`tag st-${stateTag(o.stK)}`}>{o.state}</span></td>
               <td>{o.packed ? <span className="ico-lab"><StatusIcon s="ok" /> {o.packed}</span> : <span className="muted">{t('notYet')}</span>}</td>
               <td className="r num">{o.lines}</td><td className="r num">{o.cartons}</td>
               {tb.likelyCol && <td className="r num">{o.likely ? <Likely l={o.likely} /> : <span className="muted">–</span>}</td>}

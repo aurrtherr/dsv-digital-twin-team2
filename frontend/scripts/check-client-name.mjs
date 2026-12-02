@@ -5,7 +5,7 @@
 // Run with the app running (backend + `npm run dev`):   npm run check:client-name [-- http://localhost:5173]
 // Uses a local Chrome in headless mode (CHROME=/path/to/chrome to override). No extra packages.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -15,6 +15,12 @@ const CHROME = process.env.CHROME || {
   win32: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
 }[process.platform] || 'google-chrome';
 const BAD = /dsv/i;
+// UX fix 16: the language files hold every UI text in every language, so they are checked too (no app needed for this part)
+for (const lang of ['en', 'zh']) {
+  const txt = readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), 'utf8');
+  const m = txt.match(BAD);
+  if (m) { console.error(`Client name in src/locales/${lang}.json: …${txt.slice(Math.max(0, m.index - 40), m.index + 40)}…`); process.exit(1); }
+}
 const PORT = 9300 + Math.floor(Math.random() * 500);
 const ROLES = ['Inbound supervisor', 'Outbound supervisor', 'Planner', 'Operations manager', 'Data owner'];
 

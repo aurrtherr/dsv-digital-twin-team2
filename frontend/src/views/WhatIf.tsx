@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../ctx';
 import { api } from '../api';
 import { SvgBars } from '../components/charts';
 import { JOB } from '../components/common';
-import i18n from '../i18n';
+import i18n, { trDeep } from '../i18n';
 
 const tw = (k: string, o?: Record<string, unknown>) => i18n.t(`whatif.${k}`, o ?? {}) as string;
 
@@ -49,7 +49,8 @@ function Handover({ h }: { h: any }) {
 
 export default function WhatIf() {
   const { frame, ui, set } = useApp();
-  const [d, setD] = useState<any>(frame.data);
+  const [raw, setD] = useState<any>(frame.data);
+  const d = useMemo(() => trDeep(raw), [raw, i18n.language]);   // UX fix 16b: the answer in the current language
   const [draft, setDraft] = useState<string>(frame.data.pct);   // the % box while someone is typing
   const [slide, setSlide] = useState<number | null>(null);      // the slider while it is being dragged
   const seq = useRef(0), tm = useRef<number | undefined>(undefined), cur = useRef<number>(ui.wi);

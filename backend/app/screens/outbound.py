@@ -6,6 +6,7 @@ from functools import lru_cache
 
 import numpy as np
 
+from ..i18n import Day, DayS, Fix, Hm, M, mdayn, When
 from ..dataset import NULL, get_dataset
 from ..engine import Ctx, group_by, Snap, task_status, WEEK
 from ..fmt import day_n, fmt, hhmm, js_num, js_round, pct, to_fixed
@@ -38,21 +39,21 @@ def overdue_matrix(D, past, sel_k: str | None) -> dict | None:
             # square root, so one very large lane does not wash out the others
             out.append({"k": k, "text": fmt(n) if n else None, "shade": round(45 * (n / mx) ** 0.5, 1) if k else 0,
                         "sel": k is not None and k == sel_k,
-                        "tip": f"{lab} · {D.countries[c]}: {fmt(n)} overdue, {to_fixed(pct(n, total), 1)}% of all overdue" if n else ""})
+                        "tip": M("outbound.b.mxTip", f"{lab} · {D.countries[c]}: {fmt(n)} overdue, {to_fixed(pct(n, total), 1)}% of all overdue", lab=lab, ctry=D.countries[c], n=n, pct=Fix(pct(n, total), 1)) if n else ""})
         o = n_of(c_rest)
         return {"lab": lab, "cells": out, "other": fmt(o) if o else None, "total": fmt(n_of(cs) + o)}
 
     rows = [row(D.fwds[f], [f], True) for f in fs]
     if f_rest:
-        rows.append(row(f"Other ({len(f_rest)})", f_rest, False))
+        rows.append(row(M("outbound.b.other", f"Other ({len(f_rest)})", n=len(f_rest)), f_rest, False))
     (top_f, top_c), top_n = max(cells.items(), key=lambda kv: kv[1])
     shown = sum(cells.get((f, c), 0) for f in fs for c in cs)
-    return {"cols": [D.countries[c] for c in cs], "otherCol": f"Other ({len(c_rest)})" if c_rest else None, "rows": rows,
+    return {"cols": [D.countries[c] for c in cs], "otherCol": M("outbound.b.other2", f"Other ({len(c_rest)})", n=len(c_rest)) if c_rest else None, "rows": rows,
             "colTotals": [fmt(n) for _, n in c_all[:MX_CTRY]], "otherTotal": fmt(sum(n for _, n in c_all[MX_CTRY:])), "total": fmt(total),
             "sub": R((f"{D.countries[top_c]} · {D.fwds[top_f]}", True),
-                     f" is the largest cell: {fmt(top_n)} of {fmt(total)} overdue orders ({to_fixed(pct(top_n, total), 1)}%)."),
-            "note": f"The named forwarders and countries cover {fmt(shown)} of {fmt(total)} overdue orders; the rest are in Other, so every total adds up. "
-                    "Stronger red = more orders. A count, not a late rate: a busy lane can be large without being worse."}
+                     M("outbound.b.mxSub", f" is the largest cell: {fmt(top_n)} of {fmt(total)} overdue orders ({to_fixed(pct(top_n, total), 1)}%).", top=top_n, total=total, pct=Fix(pct(top_n, total), 1))),
+            "note": M("outbound.b.mxNote", f"The named forwarders and countries cover {fmt(shown)} of {fmt(total)} overdue orders; the rest are in Other, so every total adds up. "
+                    "Stronger red = more orders. A count, not a late rate: a busy lane can be large without being worse.", shown=shown, total=total)}
 
 
 # I10: shipped quantity. Qty Shipped repeats on every carton row of a line, so it is counted once per Order Key + Line.
@@ -91,39 +92,45 @@ def shipped_quantity(D, Q: np.ndarray, t: int, day: int, key_of, lab_of) -> dict
     wk, td, op = tot(week), tot(today), tot(opened)
     milk = np.array(["milkrun" in x.lower() for x in D.dns], dtype=bool)[D.o_dn]
     share = lambda a, b: f"{to_fixed(pct(a, b), 1)}%" if b else "–"
-    tile = lambda lab, m, v, foot: {"lab": lab, "val": qty_short(v), "full": fmt(v), "foot": f"{fmt(int(m.sum()))} orders, {fmt(tot(m, lines))} order lines{foot}"}
+    tile = lambda lab, m, v, foot: {"lab": lab, "val": qty_short(v), "full": fmt(v), "foot": M("outbound.b.tileFoot", f"{fmt(int(m.sum()))} orders, {fmt(tot(m, lines))} order lines{foot}", orders=int(m.sum()), lines=tot(m, lines), foot=foot)}
     ids = [int(i) for i in np.flatnonzero(week)]
     groups = [{"lab": lab_of(g[0]).replace("?", "not recorded"), "week": int(qty[g].sum()), "today": int(qty[[i for i in g if today[i]]].sum()), "lines": int(lines[g].sum())}
               for _, g in group_by(ids, key_of)]
     groups.sort(key=lambda r: -r["week"])
     rest = groups[QTY_TOP:]
-    shown = groups[:QTY_TOP] + ([{"lab": f"Other ({len(rest)})", **{k: sum(r[k] for r in rest) for k in ("week", "today", "lines")}}] if rest else [])
+    shown = groups[:QTY_TOP] + ([{"lab": M("outbound.b.other3", f"Other ({len(rest)})", n=len(rest)), **{k: sum(r[k] for r in rest) for k in ("week", "today", "lines")}}] if rest else [])
     row = lambda r: {"lab": r["lab"], "week": fmt(r["week"]), "today": fmt(r["today"]) if r["today"] else None, "lines": fmt(r["lines"]), "share": share(r["week"], wk)}
     vals = [tot(week & (D.o_hand // 1440 == d)) for d in range(WEEK[0], day + 1)]
     top = max(vals + [1]) / 1e6 * 1.15
     step = next((s for s in (0.5, 1, 2, 5, 10, 20, 50, 100) if top / s <= 6), 200)
-    bars = [{"label": day_n(WEEK[0] + k), "sub": "so far" if WEEK[0] + k == day else "", "vals": [v / 1e6], "colors": ["var(--bar)"],
-             "tips": [f"{fmt(v)} handed over"], "valLabels": [qty_short(v)], "hl": WEEK[0] + k == day} for k, v in enumerate(vals)]
+    bars = [{"label": mdayn(WEEK[0] + k), "sub": M("outbound.b.soFar", "so far") if WEEK[0] + k == day else "", "vals": [v / 1e6], "colors": ["var(--bar)"],
+             "tips": [M("outbound.b.handedTip", f"{fmt(v)} handed over", v=v)], "valLabels": [qty_short(v)], "hl": WEEK[0] + k == day} for k, v in enumerate(vals)]
     left_out, big = int(Q[week, 2].sum()), int(qty[week].max()) if len(ids) else 0
     return {
-        "sub": R((qty_short(wk), True), f" handed over from {day_n(WEEK[0])} to {day_n(day)} {hhmm(t)}; {share(tot(week & milk), wk)} of it is Milkrun."),
-        "tiles": [tile("Handed over today", today, td, " so far"), tile("Handed over this week", week, wk, " so far"),
-                  tile("Still in open orders", opened, op, ", not handed over yet")],
-        "chart": bars_spec(bars, "Quantity handed over per day, in millions", top, [step * k for k in range(int(top / step) + 1)],
-                           lambda g: f"{js_num(g)}M" if g else "0", names=["Handed over"], vf=lambda v: qty_short(js_round(v * 1e6))) | {"above": True},
-        "rows": [row(r) for r in shown], "total": row({"lab": "Total", "week": wk, "today": td, "lines": tot(week, lines)}),
-        "note": "Assumption, to confirm with the client: Qty Shipped is the total of an order line and repeats on each of its carton rows, so it is counted once per "
-                "order line. The report gives no unit of measure and the total adds up different products, so use it for size and shares, not as a count of pieces. "
-                + (f"The largest single order this week is {qty_short(big)} ({share(big, wk)}). " if wk else "")
-                + (f"{fmt(left_out)} lines with conflicting quantities are left out." if left_out else "No line has conflicting quantities."),
+        "sub": R((qty_short(wk), True), M("outbound.b.qtySub", f" handed over from {mdayn(WEEK[0])} to {mdayn(day)} {hhmm(t)}; {share(tot(week & milk), wk)} of it is Milkrun.", d0=DayS(WEEK[0]), day=DayS(day), t=Hm(t), milk=share(tot(week & milk), wk))),
+        "tiles": [tile(M("outbound.b.tToday", "Handed over today"), today, td, M("outbound.b.soFarSp", " so far")), tile(M("outbound.b.tWeek", "Handed over this week"), week, wk, M("outbound.b.soFarSp", " so far")),
+                  tile(M("outbound.b.tOpen", "Still in open orders"), opened, op, M("outbound.b.notYet", ", not handed over yet"))],
+        "chart": bars_spec(bars, M("outbound.b.qtyChart", "Quantity handed over per day, in millions"), top, [step * k for k in range(int(top / step) + 1)],
+                           lambda g: f"{js_num(g)}M" if g else "0", names=[M("outbound.b.handed", "Handed over")], vf=lambda v: qty_short(js_round(v * 1e6))) | {"above": True},
+        "rows": [row(r) for r in shown], "total": row({"lab": M("outbound.total", "Total"), "week": wk, "today": td, "lines": tot(week, lines)}),
+        "note": _note3("Assumption, to confirm with the client: Qty Shipped is the total of an order line and repeats on each of its carton rows, so it is counted once per "
+                "order line. The report gives no unit of measure and the total adds up different products, so use it for size and shares, not as a count of pieces. ",
+                (M("outbound.b.largest", f"The largest single order this week is {qty_short(big)} ({share(big, wk)}). ", big=qty_short(big), share=share(big, wk)) if wk else "")
+                , (M("outbound.b.leftOut", f"{fmt(left_out)} lines with conflicting quantities are left out.", n=left_out) if left_out else M("outbound.b.noConflict", "No line has conflicting quantities."))),
     }
+
+
+def _note3(a: str, b, c):
+    """The quantity note: the assumption, the largest order, the left-out lines, as one message (UX fix 16b)."""
+    a = M("outbound.b.qtyAssume", a)
+    return M("proj.join3", a + b + c, a=a, b=b, c=c)
 
 
 def v_outbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
     D, t = ctx.D, snap.t
     by = p.get("obBy") or "lane"
-    seg = [["Past planned day", len(snap.past), "var(--late)"], ["Due today", len(snap.due), "var(--due)"],
-           ["Planned later", len(snap.later), "var(--bar)"], ["No planned date", len(snap.noPlan), "var(--bar-2)"]]
+    seg = [[M("common.order.past", "Past planned day"), len(snap.past), "var(--late)"], [M("common.order.due", "Due today"), len(snap.due), "var(--due)"],
+           [M("common.order.later", "Planned later"), len(snap.later), "var(--bar)"], [M("common.order.noPlan", "No planned date"), len(snap.noPlan), "var(--bar-2)"]]
     key_of = (lambda i: f"{D.o_country[i]}|{D.o_fwd[i]}") if by == "lane" else (lambda i: f"f|{D.o_fwd[i]}") if by == "fwd" else (lambda i: f"c|{D.o_country[i]}")
     lab_of = D.lane if by == "lane" else (lambda i: D.fwds[D.o_fwd[i]]) if by == "fwd" else (lambda i: D.countries[D.o_country[i]])
     live = [x for x in ctx.store.tasks if x["created"] <= t and x.get("kind") == "orders" and task_status(ctx, x, t)["st"] != "done"]
@@ -142,22 +149,24 @@ def v_outbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
     sel = next((r for r in rows if r["k"] == p.get("obSel")), top[0] if top else None)
     if top and top[0]["past"]:
         r0 = top[0]
-        lead = R((r0["lab"], True), f" holds the most overdue orders ({fmt(r0['past'])}{', all packed: the hold-up is the pickup' if r0['pk'] == r0['past'] else ''}).")
+        allpk = r0["pk"] == r0["past"]
+        lead = R((r0["lab"], True), M("outbound.b.holdsPacked" if allpk else "outbound.b.holds",
+                                      f" holds the most overdue orders ({fmt(r0['past'])}{', all packed: the hold-up is the pickup' if allpk else ''}).", n=r0["past"]))
     else:
-        lead = R("No orders are past their planned day.")
-    buckets = [["1 day late", 1, 1], ["2 days late", 2, 2], ["3–6 days late", 3, 6], ["7+ days late", 7, 99]]
+        lead = R(M("outbound.b.noneOverdue", "No orders are past their planned day."))
+    buckets = [[M("outbound.b.d1", "1 day late"), 1, 1], [M("outbound.b.d2", "2 days late"), 2, 2], [M("outbound.b.d3", "3–6 days late"), 3, 6], [M("outbound.b.d7", "7+ days late"), 7, 99]]
     b = [[l, sum(1 for i in snap.past if a <= snap.day - D.o_planned[i] <= z)] for l, a, z in buckets]
     old = b[2][1] + b[3][1]
     cap = int(p.get("obCap") or 15)
     return {
         "lead": lead, "proj": proj_panel(ctx, snap, "outbound"),   # UX fix 9: no tiles here (they repeated Home); the grouped list leads
         "total": fmt(len(snap.open)), "hh": hhmm(t), "seg": [[s[0], s[1], s[2], fmt(s[1])] for s in seg],
-        "age": {"sub": R(f"Days past their planned day, at {hhmm(t)}. ", *((fmt(old), True), " have waited 3 days or more: chase these first.") if old else ("None has waited more than 2 days.",)),
+        "age": {"sub": R(M("outbound.b.ageSub", f"Days past their planned day, at {hhmm(t)}. ", t=Hm(t)), *((fmt(old), True), M("outbound.b.ageOld", " have waited 3 days or more: chase these first.")) if old else (M("outbound.b.ageNone", "None has waited more than 2 days."),)),
                 "bars": hbars(b, max([x[1] for x in b] + [1]))},
-        "by": by, "groupHead": "Country · forwarder" if by == "lane" else "Forwarder" if by == "fwd" else "Country",
+        "by": by, "groupHead": M("priorities.lane", "Country · forwarder") if by == "lane" else M("outbound.tbl.fwd", "Forwarder") if by == "fwd" else M("outbound.tbl.country", "Country"),
         "rows": [{"k": r["k"], "lab": r["lab"], "past": r["past"], "pastText": fmt(r["past"]), "frac": r["past"] / mx,
                   "due": fmt(r["due"]) if r["due"] else None, "np": fmt(r["np"]) if r["np"] else None, "tk": r["tk"], "sel": r is sel} for r in top],
-        "groupsNote": f"Top {len(top)} of {fmt(len(rows))} groups. “Not packed” = due today with cartons still to pack.",
+        "groupsNote": M("outbound.b.groupsNote", f"Top {len(top)} of {fmt(len(rows))} groups. “Not packed” = due today with cartons still to pack.", top=len(top), rows=len(rows)),
         "sel": {"lab": sel["lab"], "open": fmt(sel["open"]), "table": order_table(ctx, sel["ids"], t, cap, "cf" if by == "lane" else "f" if by == "fwd" else "c", likely=True),
                 # UX fix 14c: the group's orders due today, most likely late first (a lookup on similar orders, never a cause)
                 "dueTable": (order_table(ctx, [i for i in sel["ids"] if D.o_has_plan[i] and D.o_planned[i] == snap.day], t, 10,
@@ -166,6 +175,6 @@ def v_outbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
                 "moreBtn": ("more" if min(60, len(sel["ids"])) - cap > 0 else "fewer") if len(sel["ids"]) > cap else None} if sel else None,
         "matrix": overdue_matrix(D, snap.past, sel["k"] if sel else None),
         "qty": shipped_quantity(D, _order_quantities(), t, snap.day, key_of, lab_of),
-        "cards": page_cards(ctx, snap, lambda c: c["rule"].startswith("OUT"), "Outbound cards"),
-        "foot": f"{fmt(len(snap.noPlan))} open orders with no planned date are left out of past-due and due-today counts (DQ-02).",
+        "cards": page_cards(ctx, snap, lambda c: c["rule"].startswith("OUT"), M("outbound.b.cards", "Outbound cards")),
+        "foot": M("outbound.b.foot", f"{fmt(len(snap.noPlan))} open orders with no planned date are left out of past-due and due-today counts (DQ-02).", n=len(snap.noPlan)),
     }

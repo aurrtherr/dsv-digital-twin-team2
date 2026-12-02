@@ -1,4 +1,5 @@
 // Thin client for the Python backend. In development Vite proxies /api to http://localhost:8000.
+import { isMsg, tx } from './i18n';
 import type { ActionResult, AsnDetail, AsstAnswer, AsstStatus, Frame, Meta, OrderDetail } from './types';
 
 const BASE = (import.meta as any).env?.VITE_API_BASE ?? '';
@@ -9,7 +10,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(BASE + path, { headers: { 'Content-Type': 'application/json' }, ...init });
   if (!r.ok) {
     let msg = `${r.status} ${r.statusText}`;
-    try { const j = await r.json(); if (j && j.detail) msg = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail); } catch { /* not JSON */ }
+    try { const j = await r.json(); if (j && j.detail) msg = typeof j.detail === 'string' ? j.detail : isMsg(j.detail) ? tx(j.detail) : JSON.stringify(j.detail); } catch { /* not JSON */ }
     throw new ApiError(msg);
   }
   return r.json() as Promise<T>;
