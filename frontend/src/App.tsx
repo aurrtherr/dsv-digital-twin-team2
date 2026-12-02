@@ -3,7 +3,9 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { api, ApiError, type FrameQuery } from './api';
 import { AppCtx, clampFont, type App as AppT, type UiState } from './ctx';
 import type { AsnDetail, Card, Frame, Meta, Mode, OrderDetail } from './types';
-import { dayOf, when } from './format';
+import { dayN, dayOf, fmt, when } from './format';
+import { useTranslation } from 'react-i18next';
+import i18n from './i18n';
 import { Timeline } from './components/Timeline';
 import { useNumberTween } from './components/tween';
 import { DisplayMode, IDLE_CHOICES, IDLE_MS_PER_MIN, useIdleDisplay } from './components/DisplayMode';
@@ -63,7 +65,6 @@ const BATCH = 8;               // hours per /api/frames request when pre-loading
 const PRELOAD_PAR = ONLINE ? 1 : 2;    // pre-load requests in flight at once
 const PRELOAD_NEAR = ONLINE ? 2 : Infinity;   // timeline hours pre-loaded besides the one on show
 const PLAY_MS = 2000;          // Play: one hour every 2 s
-const KEYS_HINT = 'Drag or click to move the clock. Keys: ← → one hour (Shift: 6 hours), Page Up / Page Down landmark, Home / End, N back to now.';
 
 type Dlg =
   | { kind: 'approve'; c: Card } | { kind: 'dismiss'; c: Card } | { kind: 'task'; init?: TaskInit } | { kind: 'earlier' } | { kind: 'range' }
@@ -82,6 +83,9 @@ export default function App() {
   const [toast, setToast] = useState<{ msg: string; undo: Record<string, unknown> | null } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [help, setHelp] = useState(false);
+  const { t, i18n: i18 } = useTranslation();
+  // UX fix 16: the language is part of the UI settings (saved in this browser) and switches at once, no reload
+  useEffect(() => { const l = ui.lang || 'en'; if (i18.language !== l) i18.changeLanguage(l); }, [ui.lang]);
   const toastTm = useRef<number | undefined>(undefined);
 
   const set = useCallback((p: Partial<UiState>) => setUi(u => ({ ...u, ...p })), []);
@@ -258,7 +262,7 @@ export default function App() {
       showToast(r.toast, r.undo);
     } catch (e) {
       if (e instanceof ApiError) return e.message;
-      return 'Could not reach the backend.';
+      return i18n.t('common.noBackend');
     }
   }, [ui.t, ui.role, showToast]);
 
@@ -291,7 +295,7 @@ export default function App() {
       openAsn: (i: number) => { api.asn(i, ui.t, ui.at, ui.role).then(a => setDlg({ kind: 'asn', a })).catch(e => showToast(String(e.message))); },
       lookup: (q: string) => {
         api.lookup(q).then(r => {
-          if (r.kind === 'order') app!.openOrder(r.i!); else if (r.kind === 'asn') app!.openAsn(r.i!); else showToast(r.msg || 'Not found');
+          if (r.kind === 'order') app!.openOrder(r.i!); else if (r.kind === 'asn') app!.openAsn(r.i!); else showToast(r.msg || i18n.t('common.notFound'));
         });
       },
       trace: (q: string) => { setDlg(null); set({ traceQ: q, view: 'trace' }); window.scrollTo({ top: 0 }); },
@@ -308,19 +312,19 @@ export default function App() {
       resetCfg: () => { act('cfg-reset', {}).then(m => m && showToast(m)); },
       displayNow: () => { idle.startNow(); document.documentElement.requestFullscreen?.().catch(() => undefined); },
     };
-  }, [meta, frame, ui, set, act, showToast]);
+  }, [meta, frame, ui, set, act, showToast, i18.language]);
 
-  if (!user) return <Login last={lastRole()} onLogin={u => { saveUser(u); setUser(u); setToast(null); set({ role: u.role, view: 'dashboard', at: null }); }} />;
+  if (!user) return <Login last={lastRole()} lang={ui.lang || 'en'} onLang={l => set({ lang: l })} onLogin={u => { saveUser(u); setUser(u); setToast(null); set({ role: u.role, view: 'dashboard', at: null }); }} />;
   const logout = () => { saveUser(null); setUser(null); setDlg(null); setToast(null); };
   const retry = () => { setErr(''); api.meta().then(setMeta).catch((e: Error) => setErr(String(e.message || e))); setRev(x => x + 1); };
   if (err && !frame) return (
     <main className="offline"><div className="offline-box">
       <Scene n="not-found" />
-      <h1>Dymos can’t reach its data</h1>
-      <p>The app is open, but the server that holds the warehouse data is not answering. It may still be starting, or it may be switched off.</p>
-      <button type="button" className="btn pri" onClick={retry}>Try again</button>
-      <p className="detail">Running it yourself? Start it with <code>uvicorn app.main:app --port 8000</code> in the <code>backend</code> folder.</p>
-      <p className="detail">Details: {err}</p>
+      <h1>{t('common.offline.h')}</h1>
+      <p>{t('common.offline.p')}</p>
+      <button type="button" className="btn pri" onClick={retry}>{t('common.offline.retry')}</button>
+      <p className="detail">{t('common.offline.self')} <code>uvicorn app.main:app --port 8000</code> {t('common.offline.folder')}</p>
+      <p className="detail">{t('common.offline.details', { err })}</p>
     </div></main>
   );
   if (!app || !meta || !frame) return <WakeUp />;
@@ -335,85 +339,85 @@ export default function App() {
   const View = SCREENS[frame.view] || Shift;
   const navItem = ([k, n]: [string, string]) => (
     <button type="button" onClick={() => app.go(k)} aria-current={ui.view === k ? 'page' : undefined}>
-      {n}{k === 'tasks' && frame.myOpen > 0 && <span className="badge" aria-label={`${frame.myOpen} open`}>{frame.myOpen}</span>}
+      {t(`nav.views.${k}`, { defaultValue: n })}{k === 'tasks' && frame.myOpen > 0 && <span className="badge" aria-label={t('nav.open', { n: fmt(frame.myOpen) })}>{fmt(frame.myOpen)}</span>}
     </button>
   );
 
   return (
     <AppCtx.Provider value={app}>
-      <section className="proto" id="proto" aria-label="Prototype controls">
+      <section className="proto" id="proto" aria-label={t('nav.proto.label')}>
         <div className="proto-in" hidden={ui.protoHidden}>
-          <div className="proto-row"><span className="proto-lab">Prototype controls <span className="muted">· not part of the product</span></span>
-            <button className="theme-btn" type="button" aria-pressed={isDark} onClick={() => set({ theme: isDark ? 'light' : 'dark' })}>{isDark ? 'Light mode' : 'Dark mode'}</button>
-            {frame.mode === 'now' && <button className="theme-btn" type="button" onClick={() => app.seed()}>Add example tasks</button>}
+          <div className="proto-row"><span className="proto-lab">{t('nav.proto.label')} <span className="muted">· {t('nav.proto.notProduct')}</span></span>
+            <button className="theme-btn" type="button" aria-pressed={isDark} onClick={() => set({ theme: isDark ? 'light' : 'dark' })}>{isDark ? t('nav.proto.light') : t('nav.proto.dark')}</button>
+            {frame.mode === 'now' && <button className="theme-btn" type="button" onClick={() => app.seed()}>{t('nav.proto.seed')}</button>}
             {/* moved here from the sidebar (UX fix 5) so the Dashboard fits one screen; tasks and decisions are saved on the backend */}
-            <button className="theme-btn" type="button" title="Tasks and decisions are saved on the twin backend." onClick={() => { if (confirm('Reset the demo? This deletes all tasks, decisions and limit changes on the backend.')) api.act('reset', {}).then(() => { set({ t: DEFAULT_UI.t, at: null, view: 'dashboard' }); setRev(x => x + 1); }); }}>Reset demo</button>
-            <button className="theme-btn" type="button" aria-expanded="true" onClick={() => set({ protoHidden: true })}>Hide</button>
+            <button className="theme-btn" type="button" title={t('nav.proto.resetTip')} onClick={() => { if (confirm(t('nav.proto.resetAsk'))) api.act('reset', {}).then(() => { set({ t: DEFAULT_UI.t, at: null, view: 'dashboard' }); setRev(x => x + 1); }); }}>{t('nav.proto.reset')}</button>
+            <button className="theme-btn" type="button" aria-expanded="true" onClick={() => set({ protoHidden: true })}>{t('nav.proto.hide')}</button>
           </div>
           <div className="clock">
-            <div className="now"><small>Simulated now</small>{when(now)}</div>
-            <button type="button" aria-label="Simulated now one hour back" onClick={() => step(-60)}>−1 h</button>
-            <input type="range" min={meta.T0} max={meta.T1} step={60} value={ui.t} aria-label="Simulated now (replay of the client’s data)" onChange={e => setT(+e.target.value)} />
-            <button type="button" aria-label="Simulated now one hour forward" onClick={() => step(60)}>+1 h</button>
-            <button type="button" onClick={() => setPlaying(p => !p)}>{playing ? 'Pause' : 'Play'}</button>
-            <div className="days">{meta.days.map(([d, l]) => <button key={d} type="button" className={dayOf(ui.t) === d ? 'on' : ''} onClick={() => setT(d * 1440 + 540)}>{l}</button>)}</div>
+            <div className="now"><small>{t('nav.proto.now')}</small>{when(now)}</div>
+            <button type="button" aria-label={t('nav.proto.back')} onClick={() => step(-60)}>{t('nav.proto.minus')}</button>
+            <input type="range" min={meta.T0} max={meta.T1} step={60} value={ui.t} aria-label={t('nav.proto.slider')} onChange={e => setT(+e.target.value)} />
+            <button type="button" aria-label={t('nav.proto.fwd')} onClick={() => step(60)}>{t('nav.proto.plus')}</button>
+            <button type="button" onClick={() => setPlaying(p => !p)}>{playing ? t('nav.proto.pause') : t('nav.proto.play')}</button>
+            <div className="days">{meta.days.map(([d]) => <button key={d} type="button" className={dayOf(ui.t) === d ? 'on' : ''} onClick={() => setT(d * 1440 + 540)}>{dayN(d)}</button>)}</div>
           </div>
         </div>
-        <button type="button" className="proto-tab" aria-expanded="false" hidden={!ui.protoHidden} onClick={() => set({ protoHidden: false })}>Prototype controls <Icon n="chevron-down" size={16} /></button>
+        <button type="button" className="proto-tab" aria-expanded="false" hidden={!ui.protoHidden} onClick={() => set({ protoHidden: false })}>{t('nav.proto.label')} <Icon n="chevron-down" size={16} /></button>
       </section>
 
       {/* UX fix 6: slim header (app, role, clock, Replay the week, ?); the timeline opens below it */}
       <header className={`top${ui.tlOpen ? ' open' : ''}`}>
         <div className="top-row">
           <div className="brand"><img className="mark" src={MARK} width={32} height={32} alt="" />
-            <div className="brand-txt"><b>Dymos</b><span className="brand-role">{meta.roles[ui.role]?.name ?? meta.roles[frame.role].name}</span></div>
-            <button type="button" className="tl-btn sm" onClick={logout}>Log out</button></div>
+            <div className="brand-txt"><b>Dymos</b><span className="brand-role">{t(`login.roles.${meta.roles[ui.role] ? ui.role : frame.role}.name`)}</span></div>
+            <button type="button" className="tl-btn sm" onClick={logout}>{t('nav.logout')}</button></div>
           <div className="tl-head">
-            {mode !== 'now' && <span className={`tl-mode ${mode}`}>{mode === 'past' ? 'Looking back' : 'Projection'}</span>}
+            {mode !== 'now' && <span className={`tl-mode ${mode}`}>{mode === 'past' ? t('nav.lookingBack') : t('nav.projection')}</span>}
             <span className="tl-time num" aria-live="polite">{when(vt)}</span>
-            {loading && <span className="tl-loading" role="status" aria-label="Loading this hour" title="Loading this hour" />}
+            {loading && <span className="tl-loading" role="status" aria-label={t('nav.loadingHour')} title={t('nav.loadingHour')} />}
             <button type="button" className="tl-btn" aria-expanded={ui.tlOpen} aria-controls="tl-panel" onClick={() => set({ tlOpen: !ui.tlOpen })}>
-              <Icon n="replay" size={16} /> Replay the week</button>
-            <button type="button" className="tl-btn help-btn" aria-expanded={help} aria-controls="help-panel" aria-label="Help: replay and keys" onClick={() => setHelp(h => !h)}>?</button>
+              <Icon n="replay" size={16} /> {t('nav.replay')}</button>
+            <button type="button" className="tl-btn help-btn" aria-expanded={help} aria-controls="help-panel" aria-label={t('nav.helpAria')} onClick={() => setHelp(h => !h)}>?</button>
             {!display && <AskButton />}
           </div>
         </div>
         {ui.tlOpen && (
           <div className="tl-panel" id="tl-panel">
             <div className="tl-tools">
-              <span className="tl-legend">Past · real data &nbsp;|&nbsp; <span style={{ color: 'var(--gold)' }}><Term w="Expected" /> (from this week’s pace)</span>{vt < frame.timeline.w0 ? ' · before this range' : ''}
-                <span className="tl-ready" data-cached={`${pre.n}/${pre.of}`}> · {pre.of && pre.n >= pre.of ? (ONLINE ? 'Nearby hours ready' : 'Every hour ready') : `Loading hours ${pre.n} of ${pre.of}`}</span></span>
-              <button type="button" className="tl-btn" onClick={() => setDlg({ kind: 'earlier' })}>Earlier…</button>
-              <button type="button" className="tl-btn" aria-haspopup="dialog" onClick={() => setDlg({ kind: 'range' })}>Range…</button>
-              <button type="button" className="tl-btn done" onClick={() => set({ tlOpen: false })}>Done</button>
+              <span className="tl-legend">{t('nav.tl.past')} &nbsp;|&nbsp; <span style={{ color: 'var(--gold)' }}><Term w="Expected" /> {t('nav.tl.pace')}</span>{vt < frame.timeline.w0 ? ` · ${t('nav.tl.before')}` : ''}
+                <span className="tl-ready" data-cached={`${pre.n}/${pre.of}`}> · {pre.of && pre.n >= pre.of ? (ONLINE ? t('nav.tl.nearReady') : t('nav.tl.allReady')) : t('nav.tl.loading', { n: fmt(pre.n), of: fmt(pre.of) })}</span></span>
+              <button type="button" className="tl-btn" onClick={() => setDlg({ kind: 'earlier' })}>{t('nav.tl.earlier')}</button>
+              <button type="button" className="tl-btn" aria-haspopup="dialog" onClick={() => setDlg({ kind: 'range' })}>{t('nav.tl.range')}</button>
+              <button type="button" className="tl-btn done" onClick={() => set({ tlOpen: false })}>{t('common.done')}</button>
             </div>
-            <div title={KEYS_HINT}><Timeline tl={frame.timeline} at={ui.at} mode={mode} onSet={setAt} onDrag={onScrub} /></div>
+            <div title={t('nav.tl.keys')}><Timeline tl={frame.timeline} at={ui.at} mode={mode} onSet={setAt} onDrag={onScrub} /></div>
           </div>
         )}
         {help && (
-          <div className="help-panel" id="help-panel" role="region" aria-label="Help">
-            <h2>Replay the week</h2>
-            <p>Dymos replays one real week of the client’s data. Open <b>Replay the week</b> and drag the timeline: left of now is the past (real data, actions off), right of now is a projection from this week’s pace.</p>
-            <p><b>Keys on the timeline:</b> ← → one hour (Shift: 6 hours) · Page Up / Page Down: next landmark · Home / End · N: back to now.</p>
-            <button type="button" className="btn sm" onClick={() => setHelp(false)}>Close</button>
+          <div className="help-panel" id="help-panel" role="region" aria-label={t('nav.help.label')}>
+            <h2>{t('nav.replay')}</h2>
+            <p>{t('nav.help.p1a')} <b>{t('nav.replay')}</b> {t('nav.help.p1b')}</p>
+            <p><b>{t('nav.help.keysH')}</b> {t('nav.help.keys')}</p>
+            <button type="button" className="btn sm" onClick={() => setHelp(false)}>{t('common.close')}</button>
           </div>
         )}
         <div className={`loadbar${loading ? ' on' : ''}`} aria-hidden="true" />
       </header>
-      {mode === 'past' && <div className="replay-banner" role="status"><div><b>You are looking back at {when(vt)}.</b> Actions are off; cards show what happened next.
-        <button type="button" className="btn sm" onClick={() => setAt(null)}>Back to now</button></div></div>}
-      {mode === 'next' && <div className="replay-banner next" role="status"><div><b>Projection for {when(vt)} from this week’s pace, not real data.</b>{' '}
-        {meta.projViews.includes(ui.view) ? 'Projected figures are dashed.' : 'This screen has no projection and still shows now.'}
-        <button type="button" className="btn sm" onClick={() => setAt(null)}>Back to now</button></div></div>}
+      {mode === 'past' && <div className="replay-banner" role="status"><div><b>{t('nav.banner.past', { when: when(vt) })}</b> {t('nav.banner.pastNote')}
+        <button type="button" className="btn sm" onClick={() => setAt(null)}>{t('nav.backNow')}</button></div></div>}
+      {mode === 'next' && <div className="replay-banner next" role="status"><div><b>{t('nav.banner.next', { when: when(vt) })}</b>{' '}
+        {meta.projViews.includes(ui.view) ? t('nav.banner.dashed') : t('nav.banner.noProj')}
+        <button type="button" className="btn sm" onClick={() => setAt(null)}>{t('nav.backNow')}</button></div></div>}
 
       <div className={`shell${frame.view === 'dashboard' ? ' dash-shell' : ''}${ui.asstOpen && !display ? ' asst-on' : ''}`}>
-        <nav className="side" aria-label="Screens">
+        <nav className="side" aria-label={t('nav.screens')}>
           {meta.navGroups.map(([g, lab, keys]) => {
             const open = ui.navOpen[g] !== false;
             return (
               <Fragment key={g}>
                 <button type="button" className="ngrp" aria-expanded={open} aria-controls={`ng-${g}`} onClick={() => set({ navOpen: { ...ui.navOpen, [g]: !open } })}>
-                  <span>{lab}{keys.includes('tasks') && frame.myOpen > 0 && !open && <span className="gcount"> · {frame.myOpen} to do</span>}</span><span className="chev" aria-hidden="true"><Icon n="chevron-down" size={16} /></span>
+                  <span>{t(`nav.groups.${g}`, { defaultValue: lab })}{keys.includes('tasks') && frame.myOpen > 0 && !open && <span className="gcount"> · {t('nav.toDo', { n: fmt(frame.myOpen) })}</span>}</span><span className="chev" aria-hidden="true"><Icon n="chevron-down" size={16} /></span>
                 </button>
                 <ul className="nlist" id={`ng-${g}`} hidden={!open}>{keys.map(k => <li key={k}>{navItem(meta.views.find(v => v[0] === k)!)}</li>)}</ul>
               </Fragment>
@@ -421,7 +425,7 @@ export default function App() {
           })}
         </nav>
         <main id="main">
-          <div className="mobile-nav" aria-label="Screens">{meta.views.map(v => <Fragment key={v[0]}>{navItem(v)}</Fragment>)}</div>
+          <div className="mobile-nav" aria-label={t('nav.screens')}>{meta.views.map(v => <Fragment key={v[0]}>{navItem(v)}</Fragment>)}</div>
           <div id="view" ref={viewEl} aria-busy={loading} data-vt={frame.at ?? frame.t}>
             <View />
           </div>
@@ -434,7 +438,7 @@ export default function App() {
       {dlg?.kind === 'task' && <NewTaskDialog t={ui.t} role={ui.role} meta={meta} init={dlg.init} onClose={() => setDlg(null)} onSubmit={b => act('task', b)} />}
       {dlg?.kind === 'earlier' && <EarlierDialog t={ui.t} at={frame.at} T0={meta.T0} onClose={() => setDlg(null)} onGo={v => setAt(v)} />}
       {dlg?.kind === 'range' && <RangeDialog meta={meta} tlPast={ui.tlPast} tlNext={ui.tlNext} onClose={() => setDlg(null)}
-        onApply={(p, n) => { set({ tlPast: p, tlNext: n, at: null }); showToast('Timeline range updated'); }} />}
+        onApply={(p, n) => { set({ tlPast: p, tlNext: n, at: null }); showToast(t('nav.tl.rangeDone')); }} />}
       {dlg?.kind === 'order' && <OrderDialog o={dlg.o} onClose={() => setDlg(null)} onTrace={c => app.trace(c)} />}
       {dlg?.kind === 'asn' && <AsnDialog a={dlg.a} onClose={() => setDlg(null)} />}
 
@@ -446,7 +450,7 @@ export default function App() {
 
       <div className="toast" role="status" aria-live="polite" hidden={!toast}>
         <span>{toast?.msg}</span>
-        {toast?.undo && <button type="button" onClick={() => { const u = toast.undo; setToast(null); api.act('undo', { token: u }).then(() => setRev(x => x + 1)); }}>Undo</button>}
+        {toast?.undo && <button type="button" onClick={() => { const u = toast.undo; setToast(null); api.act('undo', { token: u }).then(() => setRev(x => x + 1)); }}>{t('common.undo')}</button>}
       </div>
     </AppCtx.Provider>
   );

@@ -2,17 +2,9 @@
 // backend sleeps when idle and can take up to a minute to wake, so this keeps
 // people company: boxes ride a conveyor into the dock while messages rotate.
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
-const MESSAGES = [
-  'Waking up the warehouse…',
-  'Forklift warming up…',
-  'Opening the dock doors…',
-  'Counting cartons…',
-  'Scanning LPNs…',
-  'Lining up the Milkrun…',
-  'Checking planned dates…',
-  'Almost there, stacking pallets…',
-];
+const N_MESSAGES = 8;   // wake.m0 … wake.m7 in the language files
 
 const CSS = `
 .wk{min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font-family:var(--font-body);
@@ -54,14 +46,15 @@ export function WakeUp() {
     const id = window.setInterval(() => setSecs(Math.floor((Date.now() - start) / 1000)), 1000);
     return () => window.clearInterval(id);
   }, []);
-  const msg = MESSAGES[Math.floor(secs / 3) % MESSAGES.length];
+  const { t } = useTranslation();
+  const msg = t(`common.wake.m${Math.floor(secs / 3) % N_MESSAGES}`);
 
   return (
     <div className="wk" role="status" aria-live="polite">
       <style>{CSS}</style>
       <div className="wk-box">
         <h1>Dymos</h1>
-        <p className="wk-sub">One week of warehouse operations, replayed</p>
+        <p className="wk-sub">{t('common.wake.sub')}</p>
         <div className="wk-scene" aria-hidden="true">
           <div className="wk-parcel" style={{ animationDelay: '0s' }} />
           <div className="wk-parcel tall" style={{ animationDelay: '-1s' }} />
@@ -69,12 +62,12 @@ export function WakeUp() {
           <div className="wk-parcel" style={{ animationDelay: '-3s' }} />
           <div className="wk-belt" />
           <div className="wk-rollers">{Array.from({ length: 7 }, (_, i) => <i key={i} />)}</div>
-          <div className="wk-dock">DOCK</div>
+          <div className="wk-dock">{t('common.wake.dock')}</div>
         </div>
         <p className="wk-msg" key={msg}>{msg}</p>
-        <p className="wk-time">{secs} s</p>
+        <p className="wk-time">{t('common.wake.secs', { n: secs })}</p>
         {secs >= 5 && (
-          <p className="wk-note">The free server naps when nobody is using it. Waking it usually takes under a minute, and then the app is quick.</p>
+          <p className="wk-note">{t('common.wake.note')}</p>
         )}
       </div>
     </div>

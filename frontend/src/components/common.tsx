@@ -2,6 +2,8 @@
 import type { CSSProperties } from 'react';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
+import i18n from '../i18n';
+import { fmt } from '../format';
 import type { HBars, Rich as RichT, Tag as TagT } from '../types';
 
 export const Rich = ({ r }: { r: RichT }) => (
@@ -35,7 +37,8 @@ export const StatusIcon = ({ s, size = 16 }: { s: StatusName; size?: number }) =
  *  Classes .st-act / .st-soon / .st-ok / .st-info are the only status classes in the app. */
 export type St = 'act' | 'soon' | 'ok' | 'info';
 const ST_ICONS: Record<string, StatusName | undefined> = { act: 'action', soon: 'warn', ok: 'ok' };
-export const ST_LABEL: Record<St, string> = { act: 'Act now', soon: 'Coming up', ok: 'OK', info: 'Info' };
+const stLab = (s: St) => i18n.t(`common.st.${s}`);
+export const ST_LABEL = { get act() { return stLab('act'); }, get soon() { return stLab('soon'); }, get ok() { return stLab('ok'); }, get info() { return stLab('info'); } } as Record<St, string>;
 export function Status({ s, children, bare }: { s: string; children?: ReactNode; bare?: boolean }) {
   const st = (['act', 'soon', 'ok', 'info'].includes(s) ? s : 'info') as St;
   const ic = ST_ICONS[st];
@@ -58,7 +61,7 @@ export function CheckMenu({ opts, value, onChange, label }: { opts: [string, str
   const chosen = opts.filter(o => value.includes(o[0])).map(o => o[2]);
   return (
     <details className="chkmenu">
-      <summary aria-label={`${label}: ${chosen.join(', ')}. Change`}><span>{chosen.join(', ')}</span><Icon n="chevron-down" size={16} /></summary>
+      <summary aria-label={i18n.t('common.checkMenu', { label, chosen: chosen.join(', ') })}><span>{chosen.join(', ')}</span><Icon n="chevron-down" size={16} /></summary>
       <div className="chkmenu-list" role="group" aria-label={label}>
         {opts.map(([k, , short]) => {
           const on = value.includes(k);
@@ -77,41 +80,23 @@ export const Empty = ({ children, card }: { children: ReactNode; card?: boolean 
 );
 
 // ---------- UX fix 10: plain words. One tooltip component (an ⓘ next to a word) and one glossary.
-export const GLOSSARY: Record<string, string> = {
-  'Late': 'Handed over on a later calendar day than planned.',
-  'Planned day': 'The day the order is planned to leave the warehouse (Planned Post Date in DSV’s report).',
-  'Expected': 'What the twin expects from this week’s pace at this hour. It is not real data.',
-  'Milkrun': 'A regular shuttle between DSV sites. It is the one flow where an inbound carton keeps its ID when it leaves, so it can be followed from dock to forwarder.',
-  'ASN': 'Advance shipping notice: one inbound delivery and the lines DSV expects in it.',
-  'LPN': 'Licence plate number: the ID on an inbound carton or pallet. For Milkrun it is also the outbound carton ID.',
-  'Coming up': 'Will become a problem today if nothing changes. The time says when.',
-  'Priorities': 'What needs you now, biggest first. Approving one turns it into a task.',
+// UX fix 16: the words and their explanations are in the language files (common.glossary.<id>)
+const GLOSSARY: Record<string, string> = {
+  'Late': 'late', 'Planned day': 'planned', 'Expected': 'expected', 'Milkrun': 'milkrun', 'ASN': 'asn', 'LPN': 'lpn', 'Coming up': 'soon', 'Priorities': 'priorities',
 };
 /** A word with an ⓘ that explains it on hover or keyboard focus. */
 export function Term({ w, children }: { w: string; children?: ReactNode }) {
-  const id = useId();
+  const id = useId(), g = GLOSSARY[w], word = g ? i18n.t(`common.glossary.${g}.w`) : w;
   return (
-    <span className="term">{children ?? w}<button type="button" className="ti" aria-label={`What does “${w}” mean?`} aria-describedby={id}>ⓘ</button>
-      <span role="tooltip" id={id} className="ti-tip">{GLOSSARY[w] ?? w}</span></span>
+    <span className="term">{children ?? word}<button type="button" className="ti" aria-label={i18n.t('common.whatMeans', { w: word })} aria-describedby={id}>ⓘ</button>
+      <span role="tooltip" id={id} className="ti-tip">{g ? i18n.t(`common.glossary.${g}.def`) : w}</span></span>
   );
 }
 export const LateChip = () => <span className="chip"><Term w="Late" /></span>;
 
 /** UX fix 10: each screen's subtitle starts with its job. */
-export const JOB: Record<string, string> = {
-  dashboard: 'See how today is going.',
-  priorities: 'Decide what to act on now.',
-  tasks: 'Get the agreed work done and confirmed.',
-  outbound: 'Outbound: get today’s orders handed over on their planned day.',
-  inbound: 'Inbound: get today’s deliveries received on time.',
-  activity: 'See what happened in the warehouse in the last few hours.',
-  trends: 'Look back over the week, find what keeps going wrong and why, and decide what to change.',   // UX fix 13
-  whatif: 'Plan the staff for a change in volume.',
-  checks: 'Find the records that look wrong and mark them as checked.',
-  rules: 'See every rule the twin watches, who acts on it and why.',
-  settings: 'Set how the app looks, the alert limits and who gets each rule’s tasks.',
-  atrisk: 'Pack today’s orders in the right order.',
-};
+// UX fix 16: the text is <screen>.job in the language files
+export const JOB = new Proxy({} as Record<string, string>, { get: (_, k) => i18n.t(`${String(k)}.job`) });
 
 export function HBarsView({ h }: { h: HBars }) {
   return (
@@ -144,7 +129,7 @@ export const Col = ({ children, stick }: { children: ReactNode; stick?: boolean 
 export function Segments({ segs, height = 22, label }: { segs: [number, string, string][]; height?: number; label?: string }) {
   return (
     <div style={{ display: 'flex', height, borderRadius: 6, overflow: 'hidden', gap: 2 }} role="img" aria-label={label}>
-      {segs.map(([n, bg, l], k) => (n ? <span key={k} title={`${l}: ${n.toLocaleString('en-US')}`} style={{ flex: n, background: bg, minWidth: 3 }} /> : null))}
+      {segs.map(([n, bg, l], k) => (n ? <span key={k} title={`${l}: ${fmt(n)}`} style={{ flex: n, background: bg, minWidth: 3 }} /> : null))}
     </div>
   );
 }
