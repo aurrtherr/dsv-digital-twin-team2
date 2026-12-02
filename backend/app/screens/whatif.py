@@ -6,9 +6,13 @@ from __future__ import annotations
 
 import math
 import re
+from functools import lru_cache
 
+import numpy as np
+
+from ..dataset import NULL, get_dataset
 from ..engine import Ctx, Snap
-from ..fmt import day_n, fmt, js_round
+from ..fmt import day_n, fmt, js_round, pct, to_fixed
 from .common import bars_spec
 
 
@@ -123,5 +127,87 @@ def whatif(ctx: Ctx, wi) -> dict:
     }
 
 
+# I8: earlier-handover what-if (review notebook §9). Looks back at the whole week; not a forecast.
+HO_HOURS = [*range(0, 25), 30, 36, 42, 48, 60, 72]      # the slider's steps
+HO_BARS = [0, 4, 8, 12, 16, 24, 36, 48, 72]             # the steps shown in the chart
+HO_D0, HO_D1 = 16, 22                                   # planned Mon 17 - Sun 23 Aug
+
+
+def handover_cohort(D) -> dict:
+    """Orders planned this week that have a handover time. bound = the later of created and fully packed: an order is
+    never moved before it. Without a ready time, or handed over before its bound, the order stays as it happened."""
+    sel = np.flatnonzero((D.o_planned >= HO_D0) & (D.o_planned <= HO_D1) & (D.o_hand != NULL))
+    hand, bound = D.o_hand[sel], np.maximum(D.o_created[sel], D.o_ready[sel])
+    ok = D.o_has_ready[sel] & (D.o_created[sel] != NULL) & (hand >= bound)
+    return {"hand": hand, "bound": bound, "ok": ok, "planned": D.o_planned[sel], "dn": D.o_dn[sel]}
+
+
+def handover_shift(c: dict, mode: str, hours: int) -> np.ndarray:
+    """Handover time (minutes) under the scenario; never before the bound and never later than it really was.
+    mode "earlier": actual − hours. mode "within": at most `hours` after the order was ready."""
+    want = c["hand"] - hours * 60 if mode == "earlier" else c["bound"] + hours * 60
+    return np.where(c["ok"], np.minimum(np.maximum(want, c["bound"]), c["hand"]), c["hand"])
+
+
+def handover_whatif(D) -> dict | None:
+    """Every step of both modes at once, so the slider needs no further request."""
+    c = handover_cohort(D)
+    n = len(c["hand"])
+    if not n:
+        return None
+    is_late = lambda h: h // 1440 > c["planned"]        # handed over on a later calendar day than planned
+    late0 = is_late(c["hand"])
+    n0 = int(late0.sum())
+    share = lambda k: f"{to_fixed(pct(k, n), 1)}%"
+    dns = [int(d) for d in np.unique(c["dn"])]
+
+    def step(mode: str, x: int) -> dict:
+        h = handover_shift(c, mode, x)
+        late = is_late(h)
+        k = int(late.sum())
+        how = f"handed over {x} h earlier" if mode == "earlier" else f"handed over within {x} h of being ready" if x else "handed over as soon as it was ready"
+        if n0 == 0:
+            answer = "No order was late this week, so there is nothing to fix."
+        elif k == n0:
+            answer = f"{'No change' if mode == 'earlier' and x == 0 else f'If every order had been {how}, no late order would have been on time'}: {fmt(n0)} of {fmt(n)} orders stay late ({share(n0)})."
+        else:
+            answer = f"If every order had been {how}, {fmt(n0 - k)} of {fmt(n0)} late orders would have been on time: late share {share(n0)} → {share(k)}."
+        return {"h": x, "hText": f"{x} h", "answer": answer, "late": fmt(k), "fixed": fmt(n0 - k), "share": share(k),
+                "moved": fmt(int((h < c["hand"]).sum())),
+                "dn": [{"name": D.dns[d], "orders": fmt(int((c["dn"] == d).sum())), "late0": fmt(int((late0 & (c["dn"] == d)).sum())),
+                        "late": fmt(int((late & (c["dn"] == d)).sum()))} for d in dns], "n": k}
+
+    top = max(n0, 1) * 1.15
+    gap = next((g for g in (1, 5, 10, 50, 100, 500, 1000, 5000) if top / g <= 6), 10000)
+
+    def view(mode: str, label: str, slider: str, start: int, names: str) -> dict:
+        steps = [step(mode, x) for x in HO_HOURS]
+        rows = [{"label": s["hText"], "h": s["h"], "vals": [s["n"]], "colors": ["var(--bar)"], "tips": [f"{s['late']} late orders ({s['share']})"],
+                 "valLabels": [s["late"]]} for s in steps if s["h"] in HO_BARS]
+        return {"key": mode, "label": label, "slider": slider, "start": HO_HOURS.index(start), "steps": steps,
+                "chart": bars_spec(rows, f"Late orders by {names}; dashed line: what happened", top, list(range(0, int(top) + 1, gap)), fmt,
+                                   n0, f"What happened: {fmt(n0)} late", names=["Late orders"], ref_name="what happened") | {"above": True}}
+
+    facts = []
+    if n0:
+        # whole minutes past the end of the planned day, plus one to be back inside it
+        over = (c["hand"] - (c["planned"] + 1) * 1440 + 1)[late0]
+        stuck = int((late0 & c["ok"] & is_late(c["bound"])).sum())
+        held = int((late0 & ~c["ok"]).sum())
+        facts = [f"The smallest move that puts a late order on time is {to_fixed(int(over.min()) / 60, 1)} h; half of the late orders need {to_fixed(float(np.median(over)) / 60, 1)} h or more. "
+                 "Late means a later calendar day, so a move only counts once it crosses midnight.",
+                 f"{fmt(n0 - stuck - held)} of {fmt(n0)} late orders were ready before their planned day ended. {fmt(stuck)} became ready too late: no earlier handover can put them on time."]
+        if held:
+            facts.append(f"{fmt(held)} late orders have no usable ready time and stay as they happened.")
+    return {"n": fmt(n), "late0": fmt(n0), "share0": share(n0), "facts": facts,
+            "modes": [view("earlier", "Hours earlier", "Hours earlier than it really happened", 12, "hours handed over earlier"),
+                      view("within", "Within hours of ready", "Most hours allowed between ready and handover", 24, "hours allowed after ready")]}
+
+
+@lru_cache(maxsize=1)
+def _handover_cached() -> dict | None:
+    return handover_whatif(get_dataset())   # the week never changes, so it is worked out once
+
+
 def v_whatif(ctx: Ctx, snap: Snap, p: dict) -> dict:
-    return whatif(ctx, p.get("wi", 0))
+    return whatif(ctx, p.get("wi", 0)) | {"handover": _handover_cached()}

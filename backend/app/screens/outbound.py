@@ -2,9 +2,14 @@
 """
 from __future__ import annotations
 
-from ..engine import Ctx, group_by, Snap, task_status
-from ..fmt import fmt, hhmm, pct, to_fixed
-from .common import hbars, order_table, page_cards, proj_panel, R
+from functools import lru_cache
+
+import numpy as np
+
+from ..dataset import NULL, get_dataset
+from ..engine import Ctx, group_by, Snap, task_status, WEEK
+from ..fmt import day_n, fmt, hhmm, js_num, js_round, pct, to_fixed
+from .common import bars_spec, hbars, order_table, page_cards, proj_panel, R
 
 
 # I7: forwarder × country matrix of overdue orders (open and past their planned day)
@@ -48,6 +53,70 @@ def overdue_matrix(D, past, sel_k: str | None) -> dict | None:
                      f" is the largest cell: {fmt(top_n)} of {fmt(total)} overdue orders ({to_fixed(pct(top_n, total), 1)}%)."),
             "note": f"The named forwarders and countries cover {fmt(shown)} of {fmt(total)} overdue orders; the rest are in Other, so every total adds up. "
                     "Stronger red = more orders. A count, not a late rate: a busy lane can be large without being worse."}
+
+
+# I10: shipped quantity. Qty Shipped repeats on every carton row of a line, so it is counted once per Order Key + Line.
+QTY_TOP = 8
+
+
+def line_quantities(lines: list) -> tuple[int, int, int]:
+    """One order's flat detail list [line, sku, qty, carton, line, ...] -> (quantity, lines counted, lines left out).
+    A line whose carton rows disagree on the quantity is left out and reported, never guessed."""
+    q: dict = {}
+    bad = set()
+    for j in range(0, len(lines), 4):
+        if q.setdefault(lines[j], lines[j + 2]) != lines[j + 2]:
+            bad.add(lines[j])
+    return sum(v for k, v in q.items() if k not in bad), len(q) - len(bad), len(bad)
+
+
+@lru_cache(maxsize=1)
+def _order_quantities() -> np.ndarray:
+    """One row per order: quantity, lines counted, lines left out. Worked out once; it does not depend on the clock."""
+    return np.array([line_quantities(x) for x in get_dataset().extra["OL"]], dtype=np.int64).reshape(-1, 3)
+
+
+def qty_short(v: int) -> str:
+    return f"{to_fixed(v / 1e6, 1)}M" if v >= 1e6 else fmt(v)
+
+
+def shipped_quantity(D, Q: np.ndarray, t: int, day: int, key_of, lab_of) -> dict:
+    """Quantity handed over this week up to t (nothing later), by day and by the chosen grouping.
+    An order counts when its last carton is handed over, the same moment it stops being an open order."""
+    qty, lines = Q[:, 0], Q[:, 1]
+    week = (D.o_hand >= WEEK[0] * 1440) & (D.o_hand <= t)
+    today = week & (D.o_hand // 1440 == day)
+    opened = (D.o_created != NULL) & (D.o_created <= t) & ((D.o_hand == NULL) | (D.o_hand > t))
+    tot = lambda m, a=qty: int(a[m].sum())
+    wk, td, op = tot(week), tot(today), tot(opened)
+    milk = np.array(["milkrun" in x.lower() for x in D.dns], dtype=bool)[D.o_dn]
+    share = lambda a, b: f"{to_fixed(pct(a, b), 1)}%" if b else "–"
+    tile = lambda lab, m, v, foot: {"lab": lab, "val": qty_short(v), "full": fmt(v), "foot": f"{fmt(int(m.sum()))} orders, {fmt(tot(m, lines))} order lines{foot}"}
+    ids = [int(i) for i in np.flatnonzero(week)]
+    groups = [{"lab": lab_of(g[0]).replace("?", "not recorded"), "week": int(qty[g].sum()), "today": int(qty[[i for i in g if today[i]]].sum()), "lines": int(lines[g].sum())}
+              for _, g in group_by(ids, key_of)]
+    groups.sort(key=lambda r: -r["week"])
+    rest = groups[QTY_TOP:]
+    shown = groups[:QTY_TOP] + ([{"lab": f"Other ({len(rest)})", **{k: sum(r[k] for r in rest) for k in ("week", "today", "lines")}}] if rest else [])
+    row = lambda r: {"lab": r["lab"], "week": fmt(r["week"]), "today": fmt(r["today"]) if r["today"] else None, "lines": fmt(r["lines"]), "share": share(r["week"], wk)}
+    vals = [tot(week & (D.o_hand // 1440 == d)) for d in range(WEEK[0], day + 1)]
+    top = max(vals + [1]) / 1e6 * 1.15
+    step = next((s for s in (0.5, 1, 2, 5, 10, 20, 50, 100) if top / s <= 6), 200)
+    bars = [{"label": day_n(WEEK[0] + k), "sub": "so far" if WEEK[0] + k == day else "", "vals": [v / 1e6], "colors": ["var(--bar)"],
+             "tips": [f"{fmt(v)} handed over"], "valLabels": [qty_short(v)], "hl": WEEK[0] + k == day} for k, v in enumerate(vals)]
+    left_out, big = int(Q[week, 2].sum()), int(qty[week].max()) if len(ids) else 0
+    return {
+        "sub": R((qty_short(wk), True), f" handed over from {day_n(WEEK[0])} to {day_n(day)} {hhmm(t)}; {share(tot(week & milk), wk)} of it is Milkrun."),
+        "tiles": [tile("Handed over today", today, td, " so far"), tile("Handed over this week", week, wk, " so far"),
+                  tile("Still in open orders", opened, op, ", not handed over yet")],
+        "chart": bars_spec(bars, "Quantity handed over per day, in millions", top, [step * k for k in range(int(top / step) + 1)],
+                           lambda g: f"{js_num(g)}M" if g else "0", names=["Handed over"], vf=lambda v: qty_short(js_round(v * 1e6))) | {"above": True},
+        "rows": [row(r) for r in shown], "total": row({"lab": "Total", "week": wk, "today": td, "lines": tot(week, lines)}),
+        "note": "Assumption, to confirm with the client: Qty Shipped is the total of an order line and repeats on each of its carton rows, so it is counted once per "
+                "order line. The report gives no unit of measure and the total adds up different products, so use it for size and shares, not as a count of pieces. "
+                + (f"The largest single order this week is {qty_short(big)} ({share(big, wk)}). " if wk else "")
+                + (f"{fmt(left_out)} lines with conflicting quantities are left out." if left_out else "No line has conflicting quantities."),
+    }
 
 
 def v_outbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
@@ -96,6 +165,7 @@ def v_outbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
                              if any(D.o_has_plan[i] and D.o_planned[i] == snap.day for i in sel["ids"]) else None),
                 "moreBtn": ("more" if min(60, len(sel["ids"])) - cap > 0 else "fewer") if len(sel["ids"]) > cap else None} if sel else None,
         "matrix": overdue_matrix(D, snap.past, sel["k"] if sel else None),
+        "qty": shipped_quantity(D, _order_quantities(), t, snap.day, key_of, lab_of),
         "cards": page_cards(ctx, snap, lambda c: c["rule"].startswith("OUT"), "Outbound cards"),
         "foot": f"{fmt(len(snap.noPlan))} open orders with no planned date are left out of past-due and due-today counts (DQ-02).",
     }
