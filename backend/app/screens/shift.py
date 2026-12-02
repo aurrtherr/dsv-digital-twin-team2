@@ -2,6 +2,7 @@
 """
 from __future__ import annotations
 
+from ..i18n import Day, DayS, Fix, Hm, M, When
 from ..engine import all_cards, Ctx, prop_status, ROLES, Snap, task_status, todo
 from ..fmt import fmt
 from .common import (
@@ -29,7 +30,7 @@ def v_shift(ctx: Ctx, snap: Snap, p: dict) -> dict:
         follow = {"kind": "empty"}
     info = ROLE_INFO[role]
     return {
-        "title": f"Operations overview · {ROLES[role]['name']}", "intro": info["intro"], "lateChip": role in ("out", "plan", "mgr"),
+        "title": M("shift.title", f"Operations overview · {ROLES[role]['name']}", role=ROLES[role]['name']), "intro": info["intro"], "lateChip": role in ("out", "plan", "mgr"),
         "start": {"view": info["start"], "label": info["startLab"]},
         "proj": proj_kpis(ctx, snap, ctx.at) if ctx.mode == "next" else None,
         "kpis": page_kpis(ctx, snap) if ctx.mode != "next" else [],

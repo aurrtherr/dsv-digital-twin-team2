@@ -51,15 +51,17 @@ export const dur = (m: number) => (m < 60 ? i18n.t('common.min', { n: m }) : i18
 export const list = (xs: string[]) => new Intl.ListFormat(locale(), { style: 'narrow', type: 'unit' }).format(xs);
 
 // ---- Backend messages
-export const isMsg = (v: unknown): v is Msg => !!v && typeof v === 'object' && !Array.isArray(v) && typeof (v as Msg).key === 'string';
+// A backend message has exactly these fields (backend/app/i18n.py wire()); cards and rows also have a `key`, so check them all
+export const isMsg = (v: unknown): v is Msg => !!v && typeof v === 'object' && !Array.isArray(v) && typeof (v as Msg).key === 'string'
+  && 'params' in (v as object) && Object.keys(v as object).every(k => k === 'key' || k === 'params' || k === 'rich');
 
 /** One message param in the current language. Typed params: {d} day, {ds} short day, {wd} weekday, {w} day and time,
- *  {hm} time, {f, n} number with n decimals, {m} duration in minutes, {list} a list, a nested Msg, or a number. */
+ *  {hm} time, {f, n} number with n decimals, {m} duration in minutes, an array (joined with common.sep), a nested Msg, or a number. */
 function param(name: string, v: any): unknown {
   if (v == null) return '';
   if (typeof v === 'number') return name === 'count' ? v : num(v);
   if (typeof v === 'string') return v;
-  if (Array.isArray(v)) return list(v.map(x => String(param('', x))));
+  if (Array.isArray(v)) return v.map(x => String(param('', x))).join(i18n.t('common.sep'));
   if (isMsg(v)) return tx(v);
   if ('d' in v) return dayLong(v.d);
   if ('ds' in v) return dayShort(v.ds);
@@ -68,7 +70,6 @@ function param(name: string, v: any): unknown {
   if ('hm' in v) return hm(v.hm);
   if ('f' in v) return num(v.f, v.n ?? 1);
   if ('m' in v) return dur(v.m);
-  if ('list' in v) return list(v.list.map((x: unknown) => String(param('', x))));
   return String(v);
 }
 
@@ -76,11 +77,30 @@ function param(name: string, v: any): unknown {
 export function tx(v: Txt | null | undefined): string {
   return txb(v).replace(/<\/?b>/g, '');
 }
+/** A whole backend response in the current language: every Msg becomes text, a rich Msg becomes [text, bold] segments.
+ *  Run at render time (not when fetched), so switching the language needs no new request. */
+export function trDeep<T>(v: T): T {
+  if (v == null || typeof v !== 'object') return v;
+  if (isMsg(v)) {
+    if (!(v as Msg & { rich?: boolean }).rich) return tx(v) as unknown as T;
+    return txb(v).split(/(<b>.*?<\/b>)/).filter(Boolean)
+      .map(s => (s.startsWith('<b>') ? [s.slice(3, -4), true] : [s, false])) as unknown as T;
+  }
+  if (Array.isArray(v)) return v.map(trDeep) as unknown as T;
+  const o: Record<string, unknown> = {};
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) o[k] = trDeep(x);
+  return o as T;
+}
+
 /** Like tx but keeps <b>…</b> for rich text. */
 export function txb(v: Txt | null | undefined): string {
   if (v == null) return '';
   if (typeof v === 'string') return v;
   if (!isMsg(v)) return String(v);
+  if (v.key === 'common.firstSentence') {   // the first sentence of a card's reason, cut after translating
+    const s = txb(v.params?.v as Txt), m = s.match(/^.*?(\.(?= )|。)/);
+    return m ? m[0] : s;
+  }
   const p: Record<string, unknown> = {};
   for (const [k, x] of Object.entries(v.params || {})) p[k] = param(k, x);
   if (p.count != null && typeof p.count === 'number') p.n = p.n ?? num(p.count);

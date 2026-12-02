@@ -13,9 +13,11 @@ from pydantic import BaseModel, Field
 
 from . import assistant
 from . import service as svc
+from .i18n import wire, wired_route
 
 app = FastAPI(title="Warehouse Twin API", version="1.0.0",
               description="Backend for the warehouse digital twin prototype (SUTD 40.318, Team 2). Replay of one week of the client’s data.")
+app.router.route_class = wired_route()   # UX fix 16b: every message goes out as {key, params}
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
@@ -23,7 +25,7 @@ def _wrap(fn, *a, **kw):
     try:
         return fn(*a, **kw)
     except svc.ActionError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=wire(e.args[0]) if e.args else str(e))   # UX fix 16b: a message the frontend translates
 
 
 # ---------------------------------------------------------------- read

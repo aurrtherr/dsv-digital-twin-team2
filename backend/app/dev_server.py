@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlparse
 
 from . import assistant
 from . import service as svc
+from .i18n import wire
 
 STATIC: Path | None = None
 
@@ -103,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _json(self, code: int, obj) -> None:
-        self._send(code, json.dumps(obj, ensure_ascii=False).encode())
+        self._send(code, json.dumps(wire(obj), ensure_ascii=False).encode())
 
     def do_OPTIONS(self) -> None:  # CORS preflight
         self.send_response(204)
@@ -116,7 +117,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self._json(200, fn(*a))
         except svc.ActionError as e:
-            self._json(400, {"detail": str(e)})
+            self._json(400, {"detail": e.args[0] if e.args else str(e)})   # wire() in _json sends a message as {key, params}
         except KeyError:
             self._json(404, {"detail": "Not found"})
         except Exception as e:  # noqa: BLE001

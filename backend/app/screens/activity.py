@@ -7,21 +7,22 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..i18n import Day, DayS, Fix, Hm, M, mdayn, mwhen, When
 from ..engine import Ctx, Snap
 from ..fmt import day_n, day_of, fmt, hhmm, when
 from .common import R, bars_spec
 
 HOURS = [1, 3, 6, 12] 
 # event key, label, what the ID is
-KINDS = [("dock", "ASN docked", "ASN"), ("gr", "ASN received", "ASN"), ("made", "Order created", "Order"),
-         ("packed", "Order fully packed", "Order"), ("hand", "Order handed over", "Order"),
-         ("cyc", "Milkrun carton into Cyclone", "Carton")]
+KINDS = [("dock", M("activity.b.k.docked", "ASN docked"), "ASN"), ("gr", M("activity.b.k.received", "ASN received"), "ASN"), ("made", M("activity.b.k.created", "Order created"), "Order"),
+         ("packed", M("activity.b.k.packed", "Order fully packed"), "Order"), ("hand", M("activity.b.k.handed", "Order handed over"), "Order"),
+         ("cyc", M("activity.b.k.cyclone", "Milkrun carton into Cyclone"), "Carton")]
 
 # I5 part 2: hourly "work done" charts for the last 24 h. One small chart per event type, never stacked (different units).
 # key, title, unit, note shown under the title
-CHARTS = [("gr", "ASNs received", "ASNs", ""), ("made", "Orders created", "orders", ""),
-          ("hand", "Orders handed over", "orders", "Handovers are scanned in batches, so this chart is spiky."),
-          ("cyc", "Milkrun cartons into Cyclone", "cartons", "")]
+CHARTS = [("gr", M("activity.b.c.received", "ASNs received"), "ASNs", ""), ("made", M("activity.b.c.created", "Orders created"), "orders", ""),
+          ("hand", M("activity.b.c.handed", "Orders handed over"), "orders", M("activity.b.c.spiky", "Handovers are scanned in batches, so this chart is spiky.")),
+          ("cyc", M("activity.b.c.cyclone", "Milkrun cartons into Cyclone"), "cartons", "")]
 CHART_HOURS = 24
 
 
@@ -34,18 +35,18 @@ def _hourly(arr, t: int, n: int, unit: str) -> dict:
         v = int(((arr > lo) & (arr <= hi)).sum())          # same rule as the list: after lo, up to and including hi
         vals.append(v)
         row = {"label": hhmm(lo) if k % every == 0 else "", "vals": [v], "colors": ["var(--bar)"],
-                "tips": [f"{fmt(v)} {unit}, {when(lo)} to {hhmm(hi)}"], "faint": False,
-               "vText": fmt(v), "time": f"{when(lo)} to {hhmm(hi)}"}   # for the hover box
+                "tips": [M("activity.b.tip", f"{fmt(v)} {unit}, {mwhen(lo)} to {hhmm(hi)}", v=v, unit=unit, lo=When(lo), hi=Hm(hi))], "faint": False,
+               "vText": fmt(v), "time": M("activity.b.range", f"{mwhen(lo)} to {hhmm(hi)}", lo=When(lo), hi=Hm(hi))}   # for the hover box
         if k in (n - 1, 0):
-            row["sub"] = day_n(day_of(lo))
+            row["sub"] = mdayn(day_of(lo))
         rows.append(row)
     top = max(vals + [4])
     step = next((s for s in (1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000) if top / s <= 5), 2000)   # about 5 grid lines
     peak = max(range(len(vals)), key=lambda j: vals[j])
     lo_peak = t - (n - peak) * 60
-    return {"spec": bars_spec(rows, f"{unit} each hour", top * 1.15, list(range(0, top + step, step)), lambda g: fmt(g)),
+    return {"spec": bars_spec(rows, M("activity.b.perHour", f"{unit} each hour", unit=unit), top * 1.15, list(range(0, top + step, step)), lambda g: fmt(g)),
             "total": fmt(sum(vals)),
-            "peak": f"busiest hour {when(lo_peak)}–{hhmm(lo_peak + 60)} ({fmt(vals[peak])})" if vals[peak] else "nothing recorded"}
+            "peak": M("activity.b.busiest", f"busiest hour {mwhen(lo_peak)}–{hhmm(lo_peak + 60)} ({fmt(vals[peak])})", a=When(lo_peak), b=Hm(lo_peak + 60), v=vals[peak]) if vals[peak] else M("activity.b.nothing", "nothing recorded")}
 
 def _lane(D, i: int) -> str:
     """Where the order is going, in words. '?' in the data means it was not recorded, shown as a dash."""
@@ -78,13 +79,13 @@ def v_activity(ctx: Ctx, snap: Snap, p: dict) -> dict:
     counts = {k: sum(1 for e in ev if e[1] == k) for k, _, _ in KINDS}
     src = {"gr": D.a_gr, "made": D.o_created, "hand": D.o_hand, "cyc": D.c_cyc}   # which times each chart counts
     return {
-        "lead": R((f"{fmt(len(ev))} events recorded", True), f" between {hhmm(t0)} and {hhmm(t)}. Newest first; click a blue number to open its order or ASN."),
-        "range": f"{when(t0)} to {when(t)}",
+        "lead": R((M("activity.b.lead", f"{fmt(len(ev))} events recorded", n=len(ev)), True), M("activity.b.leadRest", f" between {hhmm(t0)} and {hhmm(t)}. Newest first; click a blue number to open its order or ASN.", t0=Hm(t0), t=Hm(t))),
+        "range": M("activity.b.range2", f"{mwhen(t0)} to {mwhen(t)}", t0=When(t0), t=When(t)),
         "hours": h, "hourOpts": HOURS,
         "kinds": [{"k": k, "lab": lab, "unit": u, "n": counts[k], "nText": fmt(counts[k])} for k, lab, u in KINDS],
         "events": [{"at": hhmm(e[0]), "k": e[1], "what": label[e[1]], "unit": unit[e[1]], "id": e[2], "sub": e[3], "open": e[4], "i": e[5]} for e in ev],
-        "chartRange": f"{when(t - CHART_HOURS * 60)} to {when(t)}",
+        "chartRange": M("activity.b.range3", f"{mwhen(t - CHART_HOURS * 60)} to {mwhen(t)}", a=When(t - CHART_HOURS * 60), t=When(t)),
         "charts": [{"k": k, "lab": lab, "unit": u, "note": note, **_hourly(src[k], t, CHART_HOURS, u)} for k, lab, u, note in CHARTS],
-        "foot": "Only what the source reports recorded. A quiet hour does not prove no work was done, and records with no time never appear (DQ-07). "
-                "Counts are in different units (ASNs, orders, cartons), so don’t add them up. Inbound times are corrected +8 h to the outbound clock. A dash (—) means the source report left that field blank.",
+        "foot": M("activity.b.foot", "Only what the source reports recorded. A quiet hour does not prove no work was done, and records with no time never appear (DQ-07). "
+                "Counts are in different units (ASNs, orders, cartons), so don’t add them up. Inbound times are corrected +8 h to the outbound clock. A dash (—) means the source report left that field blank."),
     }

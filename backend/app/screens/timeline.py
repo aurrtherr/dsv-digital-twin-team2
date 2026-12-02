@@ -2,6 +2,7 @@
 """
 from __future__ import annotations
 
+from ..i18n import Day, DayS, Fix, Hm, M, mdayn, When
 from ..dataset import T0
 from ..engine import Ctx, project, snapshot
 from ..fmt import day_n, day_of, js_num
@@ -36,11 +37,11 @@ def timeline(ctx: Ctx, tl_past: str | None, tl_next: str | None) -> dict:
         fs.append([t, e["mid"] if e["mid"] is not None else e["worst"]])
     long_ = w1 - w0 > 3.5 * 1440
     if long_:
-        cand = [[dd * 1440, day_n(dd)] for dd in range(day_of(w0), day_of(w0) + 10)] + [[now, "Now"]]
+        cand = [[dd * 1440, mdayn(dd)] for dd in range(day_of(w0), day_of(w0) + 10)] + [[now, M("common.chart.now", "Now")]]
     else:
         c = js_num(cut)
-        cand = [[(d - 1) * 1440 + cut * 60, f"Yesterday {c}:00"], [d * 1440 + 360, "Shift start 06:00"], [now, "Now"], [d * 1440 + cut * 60, f"Cut-off {c}:00"],
-                [(d + 1) * 1440, "Midnight"], [(d + 1) * 1440 + 540, "Tomorrow 09:00"], [(d + 1) * 1440 + cut * 60, f"Tomorrow {c}:00"], [(d + 2) * 1440, "Tomorrow midnight"]]
+        cand = [[(d - 1) * 1440 + cut * 60, M("nav.lm.yday", f"Yesterday {c}:00", c=c)], [d * 1440 + 360, M("nav.lm.shift", "Shift start 06:00")], [now, M("common.chart.now", "Now")], [d * 1440 + cut * 60, M("nav.lm.cut", f"Cut-off {c}:00", c=c)],
+                [(d + 1) * 1440, M("dashboard.midnight", "Midnight")], [(d + 1) * 1440 + 540, M("nav.lm.tom9", "Tomorrow 09:00")], [(d + 1) * 1440 + cut * 60, M("nav.lm.tom", f"Tomorrow {c}:00", c=c)], [(d + 2) * 1440, M("nav.lm.tomMid", "Tomorrow midnight")]]
     gap = (w1 - w0) * 0.075
     lms: list = []
     for c in sorted([c for c in cand if w0 <= c[0] <= w1 and (c[1] == "Now" or abs(c[0] - now) >= gap)], key=lambda c: c[0]):

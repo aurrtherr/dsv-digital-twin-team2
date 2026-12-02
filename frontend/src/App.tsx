@@ -5,7 +5,7 @@ import { AppCtx, clampFont, type App as AppT, type UiState } from './ctx';
 import type { AsnDetail, Card, Frame, Meta, Mode, OrderDetail } from './types';
 import { dayN, dayOf, fmt, when } from './format';
 import { useTranslation } from 'react-i18next';
-import i18n from './i18n';
+import i18n, { trDeep, tx } from './i18n';
 import { Timeline } from './components/Timeline';
 import { useNumberTween } from './components/tween';
 import { DisplayMode, IDLE_CHOICES, IDLE_MS_PER_MIN, useIdleDisplay } from './components/DisplayMode';
@@ -280,11 +280,14 @@ export default function App() {
     return () => { live = false; };
   }, [display, ui.t, ui.at, ui.role, rev]);
 
+  // UX fix 16b: the backend's messages in the current language (translated here, so a language switch needs no refetch)
+  const fr = useMemo(() => (frame ? trDeep(frame) : null), [frame, i18.language]);
+  const dashT = useMemo(() => (dash ? trDeep(dash) : null), [dash, i18.language]);
   const app: AppT | null = useMemo(() => {
-    if (!meta || !frame) return null;
+    if (!meta || !frame || !fr) return null;
     const canAct = frame.mode === 'now';
     return {
-      meta, frame, ui, set, canAct,
+      meta, frame: fr, ui, set, canAct,
       go: (view: string) => {
         const grp = meta.navGroups.find(g => g[2].includes(view));
         set({ view, navOpen: grp ? { ...ui.navOpen, [grp[0]]: true } : ui.navOpen });
@@ -312,7 +315,7 @@ export default function App() {
       resetCfg: () => { act('cfg-reset', {}).then(m => m && showToast(m)); },
       displayNow: () => { idle.startNow(); document.documentElement.requestFullscreen?.().catch(() => undefined); },
     };
-  }, [meta, frame, ui, set, act, showToast, i18.language]);
+  }, [meta, frame, fr, ui, set, act, showToast, i18.language]);
 
   if (!user) return <Login last={lastRole()} lang={ui.lang || 'en'} onLang={l => set({ lang: l })} onLogin={u => { saveUser(u); setUser(u); setToast(null); set({ role: u.role, view: 'dashboard', at: null }); }} />;
   const logout = () => { saveUser(null); setUser(null); setDlg(null); setToast(null); };
@@ -391,7 +394,7 @@ export default function App() {
               <button type="button" className="tl-btn" aria-haspopup="dialog" onClick={() => setDlg({ kind: 'range' })}>{t('nav.tl.range')}</button>
               <button type="button" className="tl-btn done" onClick={() => set({ tlOpen: false })}>{t('common.done')}</button>
             </div>
-            <div title={t('nav.tl.keys')}><Timeline tl={frame.timeline} at={ui.at} mode={mode} onSet={setAt} onDrag={onScrub} /></div>
+            <div title={t('nav.tl.keys')}><Timeline tl={fr!.timeline} at={ui.at} mode={mode} onSet={setAt} onDrag={onScrub} /></div>
           </div>
         )}
         {help && (
@@ -439,17 +442,17 @@ export default function App() {
       {dlg?.kind === 'earlier' && <EarlierDialog t={ui.t} at={frame.at} T0={meta.T0} onClose={() => setDlg(null)} onGo={v => setAt(v)} />}
       {dlg?.kind === 'range' && <RangeDialog meta={meta} tlPast={ui.tlPast} tlNext={ui.tlNext} onClose={() => setDlg(null)}
         onApply={(p, n) => { set({ tlPast: p, tlNext: n, at: null }); showToast(t('nav.tl.rangeDone')); }} />}
-      {dlg?.kind === 'order' && <OrderDialog o={dlg.o} onClose={() => setDlg(null)} onTrace={c => app.trace(c)} />}
-      {dlg?.kind === 'asn' && <AsnDialog a={dlg.a} onClose={() => setDlg(null)} />}
+      {dlg?.kind === 'order' && <OrderDialog o={trDeep(dlg.o)} onClose={() => setDlg(null)} onTrace={c => app.trace(c)} />}
+      {dlg?.kind === 'asn' && <AsnDialog a={trDeep(dlg.a)} onClose={() => setDlg(null)} />}
 
-      {display && dash && (
+      {display && dashT && (
         <DisplayMode time={when(ui.at ?? ui.t)}>
-          <AppCtx.Provider value={{ ...app, frame: dash, go: () => undefined }}><Dashboard big /></AppCtx.Provider>
+          <AppCtx.Provider value={{ ...app, frame: dashT, go: () => undefined }}><Dashboard big /></AppCtx.Provider>
         </DisplayMode>
       )}
 
       <div className="toast" role="status" aria-live="polite" hidden={!toast}>
-        <span>{toast?.msg}</span>
+        <span>{tx(toast?.msg)}</span>
         {toast?.undo && <button type="button" onClick={() => { const u = toast.undo; setToast(null); api.act('undo', { token: u }).then(() => setRev(x => x + 1)); }}>{t('common.undo')}</button>}
       </div>
     </AppCtx.Provider>

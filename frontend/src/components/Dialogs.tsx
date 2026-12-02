@@ -186,7 +186,7 @@ export function RangeDialog({ meta, tlPast, tlNext, onClose, onApply }: { meta: 
 }
 
 export function OrderDialog({ o, onClose, onTrace }: { o: OrderDetail; onClose: () => void; onTrace: (c: string) => void }) {
-  const tag = o.state === 'Past planned day' ? 'act' : o.state === 'Due today' ? 'soon' : o.state === 'Handed over' ? 'ok' : 'info';
+  const tag = o.stK === 'past' ? 'act' : o.stK === 'due' ? 'soon' : o.stK === 'handed' ? 'ok' : 'info';   // UX fix 16b: by code, the text is translated
   return (
     <Dialog onClose={onClose} wide>
       <h3 id="dlgTitle" className="drill">{tr('od.title', { key: o.key })}</h3>
