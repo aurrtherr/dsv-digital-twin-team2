@@ -1,0 +1,529 @@
+{
+  "size": [
+    480,
+    480
+  ],
+  "note": "light = light theme (app background #FBFBF8), dark = dark theme (#0E1726). WebP and PNG are transparent; GIFs sit on the app background of their theme. The last frame is the held pose.",
+  "animations": [
+    {
+      "name": "welcome_wave",
+      "durationSec": 3.0,
+      "fps": 15,
+      "frames": 45,
+      "plays": 1,
+      "for": "Tour guide, all roles: welcome card. Drives in from the right, stops and waves twice.",
+      "files": {
+        "light": {
+          "webp": "pp_welcome_wave_light.webp",
+          "gif": "pp_welcome_wave_light.gif",
+          "png": "pp_welcome_wave_light.png"
+        },
+        "dark": {
+          "webp": "pp_welcome_wave_dark.webp",
+          "gif": "pp_welcome_wave_dark.gif",
+          "png": "pp_welcome_wave_dark.png"
+        }
+      }
+    },
+    {
+      "name": "point_left",
+      "durationSec": 1.8,
+      "fps": 15,
+      "frames": 27,
+      "plays": 1,
+      "for": "Tour guide, all roles: generic step pointer, speech bubble on the left. Points with the fork, two small bounces.",
+      "files": {
+        "light": {
+          "webp": "pp_point_left_light.webp",
+          "gif": "pp_point_left_light.gif",
+          "png": "pp_point_left_light.png"
+        },
+        "dark": {
+          "webp": "pp_point_left_dark.webp",
+          "gif": "pp_point_left_dark.gif",
+          "png": "pp_point_left_dark.png"
+        }
+      }
+    },
+    {
+      "name": "point_right",
+      "durationSec": 1.8,
+      "fps": 15,
+      "frames": 27,
+      "plays": 1,
+      "for": "Tour guide, all roles: generic step pointer, speech bubble on the right. Points with the fork, two small bounces.",
+      "files": {
+        "light": {
+          "webp": "pp_point_right_light.webp",
+          "gif": "pp_point_right_light.gif",
+          "png": "pp_point_right_light.png"
+        },
+        "dark": {
+          "webp": "pp_point_right_dark.webp",
+          "gif": "pp_point_right_dark.gif",
+          "png": "pp_point_right_dark.png"
+        }
+      }
+    },
+    {
+      "name": "point_up",
+      "durationSec": 1.8,
+      "fps": 15,
+      "frames": 27,
+      "plays": 1,
+      "for": "Tour guide, all roles: generic step pointer, target above. Raises the fork high, two small bounces.",
+      "files": {
+        "light": {
+          "webp": "pp_point_up_light.webp",
+          "gif": "pp_point_up_light.gif",
+          "png": "pp_point_up_light.png"
+        },
+        "dark": {
+          "webp": "pp_point_up_dark.webp",
+          "gif": "pp_point_up_dark.gif",
+          "png": "pp_point_up_dark.png"
+        }
+      }
+    },
+    {
+      "name": "point_down",
+      "durationSec": 1.8,
+      "fps": 15,
+      "frames": 27,
+      "plays": 1,
+      "for": "Tour guide, all roles: generic step pointer, target below. Tips the fork down, two small bounces.",
+      "files": {
+        "light": {
+          "webp": "pp_point_down_light.webp",
+          "gif": "pp_point_down_light.gif",
+          "png": "pp_point_down_light.png"
+        },
+        "dark": {
+          "webp": "pp_point_down_dark.webp",
+          "gif": "pp_point_down_dark.gif",
+          "png": "pp_point_down_dark.png"
+        }
+      }
+    },
+    {
+      "name": "see_binoculars",
+      "durationSec": 2.4,
+      "fps": 15,
+      "frames": 36,
+      "plays": 1,
+      "for": "Tour guide, all roles: step 1, See. Raises binoculars and scans from left to right.",
+      "files": {
+        "light": {
+          "webp": "pp_see_binoculars_light.webp",
+          "gif": "pp_see_binoculars_light.gif",
+          "png": "pp_see_binoculars_light.png"
+        },
+        "dark": {
+          "webp": "pp_see_binoculars_dark.webp",
+          "gif": "pp_see_binoculars_dark.gif",
+          "png": "pp_see_binoculars_dark.png"
+        }
+      }
+    },
+    {
+      "name": "diagnose_magnifier",
+      "durationSec": 2.4,
+      "fps": 15,
+      "frames": 36,
+      "plays": 1,
+      "for": "Tour guide, all roles: step 2, Diagnose. Leans in with a magnifying glass, eyes widen, small \"aha\" hop.",
+      "files": {
+        "light": {
+          "webp": "pp_diagnose_magnifier_light.webp",
+          "gif": "pp_diagnose_magnifier_light.gif",
+          "png": "pp_diagnose_magnifier_light.png"
+        },
+        "dark": {
+          "webp": "pp_diagnose_magnifier_dark.webp",
+          "gif": "pp_diagnose_magnifier_dark.gif",
+          "png": "pp_diagnose_magnifier_dark.png"
+        }
+      }
+    },
+    {
+      "name": "predict_forecast",
+      "durationSec": 3.0,
+      "fps": 15,
+      "frames": 45,
+      "plays": 1,
+      "for": "Tour guide, all roles: step 3, Predict. Reads a clipboard chart; a dotted projection draws forward; nods.",
+      "files": {
+        "light": {
+          "webp": "pp_predict_forecast_light.webp",
+          "gif": "pp_predict_forecast_light.gif",
+          "png": "pp_predict_forecast_light.png"
+        },
+        "dark": {
+          "webp": "pp_predict_forecast_dark.webp",
+          "gif": "pp_predict_forecast_dark.gif",
+          "png": "pp_predict_forecast_dark.png"
+        }
+      }
+    },
+    {
+      "name": "recommend_checklist",
+      "durationSec": 2.8,
+      "fps": 15,
+      "frames": 42,
+      "plays": 1,
+      "for": "Tour guide, all roles: step 4, Recommend. Ticks a checklist, then a quick fork lift (thumbs up).",
+      "files": {
+        "light": {
+          "webp": "pp_recommend_checklist_light.webp",
+          "gif": "pp_recommend_checklist_light.gif",
+          "png": "pp_recommend_checklist_light.png"
+        },
+        "dark": {
+          "webp": "pp_recommend_checklist_dark.webp",
+          "gif": "pp_recommend_checklist_dark.gif",
+          "png": "pp_recommend_checklist_dark.png"
+        }
+      }
+    },
+    {
+      "name": "rest_signpost",
+      "durationSec": 2.93,
+      "fps": 15,
+      "frames": 44,
+      "plays": 1,
+      "for": "Tour guide, all roles: \"Where to find the rest\". A signpost with three arrows; looks at each in turn.",
+      "files": {
+        "light": {
+          "webp": "pp_rest_signpost_light.webp",
+          "gif": "pp_rest_signpost_light.gif",
+          "png": "pp_rest_signpost_light.png"
+        },
+        "dark": {
+          "webp": "pp_rest_signpost_dark.webp",
+          "gif": "pp_rest_signpost_dark.gif",
+          "png": "pp_rest_signpost_dark.png"
+        }
+      }
+    },
+    {
+      "name": "finish_celebrate",
+      "durationSec": 2.0,
+      "fps": 15,
+      "frames": 30,
+      "plays": 1,
+      "for": "Tour guide, all roles: tour done. Jumps once; a small confetti burst (no flashing) falls and fades.",
+      "files": {
+        "light": {
+          "webp": "pp_finish_celebrate_light.webp",
+          "gif": "pp_finish_celebrate_light.gif",
+          "png": "pp_finish_celebrate_light.png"
+        },
+        "dark": {
+          "webp": "pp_finish_celebrate_dark.webp",
+          "gif": "pp_finish_celebrate_dark.gif",
+          "png": "pp_finish_celebrate_dark.png"
+        }
+      }
+    },
+    {
+      "name": "skip_bye",
+      "durationSec": 2.4,
+      "fps": 15,
+      "frames": 36,
+      "plays": 1,
+      "for": "Tour guide, all roles: tour skipped. Dips its antenna (tips its cap), waves and rolls aside.",
+      "files": {
+        "light": {
+          "webp": "pp_skip_bye_light.webp",
+          "gif": "pp_skip_bye_light.gif",
+          "png": "pp_skip_bye_light.png"
+        },
+        "dark": {
+          "webp": "pp_skip_bye_dark.webp",
+          "gif": "pp_skip_bye_dark.gif",
+          "png": "pp_skip_bye_dark.png"
+        }
+      }
+    },
+    {
+      "name": "idle_wait",
+      "durationSec": 1.6,
+      "fps": 15,
+      "frames": 24,
+      "plays": 2,
+      "for": "Tour guide, all roles: waiting for the person. Breathes and blinks once; starts and ends on the standing pose.",
+      "files": {
+        "light": {
+          "webp": "pp_idle_wait_light.webp",
+          "gif": "pp_idle_wait_light.gif",
+          "png": "pp_idle_wait_light.png"
+        },
+        "dark": {
+          "webp": "pp_idle_wait_dark.webp",
+          "gif": "pp_idle_wait_dark.gif",
+          "png": "pp_idle_wait_dark.png"
+        }
+      }
+    },
+    {
+      "name": "tasks_handoff",
+      "durationSec": 2.2,
+      "fps": 15,
+      "frames": 33,
+      "plays": 1,
+      "for": "Full tour: Tasks. Hands a box to someone off-screen; a tick appears.",
+      "files": {
+        "light": {
+          "webp": "pp_tasks_handoff_light.webp",
+          "gif": "pp_tasks_handoff_light.gif",
+          "png": "pp_tasks_handoff_light.png"
+        },
+        "dark": {
+          "webp": "pp_tasks_handoff_dark.webp",
+          "gif": "pp_tasks_handoff_dark.gif",
+          "png": "pp_tasks_handoff_dark.png"
+        }
+      }
+    },
+    {
+      "name": "trace_follow",
+      "durationSec": 2.8,
+      "fps": 15,
+      "frames": 42,
+      "plays": 1,
+      "for": "Full tour: Milkrun trace. Follows a box along a conveyor on a dotted path.",
+      "files": {
+        "light": {
+          "webp": "pp_trace_follow_light.webp",
+          "gif": "pp_trace_follow_light.gif",
+          "png": "pp_trace_follow_light.png"
+        },
+        "dark": {
+          "webp": "pp_trace_follow_dark.webp",
+          "gif": "pp_trace_follow_dark.gif",
+          "png": "pp_trace_follow_dark.png"
+        }
+      }
+    },
+    {
+      "name": "replay_rewind",
+      "durationSec": 2.4,
+      "fps": 15,
+      "frames": 36,
+      "plays": 1,
+      "for": "Full tour: Replay the week. Turns a big clock hand backwards one full turn.",
+      "files": {
+        "light": {
+          "webp": "pp_replay_rewind_light.webp",
+          "gif": "pp_replay_rewind_light.gif",
+          "png": "pp_replay_rewind_light.png"
+        },
+        "dark": {
+          "webp": "pp_replay_rewind_dark.webp",
+          "gif": "pp_replay_rewind_dark.gif",
+          "png": "pp_replay_rewind_dark.png"
+        }
+      }
+    },
+    {
+      "name": "trends_calendar",
+      "durationSec": 2.8,
+      "fps": 15,
+      "frames": 42,
+      "plays": 1,
+      "for": "Full tour: Trends. Flips two calendar pages, a rising line draws, points at it.",
+      "files": {
+        "light": {
+          "webp": "pp_trends_calendar_light.webp",
+          "gif": "pp_trends_calendar_light.gif",
+          "png": "pp_trends_calendar_light.png"
+        },
+        "dark": {
+          "webp": "pp_trends_calendar_dark.webp",
+          "gif": "pp_trends_calendar_dark.gif",
+          "png": "pp_trends_calendar_dark.png"
+        }
+      }
+    },
+    {
+      "name": "whatif_stack",
+      "durationSec": 2.93,
+      "fps": 15,
+      "frames": 44,
+      "plays": 1,
+      "for": "Full tour: What-if. Three boxes land on the stack, then three people appear and it nods at each.",
+      "files": {
+        "light": {
+          "webp": "pp_whatif_stack_light.webp",
+          "gif": "pp_whatif_stack_light.gif",
+          "png": "pp_whatif_stack_light.png"
+        },
+        "dark": {
+          "webp": "pp_whatif_stack_dark.webp",
+          "gif": "pp_whatif_stack_dark.gif",
+          "png": "pp_whatif_stack_dark.png"
+        }
+      }
+    },
+    {
+      "name": "display_tv",
+      "durationSec": 2.2,
+      "fps": 15,
+      "frames": 33,
+      "plays": 1,
+      "for": "Full tour: Display mode. Rolls back and gestures at a large wall screen.",
+      "files": {
+        "light": {
+          "webp": "pp_display_tv_light.webp",
+          "gif": "pp_display_tv_light.gif",
+          "png": "pp_display_tv_light.png"
+        },
+        "dark": {
+          "webp": "pp_display_tv_dark.webp",
+          "gif": "pp_display_tv_dark.gif",
+          "png": "pp_display_tv_dark.png"
+        }
+      }
+    },
+    {
+      "name": "assistant_chat",
+      "durationSec": 2.6,
+      "fps": 15,
+      "frames": 39,
+      "plays": 1,
+      "for": "Full tour: Ask Dymos. A speech bubble with typing dots, then a light bulb.",
+      "files": {
+        "light": {
+          "webp": "pp_assistant_chat_light.webp",
+          "gif": "pp_assistant_chat_light.gif",
+          "png": "pp_assistant_chat_light.png"
+        },
+        "dark": {
+          "webp": "pp_assistant_chat_dark.webp",
+          "gif": "pp_assistant_chat_dark.gif",
+          "png": "pp_assistant_chat_dark.png"
+        }
+      }
+    },
+    {
+      "name": "settings_dial",
+      "durationSec": 2.2,
+      "fps": 15,
+      "frames": 33,
+      "plays": 1,
+      "for": "Full tour: Settings. Turns a large dial up, then back a little.",
+      "files": {
+        "light": {
+          "webp": "pp_settings_dial_light.webp",
+          "gif": "pp_settings_dial_light.gif",
+          "png": "pp_settings_dial_light.png"
+        },
+        "dark": {
+          "webp": "pp_settings_dial_dark.webp",
+          "gif": "pp_settings_dial_dark.gif",
+          "png": "pp_settings_dial_dark.png"
+        }
+      }
+    },
+    {
+      "name": "role_inbound",
+      "durationSec": 3.0,
+      "fps": 15,
+      "frames": 45,
+      "plays": 1,
+      "for": "Role welcome, inbound supervisor. Waves a truck into the dock and lifts a pallet off it.",
+      "files": {
+        "light": {
+          "webp": "pp_role_inbound_light.webp",
+          "gif": "pp_role_inbound_light.gif",
+          "png": "pp_role_inbound_light.png"
+        },
+        "dark": {
+          "webp": "pp_role_inbound_dark.webp",
+          "gif": "pp_role_inbound_dark.gif",
+          "png": "pp_role_inbound_dark.png"
+        }
+      }
+    },
+    {
+      "name": "role_outbound",
+      "durationSec": 3.0,
+      "fps": 15,
+      "frames": 45,
+      "plays": 1,
+      "for": "Role welcome, outbound supervisor. Loads a parcel onto a truck; the truck drives off.",
+      "files": {
+        "light": {
+          "webp": "pp_role_outbound_light.webp",
+          "gif": "pp_role_outbound_light.gif",
+          "png": "pp_role_outbound_light.png"
+        },
+        "dark": {
+          "webp": "pp_role_outbound_dark.webp",
+          "gif": "pp_role_outbound_dark.gif",
+          "png": "pp_role_outbound_dark.png"
+        }
+      }
+    },
+    {
+      "name": "role_planner",
+      "durationSec": 3.0,
+      "fps": 15,
+      "frames": 45,
+      "plays": 1,
+      "for": "Role welcome, planner. Writes on a clipboard, then boxes line up in two rows.",
+      "files": {
+        "light": {
+          "webp": "pp_role_planner_light.webp",
+          "gif": "pp_role_planner_light.gif",
+          "png": "pp_role_planner_light.png"
+        },
+        "dark": {
+          "webp": "pp_role_planner_dark.webp",
+          "gif": "pp_role_planner_dark.gif",
+          "png": "pp_role_planner_dark.png"
+        }
+      }
+    },
+    {
+      "name": "role_manager",
+      "durationSec": 2.67,
+      "fps": 15,
+      "frames": 40,
+      "plays": 1,
+      "for": "Role welcome, operations manager. Puts on a headset, looks at a team board, nods.",
+      "files": {
+        "light": {
+          "webp": "pp_role_manager_light.webp",
+          "gif": "pp_role_manager_light.gif",
+          "png": "pp_role_manager_light.png"
+        },
+        "dark": {
+          "webp": "pp_role_manager_dark.webp",
+          "gif": "pp_role_manager_dark.gif",
+          "png": "pp_role_manager_dark.png"
+        }
+      }
+    },
+    {
+      "name": "role_dataowner",
+      "durationSec": 2.8,
+      "fps": 15,
+      "frames": 42,
+      "plays": 1,
+      "for": "Role welcome, data owner. Checks a box label with a magnifying glass and sticks on a tick label.",
+      "files": {
+        "light": {
+          "webp": "pp_role_dataowner_light.webp",
+          "gif": "pp_role_dataowner_light.gif",
+          "png": "pp_role_dataowner_light.png"
+        },
+        "dark": {
+          "webp": "pp_role_dataowner_dark.webp",
+          "gif": "pp_role_dataowner_dark.gif",
+          "png": "pp_role_dataowner_dark.png"
+        }
+      }
+    }
+  ]
+}
