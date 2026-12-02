@@ -191,6 +191,32 @@ def choose(key: str, off_t: int, off_T: int, excl: tuple = ()) -> dict:
     return {"method": m, "mae": mae, "n": len(rows)}
 
 
+# ---------------------------------------------------------------- honest ranges (UX fix 14f)
+RANGE_Q = 80                   # range = value ± the 80th percentile of past absolute errors at this hour
+LOW_CONF = 0.6                 # re-scored coverage under 6 in 10 → "low confidence"
+
+
+def _halfwidth(key: str, off_t: int, off_T: int, excl: tuple, m: str) -> float | None:
+    errs = [r["err"][m] for r in _scored(key, off_t, off_T, excl).values()]
+    return _pct(errs, RANGE_Q) if errs else None
+
+
+@lru_cache(maxsize=100_000)
+def coverage(key: str, off_t: int, off_T: int, excl: tuple = ()) -> float | None:
+    """Leave-one-day-out re-scoring of the range: each day is checked against a method and a range built only from the
+    other days, so the range is never judged on the errors it was made from."""
+    hit = n = 0
+    for d, r in _scored(key, off_t, off_T, excl).items():
+        ex = tuple(sorted(set(excl) | {d}))
+        m = choose(key, off_t, off_T, ex)["method"]
+        hw = _halfwidth(key, off_t, off_T, ex, m)
+        if hw is None:
+            continue
+        n += 1
+        hit += int(r["err"][m] <= hw)
+    return hit / n if n else None
+
+
 def _words(key: str, m: str, raw: dict, ch: dict) -> str:
     lab = MEASURES[key][0]
     if m == "proj":
@@ -214,10 +240,20 @@ def forecast(key: str, t: int, T: int, only_before: bool = False) -> dict:
     ch = choose(key, t - day * 1440, T - day * 1440, (day,))
     m = ch["method"]
     v = {"proj": raw["value"], "usual": raw["usual"], "now": raw["now"]}[m]
-    lo, hi = raw["low"] - raw["value"] + v, raw["high"] - raw["value"] + v      # the same spread around the chosen value
+    off_t, off_T = t - day * 1440, T - day * 1440
+    hw = _halfwidth(key, off_t, off_T, (day,), m)
+    cov = coverage(key, off_t, off_T, (day,))
     cap = 100.0 if MEASURES[key][3] == "%" else math.inf
-    raw.update(value=v, low=max(0.0, min(lo, v)), high=min(cap, max(hi, v)), chosen=m, scores=ch["mae"],
-               method=_words(key, m, raw, ch) + " Range: 10th to 90th percentile of the other days.")
+    if hw is None:                                   # nothing scored yet: the spread of the other days
+        lo, hi = raw["low"] - raw["value"] + v, raw["high"] - raw["value"] + v
+        rng = " Range: 10th to 90th percentile of the other days."
+    else:
+        lo, hi = v - hw, v + hw
+        rng = f" Range: ± {_fmt(key, hw)}, the error that 8 in 10 past guesses like this at this hour stayed within."
+    low_conf = cov is not None and cov < LOW_CONF
+    raw.update(value=v, low=max(0.0, min(lo, v)), high=min(cap, max(hi, v)), chosen=m, scores=ch["mae"], coverage=cov, lowConf=low_conf,
+               method=_words(key, m, raw, ch) + rng
+               + (f" Low confidence: on past days the actual landed inside a range like this only {round(100 * cov)}% of the time." if low_conf else ""))
     return raw
 
 
@@ -228,7 +264,7 @@ def text(f: dict) -> str:
         return "–"
     if f.get("done"):
         return _fmt(k, f["value"])
-    return f"about {_fmt(k, f['value'])} ({_fmt(k, f['low'])}–{_fmt(k, f['high'])})"
+    return f"about {_fmt(k, f['value'])} ({_fmt(k, f['low'])}–{_fmt(k, f['high'])})" + (" · low confidence" if f.get("lowConf") else "")
 
 
 def shown(f: dict, label: str) -> dict:

@@ -542,8 +542,9 @@ def upcoming(ctx: Ctx, snap: Snap) -> list[dict]:
             e = project(ctx, snap, cut_t)["due"]
             why = (f"Orders still open at {js_num(cfg['cut'])}:00 need escalation then; the projection below says how many that usually leaves."
                    if e and e["mid"] is not None else f"Up to {fmt(len(ids))} would need escalation at {js_num(cfg['cut'])}:00.")
-            pj = ({"label": f"Projected still open at {js_num(cfg['cut'])}:00", "text": f"about {fmt(e['mid'])} ({fmt(e['lo'])}–{fmt(e['hi'])})",
-                   "method": e["method"]} if e and e["mid"] is not None else None)
+            from .forecast import text as ftext
+            pj = ({"label": f"Projected still open at {js_num(cfg['cut'])}:00", "text": ftext(e["f"]),
+                   "method": e["method"], "lowConf": bool(e["f"].get("lowConf"))} if e and e["mid"] is not None else None)
             cards.append(dict(tier="prevent", trig=cut_t, rule="OUT-03", sev="due", owner="out", kind="orders", check="shipped", assign=["transport"],
                               title=f"{fmt(len(ids))} orders due today must leave before {js_num(cfg['cut'])}:00", why=why,
                               action="Confirm today’s pickups now so these leave before the cut-off.", doer="Transport desk confirms pickups",
@@ -577,8 +578,8 @@ def upcoming(ctx: Ctx, snap: Snap) -> list[dict]:
                               why=f"Target {js_num(cfg['ontime'])}%. {fmt(p['shipped'])} of {fmt(p['N'])} orders planned today have left; {fmt(p['D'])} are still open.",
                               action="Ask the outbound supervisor to put today’s pickups first.", doer="Operations manager with the outbound supervisor",
                               ids=[day], done="Today’s on-time figure",
-                              proj={"label": "Projected on time by midnight", "text": f"about {to_fixed(p['mid'], 0)}% ({to_fixed(p['mn'], 0)}–{to_fixed(p['mx'], 0)}%)",
-                                    "method": p["method"]}))
+                              proj={"label": "Projected on time by midnight", "text": __import__("app.forecast", fromlist=["text"]).text(p["f"]),
+                                    "method": p["method"], "lowConf": bool(p["f"].get("lowConf"))}))
     for c in cards:
         c["key"] = _key(c, "P|")
     return cards
