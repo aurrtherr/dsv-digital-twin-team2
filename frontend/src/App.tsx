@@ -381,7 +381,7 @@ export default function App() {
         {meta.projViews.includes(ui.view) ? 'Projected figures are dashed.' : 'This screen has no projection and still shows now.'}
         <button type="button" className="btn sm" onClick={() => setAt(null)}>Back to now</button></div></div>}
 
-      <div className={`shell${frame.view === 'dashboard' ? ' dash-shell' : ''}`}>
+      <div className={`shell${frame.view === 'dashboard' ? ' dash-shell' : ''}${ui.asstOpen && !display ? ' asst-on' : ''}`}>
         <nav className="side" aria-label="Screens">
           {meta.navGroups.map(([g, lab, keys]) => {
             const open = ui.navOpen[g] !== false;
@@ -401,6 +401,7 @@ export default function App() {
             <View />
           </div>
         </main>
+        {!display && <Assistant />}   {/* UX fix 15e: a third column from 1280 px (the page moves over); narrower, slides over the page */}
       </div>
 
       {dlg?.kind === 'approve' && <ApproveDialog c={dlg.c} t={ui.t} meta={meta} onClose={() => setDlg(null)} onSubmit={b => act('approve', { key: dlg.c.key, ...b })} />}
@@ -412,7 +413,6 @@ export default function App() {
       {dlg?.kind === 'order' && <OrderDialog o={dlg.o} onClose={() => setDlg(null)} onTrace={c => app.trace(c)} />}
       {dlg?.kind === 'asn' && <AsnDialog a={dlg.a} onClose={() => setDlg(null)} />}
 
-      {!display && <Assistant />}   {/* UX fix 15: hidden in Display mode */}
       {display && dash && (
         <DisplayMode time={when(ui.at ?? ui.t)}>
           <AppCtx.Provider value={{ ...app, frame: dash, go: () => undefined }}><Dashboard big /></AppCtx.Provider>

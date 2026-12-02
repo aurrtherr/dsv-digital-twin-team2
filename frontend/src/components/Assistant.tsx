@@ -70,10 +70,20 @@ export function useAsstStatus(view: string, role: string): AsstStatus | null {
   return st;
 }
 
+// From 1280 px the panel is a column of the app shell (UX fix 15e): closing first animates the column away (200 ms)
+const DOCKED = '(min-width: 1280px)';
+export const showAsst = (open: boolean, set: (p: { asstOpen: boolean }) => void) => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (open || calm || !matchMedia(DOCKED).matches) { set({ asstOpen: open }); return; }
+  const root = document.documentElement;
+  root.dataset.asstClosing = '1';
+  window.setTimeout(() => { set({ asstOpen: false }); delete root.dataset.asstClosing; }, 200);
+};
+
 export function AskButton() {
   const { ui, set } = useApp();
   return (
-    <button type="button" className="tl-btn asst-btn" aria-expanded={!!ui.asstOpen} aria-controls="asst-panel" onClick={() => set({ asstOpen: !ui.asstOpen })}>
+    <button type="button" className="tl-btn asst-btn" aria-expanded={!!ui.asstOpen} aria-controls="asst-panel" onClick={() => showAsst(!ui.asstOpen, set)}>
       <Icon n="search" size={16} /> Ask Dymos</button>
   );
 }
@@ -91,7 +101,7 @@ export function Assistant() {
   const [left, setLeft] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const close = () => set({ asstOpen: false });
+  const close = () => showAsst(false, set);
 
   // Esc closes the panel (a dialog on top handles its own Esc first)
   useEffect(() => {
@@ -102,13 +112,13 @@ export function Assistant() {
   }, [open]);
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
   useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [turns, busy]);
-  // Docked (1440 px and wider): start below the header so its buttons stay usable; follows the header as the page scrolls
+  // Docked (1280 px and wider): a sticky column under the header; its height is what is left of the window below its top edge
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!open) return;
     const fit = () => {
-      const h = document.querySelector('header.top')?.getBoundingClientRect().bottom ?? 0;
-      panel.current?.style.setProperty('--asst-top', `${Math.max(0, Math.round(h))}px`);
+      const top = panel.current?.getBoundingClientRect().top ?? 0;
+      panel.current?.style.setProperty('--asst-top', `${Math.max(0, Math.round(top))}px`);
     };
     fit();
     window.addEventListener('scroll', fit, { passive: true }); window.addEventListener('resize', fit);
