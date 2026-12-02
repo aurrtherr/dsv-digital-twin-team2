@@ -130,7 +130,7 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
           </ol>
         </section>
         <section className="panel dpanel dneed">
-          <div className="dp-head"><h2>{td('need', { count: d.need.n, n: fmt(d.need.n) })}</h2><button type="button" className="lnk" onClick={() => go('priorities')}>{td('openPri')}</button></div>
+          <div className="dp-head"><h2>{td('need', { count: d.need.n, n: fmt(d.need.n) })}</h2><button type="button" className="lnk" onClick={() => go('priorities')}>{td('openWork')}</button></div>
           {d.need.items.length === 0 ? <p className="muted small">{td('nothing')}</p> : (
             <ul className="nlinks">
               {d.need.items.map((x, i) => (

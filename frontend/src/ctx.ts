@@ -10,7 +10,8 @@ export interface UiState {
   // UX fix 5b: show the Dashboard when idle (per browser), after idleMin minutes
   idleOn: boolean; idleMin: number;
   inZone: string | null;
-  lang?: string;       // UX fix 16: 'en' or 'zh' (Settings › Display and the log-in page)
+  lang?: string;
+  workTab?: Record<string, string>;   // UX fix 17: the Work tab picked last, per role ('decide' | 'progress' | 'done')       // UX fix 16: 'en' or 'zh' (Settings › Display and the log-in page)
   asstOpen?: boolean;   // UX fix 15: Ask Dymos panel open (remembered in this browser)
   // UX fix 13: Trends filters ("from-to|flow|fwd|ctry|late"), the bar opened below the sections, open tabs
   trF: string; trSel: string | null; trTabA: string; trTabB: string;   // UX fix 5c: Inbound received list filtered to one putaway zone (from the Dashboard)
