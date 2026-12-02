@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api';
 import { useApp } from '../ctx';
 import type { AsstAnswer, AsstStatus } from '../types';
-import { Icon } from './common';
+import { Icon, Pal } from './common';
+import { when } from '../format';
 import { Select } from './Select';
 
 // ---- provider, model and the user's own key per provider: this browser only (the key until "Forget key").
@@ -143,17 +144,24 @@ export function Assistant() {
     if (record) app.lookup(record); else app.go(screen);
   };
 
+  const modelName = ch.models.find(m => m[0] === ch.model)?.[1] ?? ch.model;
+  const asked = new Set(turns.map(t => t.q));
+  const sugg = (st?.suggest ?? []).filter(x => !asked.has(x)).slice(0, 3);
+  const empty = ready && turns.length === 0;
+
   return (
     <>
       {open && <div className="asst-scrim" aria-hidden="true" onClick={close} />}
       <aside ref={panel} id="asst-panel" className={`asst${open ? ' open' : ''}`} aria-label="Ask Dymos" aria-hidden={!open} inert={!open}>
         <div className="asst-head">
-          <h2>Ask Dymos</h2>
-          <span className="muted small">{viewName(frame.view)} · {meta.roles[ui.role]?.name}{ready && ch.model ? ` · ${ch.models.find(m => m[0] === ch.model)?.[1] ?? ch.model}` : ''}</span>
-          <button type="button" className="asst-x" aria-label="Close Ask Dymos" onClick={close}><Icon n="close" size={20} /></button>
+          <div className="asst-title">
+            <h2 title={ready && modelName ? `Answers by ${modelName} (change it in Settings › Assistant)` : undefined}>Ask Dymos</h2>
+            <button type="button" className="asst-x" aria-label="Close Ask Dymos" onClick={close}><Icon n="close" size={20} /></button>
+          </div>
+          <p className="asst-sub">{viewName(frame.view)} · {when(ui.at ?? ui.t)}</p>
         </div>
-        <div className="asst-body" ref={box}>
-          {!st && <p className="muted small">Checking the assistant…</p>}
+        <div className={`asst-body${empty ? ' empty' : ''}`} ref={box}>
+          {!st && <p className="asst-muted">Checking the assistant…</p>}
           {st && !ready && (
             <div className="asst-setup" role="status">
               <p><b>Ask Dymos is not set up yet.</b> It needs an API key for {ch.name || 'the AI provider'}.</p>
@@ -164,53 +172,92 @@ export function Assistant() {
             </div>
           )}
           {keyBlocked && <p className="asst-err" role="status">Your key is only sent over HTTPS. Open the app over HTTPS to use it.</p>}
-          {ready && turns.length === 0 && <p className="muted small">Answers come from the twin’s own data at {frame.at == null ? 'now' : 'the time you are looking at'}, with the screen each number comes from. It describes patterns, not causes, and points to rule cards for what to do.</p>}
+          {empty && (
+            <div className="asst-empty">
+              <Pal />
+              <h3>Ask about this screen</h3>
+              <p>Answers use the twin’s own data, with the screen each number comes from.</p>
+              <p>It reads the data; it cannot approve cards or change settings.</p>
+              {sugg.length > 0 && (
+                <div className="asst-sugg col" aria-label="Suggested questions">
+                  {sugg.map(x => <button key={x} type="button" className="chip" disabled={busy} onClick={() => ask(x)}>{x}</button>)}
+                </div>
+              )}
+            </div>
+          )}
           {turns.map((t, i) => (
             <div key={i} className="asst-turn">
               <p className="asst-q">{t.q}</p>
-              {!t.a && !t.err && <p className="muted small" role="status">Looking at the data…</p>}
-              {t.err && <p className="asst-err">{t.err}</p>}
-              {t.a && (
-                <div className={`asst-a${t.a.ok ? '' : ' warn'}`}>
-                  <p>{t.a.answer}</p>
-                  {t.a.setup && <p><button type="button" className="lnk" onClick={() => app.go('settings')}>Open Settings › Assistant</button></p>}
-                  {t.a.numbers.length > 0 && (
-                    <ul className="asst-nums" aria-label="Numbers used">
-                      {t.a.numbers.map((n, j) => (
-                        <li key={j}><button type="button" className="lnk" onClick={() => goNumber(n.screen, n.record)}
-                          title={n.record ? `Open ${n.record}` : `Go to ${viewName(n.screen)}`}><b className="num">{n.value}</b> {n.what}</button>
-                          <span className="muted small"> · {n.record ? n.record : viewName(n.screen)}</span></li>
-                      ))}
-                    </ul>
-                  )}
-                  {t.a.task && (
-                    <div className="asst-task"><span className="muted small">Draft task</span> <b>{t.a.task.title}</b>
-                      <button type="button" className="btn sm" disabled={!app.canAct} title={app.canAct ? undefined : 'Back to now to create tasks'}
-                        onClick={() => app.newTaskWith({ title: t.a!.task!.title, note: t.a!.task!.note })}>Create task…</button></div>
-                  )}
-                </div>
-              )}
+              {!t.a && !t.err && <div className="asst-a"><p className="asst-muted" role="status">Looking at the data…</p></div>}
+              {t.err && <div className="asst-a"><p className="asst-err">{t.err}</p></div>}
+              {t.a && <Answer a={t.a} viewName={viewName} goNumber={goNumber} canAct={app.canAct}
+                onTask={() => app.newTaskWith({ title: t.a!.task!.title, note: t.a!.task!.note })} onSettings={() => app.go('settings')} />}
             </div>
           ))}
         </div>
         {ready && (
           <div className="asst-foot">
-            {st && st.suggest.length > 0 && turns.length < 2 && (
-              <div className="asst-sugg" aria-label="Suggested questions">
-                {st.suggest.slice(0, 4).map(s => <button key={s} type="button" className="chip" disabled={busy} onClick={() => ask(s)}>{s}</button>)}
+            {!empty && sugg.length > 0 && (
+              <div className="asst-sugg row" aria-label="Suggested questions">
+                {sugg.map(x => <button key={x} type="button" className="chip" title={x} disabled={busy} onClick={() => ask(x)}>{x}</button>)}
               </div>
             )}
-            <form onSubmit={e => { e.preventDefault(); ask(q); }}>
+            <form className="asst-input" onSubmit={e => { e.preventDefault(); ask(q); }}>
               <label htmlFor="asst-q" className="sr-only">Your question</label>
-              <textarea id="asst-q" ref={input} rows={2} maxLength={500} value={q} placeholder="Ask about this screen…" onChange={e => setQ(e.target.value)}
+              <textarea id="asst-q" ref={input} rows={1} maxLength={500} value={q} placeholder="Ask about this screen…" onChange={e => setQ(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(q); } }} />
-              <button type="submit" className="btn pri sm" disabled={busy || !q.trim() || left === 0}>Ask</button>
+              <button type="submit" className="btn pri" disabled={busy || !q.trim() || left === 0}>Ask</button>
             </form>
-            <p className="muted small asst-left">{left == null ? `${st?.perSession ?? 20} questions per session.` : `${left} question${left === 1 ? '' : 's'} left this session.`} It reads the data; it cannot approve cards or change settings.</p>
+            <p className="asst-left">{left == null ? `${st?.perSession ?? 20} questions per session` : `${left} question${left === 1 ? '' : 's'} left`}</p>
           </div>
         )}
       </aside>
     </>
+  );
+}
+
+// Paragraphs of at most 3 sentences; the numbers the answer used are bold links inside the text
+const paras = (s: string): string[] => {
+  const sent = (s || '').split(/(?<=[.!?])\s+/);   // only at a full stop followed by a space, so 2.4 h stays whole
+  const out: string[] = [];
+  for (let i = 0; i < sent.length; i += 3) out.push(sent.slice(i, i + 3).join(' ').trim());
+  return out.filter(Boolean);
+};
+const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function Answer({ a, viewName, goNumber, canAct, onTask, onSettings }: {
+  a: AsstAnswer; viewName: (v: string) => string; goNumber: (screen: string, record: string) => void; canAct: boolean; onTask: () => void; onSettings: () => void;
+}) {
+  const nums = a.numbers.filter(n => n.value);
+  const re = nums.length ? new RegExp(`(${[...new Set(nums.map(n => n.value))].sort((x, y) => y.length - x.length).map(esc).join('|')})`) : null;
+  const linkOf = (v: string) => nums.find(n => n.value === v)!;
+  const used = new Set<string>();
+  const rich = (p: string) => !re ? p : p.split(re).map((part, k) => {
+    if (k % 2 === 0 || used.has(part)) return part;
+    used.add(part);
+    const n = linkOf(part);
+    return <button key={k} type="button" className="lnk num-link" onClick={() => goNumber(n.screen, n.record)}
+      title={n.what ? `${n.what} · ${n.record || viewName(n.screen)}` : undefined}>{part}</button>;
+  });
+  const srcs = [...new Map(nums.map(n => [n.record || n.screen, n])).values()];
+  return (
+    <div className={`asst-a${a.ok ? '' : ' warn'}`}>
+      {paras(a.answer).map((p, i) => <p key={i}>{rich(p)}</p>)}
+      {nums.filter(n => !used.has(n.value)).length > 0 && (
+        <p className="asst-more">{nums.filter(n => !used.has(n.value)).map((n, i) => <span key={i}>{i > 0 && ' · '}
+          <button type="button" className="lnk num-link" onClick={() => goNumber(n.screen, n.record)}>{n.value}</button> {n.what}</span>)}</p>
+      )}
+      {a.setup && <p><button type="button" className="lnk" onClick={onSettings}>Open Settings › Assistant</button></p>}
+      {srcs.length > 0 && (
+        <div className="asst-src" aria-label="Sources">
+          {srcs.map(n => <button key={n.record || n.screen} type="button" className="chip sm" onClick={() => goNumber(n.screen, n.record)}>{n.record || viewName(n.screen)}</button>)}
+        </div>
+      )}
+      {a.task && (
+        <div className="asst-task"><span>Draft task: <b>{a.task.title}</b></span>
+          <button type="button" className="btn sm" disabled={!canAct} title={canAct ? undefined : 'Back to now to create tasks'} onClick={onTask}>Create task</button></div>
+      )}
+    </div>
   );
 }
 
