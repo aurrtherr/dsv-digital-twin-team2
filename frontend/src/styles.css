@@ -784,6 +784,40 @@ html[data-tour] .asst,html[data-tour] .asst-scrim,html[data-tour] .asst-btn{disp
 .asst-tiles{display:grid;gap:8px;margin:4px 0 8px}
 .asst-tiles .dtile{cursor:pointer}
 .asst-tiles .dt-val{font-size:calc(22px * var(--fs-scale))}
+/* I38: Ask Dymos charts (bar, pie, heat map); shades mix the brand navy with the surface, so they follow light and dark */
+.asst-chart{margin:6px 0 8px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+.ac-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 4px;font-size:var(--fs-sm);margin-bottom:8px}
+.ac-open{margin-left:auto}
+.asst-chart .sbars .hit .sb-nm{font-weight:700}
+.asst-chart .sbars .hit:not([class*="st-"]) .sb-fill{background:var(--primary)}
+.ac-pie{display:flex;gap:12px;align-items:center}
+.ac-pie svg{flex:none}
+.ac-pie path.hit{stroke:var(--ink);stroke-width:1.5}
+.ac-legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;min-width:0;flex:1;font-size:var(--fs-sm)}
+.ac-legend li{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:6px;align-items:center}
+.ac-legend li.hit .ac-nm{font-weight:700}
+.ac-legend i{width:10px;height:10px;border-radius:2px}
+.ac-nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ac-sh0{fill:var(--primary);background:var(--primary)}
+.ac-sh1{fill:color-mix(in srgb,var(--primary) 70%,var(--surface));background:color-mix(in srgb,var(--primary) 70%,var(--surface))}
+.ac-sh2{fill:color-mix(in srgb,var(--primary) 45%,var(--surface));background:color-mix(in srgb,var(--primary) 45%,var(--surface))}
+.ac-sh3{fill:color-mix(in srgb,var(--primary) 25%,var(--surface));background:color-mix(in srgb,var(--primary) 25%,var(--surface))}
+.ac-sh4{fill:var(--line);background:var(--line)}
+.ac-heat-wrap{overflow-x:auto}
+.ac-heat{border-collapse:separate;border-spacing:2px;font-size:var(--fs-xs)}
+.ac-heat th{font-weight:400;color:var(--muted);padding:0 4px;white-space:nowrap;text-align:right}
+.ac-heat thead th{text-align:center;padding:0}
+.ac-heat tr.hit th{font-weight:700;color:var(--ink)}
+.ac-heat td{min-width:14px;height:18px;border-radius:2px}
+.ac-heat td.over{outline:2px solid var(--late);outline-offset:-2px}
+.ac-h0{background:var(--surface-2)}
+.ac-h1{background:color-mix(in srgb,var(--primary) 25%,var(--surface))}
+.ac-h2{background:color-mix(in srgb,var(--primary) 50%,var(--surface))}
+.ac-h3{background:color-mix(in srgb,var(--primary) 75%,var(--surface))}
+.ac-h4{background:var(--primary)}
+.ac-scale{display:flex;align-items:center;gap:3px;margin:6px 0 0}
+.ac-scale i{width:14px;height:10px;border-radius:2px}
+.ac-scale span{margin:0 4px}
 .chip.sm{font-size:var(--fs-xs);padding:2px 10px;min-height:28px;cursor:pointer;color:var(--ink)}
 .chip.sm:hover{border-color:var(--accent)}
 .asst-task{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line);font-size:var(--fs-sm)}
