@@ -1407,12 +1407,15 @@
         "placeholderNote": "No usable dimensions · {{n}}",
         "shared": "Carton IDs shared by more than one order",
         "urgent": "Urgent Flag = Y",
-        "urgentNote": "{{pct}}% of {{rows}} outbound rows so far, so it cannot rank anything"
+        "urgentNote": "{{pct}}% of {{rows}} outbound rows so far, so it cannot rank anything. Until the client says what the flag means, an order counts as urgent when its planned date is before its order date (DQ-01)",
+        "noRef": "ASNs with no shipment ref",
+        "noRefNote": "{{types}} · supervisors check by ASN instead, until the client says which reference to use · {{n}}"
       },
       "leadRest": " The twin marks suspect records as checked and keeps them; nothing is deleted. Data problems go to you, not the floor.",
       "cards": "Data cards",
       "needLabel_one": "{{n}} open record need a label right now.",
-      "needLabel_other": "{{n}} open records need a label right now."
+      "needLabel_other": "{{n}} open records need a label right now.",
+      "noneYet": "None yet"
     }
   },
   "rules": {
