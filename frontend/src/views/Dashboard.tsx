@@ -29,9 +29,12 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
   const d = frame.data as D;
   const c = d.chart, s = d.stuck;
   const lims = big ? [] : (s.limits ?? []);
-  const limRow = (l: { row: string | null }) => (l.row ? s.rows.findIndex(r => r.nm.includes(l.row!)) : -1);
+  // with time-to-limit lines, show fewer bars (at least 3) so the Dashboard still fits one screen
+  const nBars = Math.max(3, s.rows.length - lims.length - ((s.limitsMore ?? 0) > 0 && lims.length ? 1 : 0));
+  const limRow = (l: { row: string | null }) => (l.row ? s.rows.slice(0, nBars).findIndex(r => r.nm.includes(l.row!)) : -1);
   const LimitLine = ({ l }: { l: { text: string; rule: string; at: string } }) => (
-    <p className="lim-line"><b className="num">{l.at === 'midnight' ? 'Midnight' : l.at}</b> {l.text} · <button type="button" className="lnk" onClick={() => go('rules')}>{l.rule} →</button></p>);
+    <p className="lim-line"><span className="lim-txt" title={l.text}><b className="num">{l.at === 'midnight' ? 'Midnight' : l.at}</b> {l.text}</span>
+      <button type="button" className="lnk" onClick={() => go('rules')}>{l.rule} →</button></p>);
   const chartH = big ? Math.max(200, Math.min(440, window.innerHeight - 650)) : 196;
   return (
     <div className={`dash${big ? ' big' : ''}`}>
@@ -65,7 +68,7 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
           <p className="dp-sub">{s.title} · {s.limitLab}</p>
           {s.rows.length === 0 ? <p className="muted small">{s.empty}</p> : (
             <ul className="sbars" aria-label={s.aria}>
-              {s.rows.map((r, i) => (
+              {s.rows.slice(0, nBars).map((r, i) => (
                 <li key={i}>
                   <TipBtn tip={r.tip} onClick={() => go(s.go)} className={r.over && r.st ? `st-${r.st}` : ''}>
                     <span className="sb-nm">{r.nm}</span>

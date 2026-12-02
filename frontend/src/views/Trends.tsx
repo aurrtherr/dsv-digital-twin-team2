@@ -194,28 +194,27 @@ function DrillAsns({ rows }: { rows: any[] }) {
   );
 }
 
-// UX fix 14d: every projection the screens make, scored against what happened, both ways, against two benchmarks
+// UX fix 14d / 14i: every projection the screens make, scored against what happened, both ways, against two benchmarks
 function ProjQuality({ q }: { q: any }) {
-  const cell = (c: any) => !c.n ? <td colSpan={3} className="muted">no earlier day</td> : <>
-    <td className="r num">{c.err}</td><td className="r num">{c.inside}</td>
-    <td>{c.both ? <span className="tag st-ok">Beats both</span>
-      : <span className="tag st-soon" title={`“Usual for this hour” ${c.usual}; “same as now” ${c.now}`}>{c.beatsUsual ? 'Not “same as now”' : c.beatsNow ? 'Not “usual”' : 'Neither'}</span>}</td></>;
+  const cell = (c: any) => !c.n ? <td colSpan={5} className="muted">no earlier day to check</td> : <>
+    <td className="r num">{c.proj}</td><td className="r num">{c.usual}</td><td className="r num">{c.now}</td>
+    <td>{c.method}</td><td className="r num">{c.coverage}{c.low && <span className="muted"> · low</span>}</td></>;
   return (
     <section className="panel" style={{ marginTop: 20 }} aria-labelledby="pq-h">
       <h2 id="pq-h">How good are our projections?</h2>
       <p className="tr-ans">{q.answer}</p>
       <div className="tbl-wrap"><table className="pq">
         <thead>
-          <tr><th rowSpan={2}>Projection</th><th rowSpan={2}>Made at</th><th colSpan={3} className="pq-grp">Leave one day out (the app’s method)</th>
-            <th colSpan={3} className="pq-grp">Rolling origin (earlier days only)</th><th rowSpan={2}>Screens show</th></tr>
-          <tr><th className="r">Avg error</th><th className="r">Inside range</th><th>Benchmarks</th><th className="r">Avg error</th><th className="r">Inside range</th><th>Benchmarks</th></tr>
+          <tr><th rowSpan={2}>Projection</th><th rowSpan={2}>Made at</th><th colSpan={5} className="pq-grp">Leave one day out (the app’s method)</th>
+            <th colSpan={5} className="pq-grp">Rolling origin (earlier days only)</th></tr>
+          <tr><th className="r">Ours</th><th className="r">Usual</th><th className="r">As now</th><th>Screens use</th><th className="r">In range</th>
+            <th className="r">Ours</th><th className="r">Usual</th><th className="r">As now</th><th>Would use</th><th className="r">In range</th></tr>
         </thead>
         <tbody>{q.rows.map((r: any, i: number) => (
-          <tr key={i}><td>{r.where}</td><td className="num">{r.from} → {r.to}</td>{cell(r.loo)}{cell(r.roll)}
-            <td>{r.shown === 'Projection' ? 'Projection' : <b>Usual level</b>}</td></tr>
+          <tr key={i}><td>{r.where}</td><td className="num">{r.from} → {r.to}</td>{cell(r.loo)}{cell(r.roll)}</tr>
         ))}</tbody>
       </table></div>
-      <p className="muted small" style={{ margin: '10px 0 0' }}>{q.note}</p>
+      <p className="muted small" style={{ margin: '10px 0 0' }}>Average error of each method ({'“'}Ours{'”'} = our projection, {'“'}Usual{'”'} = usual for this hour, {'“'}As now{'”'} = same as now). {q.note}</p>
     </section>
   );
 }

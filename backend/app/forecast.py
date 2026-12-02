@@ -362,7 +362,7 @@ def likely_late(i: int, t: int, excl: tuple = ()) -> dict | None:
 # The projections the screens make: measure, target time of day (minutes; 1440 = midnight), where it is shown
 TARGETS = [
     ("handed", 18 * 60, "Outbound Dashboard: handed over by 18:00"),
-    ("due", 18 * 60, "Outbound: still open at the 18:00 cut-off (OUT-03 card)"),
+    ("due", 18 * 60, "Outbound: orders still open at the 18:00 cut-off (OUT-03 card)"),
     ("ontime", 1440, "Outbound and manager: on time by midnight"),
     ("past", 1440, "Projection mode and timeline: past planned day at midnight"),
     ("packed", 12 * 60, "Planner: packed at the 12:00 check"),
@@ -376,16 +376,17 @@ ORIGINS = (9 * 60, 12 * 60, 15 * 60)
 
 @lru_cache(maxsize=4)
 def backtest(only_before: bool) -> tuple:
-    """Every projection made at 09:00, 12:00 and 15:00 on every day, scored against what happened.
+    """Every projection made at 09:00, 12:00 and 15:00 on every day, scored against what happened (UX fix 14d, 14i).
     only_before=False: leave-one-day-out (the app's method); True: rolling origin (only days before that day).
-    Per (measure, origin): n, average error, share inside the range, and the errors of the two benchmarks
-    ("usual for this hour" and "same as now")."""
+    Per (measure, origin): the average error of our projection, "usual for this hour" and "same as now", the method the
+    screens use (lowest error, ties within 10% keep our projection), its error, and how often the actual landed inside
+    the range (value ± the 80th percentile of earlier errors), re-scored without the day being checked."""
     rows = []
     for key, off_T, where in TARGETS:
         for off_t in ORIGINS:
             if off_t >= off_T:
                 continue
-            err, inside, e_usual, e_now = [], 0, [], []
+            per = {}
             for day in ALL_DAYS:
                 t, T = day * 1440 + off_t, day * 1440 + off_T
                 if T > T1:
@@ -394,17 +395,32 @@ def backtest(only_before: bool) -> tuple:
                 actual = value_at(key, T)
                 if f["value"] is None or actual is None or f["usual"] is None:
                     continue
-                err.append(abs(f["value"] - actual))
-                inside += int(f["low"] <= actual <= f["high"])
-                e_usual.append(abs(f["usual"] - actual))
-                e_now.append(abs(f["now"] - actual))
-            if not err:
+                per[day] = {m: abs(v - actual) for m, v in (("proj", f["value"]), ("usual", f["usual"]), ("now", f["now"]))}
+            if not per:
                 rows.append({"key": key, "where": where, "origin": off_t, "target": off_T, "n": 0})
                 continue
-            m = lambda xs: sum(xs) / len(xs)
-            rows.append({"key": key, "where": where, "origin": off_t, "target": off_T, "n": len(err), "mae": m(err),
-                         "inside": inside / len(err), "maeUsual": m(e_usual), "maeNow": m(e_now),
-                         "beatsUsual": m(err) < m(e_usual), "beatsNow": m(err) < m(e_now)})
+            m_ = lambda xs: sum(xs) / len(xs)
+            mae = {m: m_([e[m] for e in per.values()]) for m in METHODS}
+            if only_before:                            # choose and size the range from earlier days only
+                hit = n_cov = 0
+                for d in sorted(per):
+                    prev = [per[x] for x in per if x < d]
+                    if len(prev) < 2:
+                        continue
+                    pm = {m: m_([e[m] for e in prev]) for m in METHODS}
+                    ch = "proj" if pm["proj"] <= TIE * min(pm.values()) else min(("usual", "now"), key=lambda k: pm[k])
+                    n_cov += 1
+                    hit += int(per[d][ch] <= _pct([e[ch] for e in prev], RANGE_Q))
+                best = min(mae.values())
+                chosen = "proj" if mae["proj"] <= TIE * best else min(("usual", "now"), key=lambda k: mae[k])
+                cov = hit / n_cov if n_cov else None
+            else:
+                chosen = choose(key, off_t, off_T)["method"]
+                cov = coverage(key, off_t, off_T)
+            rows.append({"key": key, "where": where, "origin": off_t, "target": off_T, "n": len(per), "mae": mae["proj"],
+                         "maeUsual": mae["usual"], "maeNow": mae["now"], "chosen": chosen, "maeChosen": mae[chosen],
+                         "coverage": cov, "inside": cov if cov is not None else 0.0,
+                         "beatsUsual": mae["proj"] < mae["usual"], "beatsNow": mae["proj"] < mae["now"]})
     return tuple(rows)
 
 
