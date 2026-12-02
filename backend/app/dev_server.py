@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from . import assistant
 from . import service as svc
 
 STATIC: Path | None = None
@@ -55,6 +56,8 @@ def _get(path: str, q: dict) -> dict:
         return svc.get_asn(int(path.rsplit("/", 1)[1]), int(g("t")), _int(g("at")), g("role", "out"))
     if path == "/api/lookup":
         return svc.get_lookup(g("q", ""))
+    if path == "/api/assistant/status":
+        return assistant.status()
     if path == "/api/whatif":
         return svc.get_whatif(g("wi", "0"), _int(g("prev"), 0))
     raise KeyError(path)
@@ -106,7 +109,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-User-Key")
         self.end_headers()
 
     def _dispatch(self, fn, *a) -> None:
@@ -139,6 +142,8 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(n) or b"{}")
         except ValueError:
             return self._json(400, {"detail": "Bad JSON"})
+        if u.path == "/api/assistant":  # the key in X-User-Key is for this request only: never stored, logged or returned
+            return self._dispatch(assistant.ask, body, self.headers.get("X-User-Key"))
         self._dispatch(_post, u.path, body)
 
     def log_message(self, fmt, *args) -> None:  # quieter logs

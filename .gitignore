@@ -31,3 +31,8 @@ frontend/dist/
 backend/state.json
 backend/state.tmp
 .pytest_cache/
+
+# Secrets: never commit API keys (Ask Dymos, UX fix 15)
+.env
+.env.*
+!.env.example
