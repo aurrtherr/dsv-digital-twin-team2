@@ -103,6 +103,13 @@ export function Assistant() {
   const input = useRef<HTMLTextAreaElement>(null);
   const close = () => showAsst(false, set);
 
+  // The question box grows with the text, up to its CSS max-height, then scrolls
+  useEffect(() => {
+    const el = input.current; if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + 2}px`;   // +2 = top and bottom border
+  }, [q]);
+
   // Esc closes the panel (a dialog on top handles its own Esc first)
   useEffect(() => {
     if (!open) return;
