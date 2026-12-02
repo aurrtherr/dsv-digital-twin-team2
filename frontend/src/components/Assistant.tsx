@@ -7,6 +7,7 @@ import { useApp } from '../ctx';
 import type { AsstAnswer, AsstStatus } from '../types';
 import { Icon, Pal, Status } from './common';
 import { BulletGraph } from './charts';
+import { AsstChart } from './AsstChart';
 import { when } from '../format';
 import { Select } from './Select';
 
@@ -299,6 +300,7 @@ function Answer({ a, viewName, goNumber, canAct, onTask, onSettings }: {
   return (
     <div className={`asst-a${a.ok ? '' : ' warn'}`}>
       {paras(a.answer).map((p, i) => <p key={i}>{rich(p)}</p>)}
+      {a.chart && <AsstChart c={a.chart} open={() => goNumber(a.chart!.screen, '')} />}
       {(a.tiles ?? []).length > 0 && (   // the same KPI tiles as the Dashboard (backend copies them); red / amber only outside the limit
         <div className="asst-tiles">
           {a.tiles!.map(k => {

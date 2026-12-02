@@ -122,7 +122,7 @@ def test_answer_uses_tool_numbers(fake):
     assert seen["kpis"]["screen"] == "dashboard"
     c = made[0]
     assert c.key == USER_KEY
-    assert c.calls[0]["max_tokens"] == A.MAX_TOKENS == 600 and c.calls[0]["timeout"] <= A.TIMEOUT_S
+    assert c.calls[0]["max_tokens"] == A.MAX_TOKENS == 1000 and c.calls[0]["timeout"] <= A.TIMEOUT_S
     assert c.calls[1]["messages"][1]["content"] == made[0].calls[1]["messages"][1]["content"]  # assistant turn passed back unchanged
 
 
@@ -241,7 +241,7 @@ def test_gemini_answer_from_tools(fake, monkeypatch):
     b = sent[1][2]
     assert b["contents"][1]["parts"][0]["thoughtSignature"] == "sig-c1"   # model turn passed back unchanged
     assert b["contents"][2]["parts"][0]["functionResponse"]["id"] == "c1"
-    assert b["generationConfig"]["maxOutputTokens"] == 600 and b["toolConfig"]["functionCallingConfig"]["mode"] == "ANY"
+    assert b["generationConfig"]["maxOutputTokens"] == 1000 and b["toolConfig"]["functionCallingConfig"]["mode"] == "ANY"
     assert "patterns, never causes" in b["systemInstruction"]["parts"][0]["text"]
 
 
@@ -314,3 +314,66 @@ def test_no_tiles_when_not_answered(fake, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", SERVER_KEY)
     fake([NS(stop_reason="refusal", content=[])])
     assert _ask(role="in", view="dashboard", session="s3")["tiles"] == []
+
+
+# ---------------------------------------------------------------- simple charts under an answer (I38)
+NONE_CHART = {"kind": "none", "title": "", "unit": "", "screen": "dashboard", "items": [], "cols": [], "rows": [], "limit": "", "limitLabel": "", "highlight": []}
+
+
+def _chart_script(chart, tool=("get_screen", {"screen": "dashboard"})):
+    return [NS(stop_reason="tool_use", content=[_use(*tool)]),
+            NS(stop_reason="tool_use", content=[_use("answer", {"text": "See the chart.", "numbers": [], "task": {"title": "", "note": ""},
+                                                               "chart": {**NONE_CHART, **chart}}, "t2")])]
+
+
+def _stuck_out():
+    return svc.frame(FRI_0900, None, "out", "dashboard", {})["data"]["stuck"]["rows"]
+
+
+def test_bar_chart_from_tool_numbers(fake, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SERVER_KEY)
+    rows = _stuck_out()
+    items = [{"label": r["nm"], "value": r["nText"]} for r in rows]
+    fake(_chart_script({"kind": "bar", "title": "Overdue by forwarder", "unit": "orders", "screen": "outbound", "items": items,
+                        "limit": "20", "limitLabel": "Limit 20 (OUT-04)", "highlight": [rows[0]["nm"]]}))
+    c = _ask()["chart"]
+    assert c["kind"] == "bar" and [r["nText"] for r in c["rows"]] == [r["nText"] for r in rows]
+    assert all((r["st"] == "act") == (r["n"] >= 20) for r in c["rows"]) and c["rows"][0]["hit"] and not c["rows"][1]["hit"]
+    assert 0 < c["limitFrac"] < 1 and max(r["frac"] for r in c["rows"]) < 1
+
+
+def test_chart_with_invented_number_is_dropped(fake, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SERVER_KEY)
+    rows = _stuck_out()
+    items = [{"label": r["nm"], "value": r["nText"]} for r in rows[:2]] + [{"label": "FORWARDER 999", "value": "98765"}]
+    fake(_chart_script({"kind": "bar", "items": items}))
+    r = _ask()
+    assert r["ok"] and r["chart"] is None
+    A._sessions.clear()
+    fake(_chart_script({"kind": "bar", "items": [{"label": x["nm"], "value": x["nText"]} for x in rows], "limit": "98765"}))
+    assert _ask(session="s2")["chart"] is None                                     # an invented limit drops it too
+
+
+def test_pie_shares_add_to_100():
+    seen = {"1", "2", "4"}
+    c = A._chart({**NONE_CHART, "kind": "pie", "items": [{"label": "AS", "value": "1"}, {"label": "HBS", "value": "2"}, {"label": "SEQ", "value": "4"}]}, seen)
+    assert round(sum(s["pct"] for s in c["slices"]), 1) == 100.0 and [s["pctText"] for s in c["slices"]] == ["14.3%", "28.6%", "57.1%"]
+    assert all(s["d"].startswith("M") for s in c["slices"])
+    assert A._chart({**NONE_CHART, "kind": "pie", "items": [{"label": "AS", "value": "1"}]}, seen) is None   # one slice is not a pie
+
+
+def test_heatmap_levels_and_caps():
+    seen = {"0", "5", "10"}
+    c = A._chart({**NONE_CHART, "kind": "heatmap", "cols": ["08", "09", "10"], "limit": "10",
+                  "rows": [{"label": "Mon", "values": ["0", "5", "10"]}, {"label": "Tue", "values": ["10", "5", "0"]}]}, seen)
+    assert [x["lvl"] for x in c["rows"][0]["cells"]] == [0, 2, 4] and c["rows"][0]["cells"][2]["over"] and not c["rows"][0]["cells"][1]["over"]
+    too_many = [{"label": f"r{i}", "values": ["5", "5"]} for i in range(A.HEAT_ROWS + 1)]
+    assert A._chart({**NONE_CHART, "kind": "heatmap", "cols": ["a", "b"], "rows": too_many}, seen) is None
+    assert A._chart({**NONE_CHART, "kind": "heatmap", "cols": ["a", "b"], "rows": [{"label": "x", "values": ["5"]}]}, seen) is None
+
+
+def test_no_chart_when_not_answered(fake, monkeypatch):
+    assert _ask().get("chart") is None                                             # not set up
+    monkeypatch.setenv("ANTHROPIC_API_KEY", SERVER_KEY)
+    fake([NS(stop_reason="refusal", content=[])])
+    assert _ask(session="s3")["chart"] is None

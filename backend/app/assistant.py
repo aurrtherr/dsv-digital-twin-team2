@@ -29,7 +29,7 @@ PROVIDERS: dict[str, dict] = {
 }
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 MODEL = os.environ.get("ASSISTANT_MODEL", "claude-sonnet-5-5")
-MAX_TOKENS = 600                 # per answer
+MAX_TOKENS = 1000                # per answer (room for a chart, I38)
 TIMEOUT_S = 30.0                 # the whole answer, all tool rounds included
 MAX_ROUNDS = 5
 QUESTIONS_PER_SESSION = 20
@@ -55,7 +55,9 @@ Rules:
 - Keep answers short: at most 120 words.
 - You cannot approve cards, change settings or create tasks. You may draft one task for the person to create.
 - Always finish by calling the `answer` tool with your final text, the numbers you used and where they come from.
-- In `numbers`, set `record` only when the number is about one order or ASN you looked up; for totals and groups leave it empty."""
+- In `numbers`, set `record` only when the number is about one order or ASN you looked up; for totals and groups leave it empty.
+- Add a `chart` when it helps: "bar" to compare 3 or more items (for example forwarders, checks, hours), "pie" for shares of one whole, "heatmap" for two dimensions (for example day by hour). Otherwise kind "none".
+- Chart values must be copied exactly from tool results; set `limit` only to a limit from a tool result (rules or the screen), else "". Put the items the answer is about in `highlight`."""
 
 TOOLS = [
     {"name": "get_screen", "description": "The data one screen shows to this role at the current replay time and filters: tiles, "
@@ -88,7 +90,22 @@ TOOLS = [
              "required": ["value", "what", "screen", "record"], "additionalProperties": False}},
          "task": {"type": "object", "description": "Optional draft task for the person to create; empty title for none.",
                   "properties": {"title": {"type": "string"}, "note": {"type": "string"}},
-                  "required": ["title", "note"], "additionalProperties": False}},
+                  "required": ["title", "note"], "additionalProperties": False},
+         "chart": {"type": "object", "description": "Optional simple chart of numbers from tool results; kind none for no chart.", "properties": {
+             "kind": {"type": "string", "enum": ["none", "bar", "pie", "heatmap"]},
+             "title": {"type": "string"}, "unit": {"type": "string", "description": "What the values count, e.g. orders."},
+             "screen": {"type": "string", "enum": list(SCREENS)},
+             "items": {"type": "array", "description": "bar and pie: one per bar or slice.", "items": {"type": "object", "properties": {
+                 "label": {"type": "string"}, "value": {"type": "string"}}, "required": ["label", "value"], "additionalProperties": False}},
+             "cols": {"type": "array", "description": "heatmap: column labels.", "items": {"type": "string"}},
+             "rows": {"type": "array", "description": "heatmap: one per row, one value per column.", "items": {"type": "object", "properties": {
+                 "label": {"type": "string"}, "values": {"type": "array", "items": {"type": "string"}}},
+                 "required": ["label", "values"], "additionalProperties": False}},
+             "limit": {"type": "string", "description": "A limit from a tool result, or empty."},
+             "limitLabel": {"type": "string", "description": "e.g. Limit 20 (OUT-04), or empty."},
+             "highlight": {"type": "array", "description": "Labels the answer is about.", "items": {"type": "string"}}},
+             "required": ["kind", "title", "unit", "screen", "items", "cols", "rows", "limit", "limitLabel", "highlight"],
+             "additionalProperties": False}},
          "required": ["text", "numbers", "task"], "additionalProperties": False}, "strict": True},
 ]
 
@@ -288,6 +305,7 @@ def ask(body: dict, user_key: str | None = None) -> dict:
     if out.get("task"):
         out["task"] = {k: scrub(v) for k, v in out["task"].items()}
     out["tiles"] = _tiles(ctx, out.get("numbers") or []) if out.get("ok") else []
+    out["chart"] = _chart(out.get("chart"), ctx.get("seen") or set()) if out.get("ok") else None
     return out
 
 
@@ -321,6 +339,95 @@ def _tiles(ctx: dict, numbers: list, cap: int = 2) -> list[dict]:
             if _norm(k.get("valText", "")) == v and words & set(_WORD.findall(k["lab"].lower())):
                 out.append({key: (scrub(k.get(key)) if isinstance(k.get(key), str) else k.get(key)) for key in TILE_KEYS})
     return out
+
+
+# ---------------------------------------------------------------- simple charts under an answer (I38)
+BAR_MAX, PIE_MIN, PIE_MAX, HEAT_ROWS, HEAT_COLS = 10, 2, 8, 7, 24
+
+
+def _num(v: str, seen: set) -> float | None:
+    """The value as a number, only if a tool result this question contained it (else the chart is dropped)."""
+    n = _norm(v)
+    if not n or n not in seen:
+        return None
+    return float(n)
+
+
+def _arc(a0: float, a1: float, R: float = 50, r: float = 30, c: float = 60) -> str:
+    """SVG path of one donut slice from fraction a0 to a1 of the circle, clockwise from 12 o'clock."""
+    import math
+    if a1 - a0 >= 0.9995:                                  # a whole circle: two half arcs
+        return (f"M{c},{c - R}A{R},{R} 0 1 1 {c},{c + R}A{R},{R} 0 1 1 {c},{c - R}"
+                f"M{c},{c - r}A{r},{r} 0 1 0 {c},{c + r}A{r},{r} 0 1 0 {c},{c - r}Z")
+    pt = lambda f, rad: (round(c + rad * math.sin(2 * math.pi * f), 2), round(c - rad * math.cos(2 * math.pi * f), 2))
+    big = 1 if a1 - a0 > 0.5 else 0
+    (x0, y0), (x1, y1), (x2, y2), (x3, y3) = pt(a0, R), pt(a1, R), pt(a1, r), pt(a0, r)
+    return f"M{x0},{y0}A{R},{R} 0 {big} 1 {x1},{y1}L{x2},{y2}A{r},{r} 0 {big} 0 {x3},{y3}Z"
+
+
+def _shares(vals: list[float]) -> list[float]:
+    """Percent shares with 1 decimal that add up to exactly 100.0 (largest remainder)."""
+    tot = sum(vals)
+    raw = [1000 * v / tot for v in vals]
+    base = [int(x) for x in raw]
+    for i in sorted(range(len(raw)), key=lambda i: base[i] - raw[i])[:1000 - sum(base)]:
+        base[i] += 1
+    return [b / 10 for b in base]
+
+
+def _chart(spec: Any, seen: set) -> dict | None:
+    """Check a chart the AI asked for and build what the page draws. Every value (and the limit) must be a number from this
+    question's tool results; the shapes (lengths, shares, shades, over the limit) are worked out here, not in the page."""
+    if not isinstance(spec, dict) or spec.get("kind") not in ("bar", "pie", "heatmap"):
+        return None
+    kind = spec["kind"]
+    hl = {str(h).strip().lower() for h in spec.get("highlight") or []}
+    lim = None
+    if str(spec.get("limit") or "").strip():
+        lim = _num(spec["limit"], seen)
+        if lim is None:
+            return None
+    head = {"kind": kind, "title": scrub(str(spec.get("title") or "")), "unit": scrub(str(spec.get("unit") or "")),
+            "screen": spec.get("screen") if spec.get("screen") in SCREENS else "dashboard",
+            "limitLabel": scrub(str(spec.get("limitLabel") or "")) if lim is not None else ""}
+    if kind in ("bar", "pie"):
+        items = [i for i in spec.get("items") or [] if isinstance(i, dict)]
+        if not (2 if kind == "bar" else PIE_MIN) <= len(items) <= (BAR_MAX if kind == "bar" else PIE_MAX):
+            return None
+        vals = [_num(i.get("value", ""), seen) for i in items]
+        if any(v is None or v < 0 for v in vals):
+            return None
+        labs = [scrub(str(i.get("label") or "")) for i in items]
+        texts = [str(i.get("value")).strip() for i in items]
+        if kind == "bar":
+            mx = max(vals + [lim or 0, 1e-9]) * 1.08
+            over = lambda v: lim is not None and v >= lim
+            return {**head, "limitFrac": None if lim is None else lim / mx,
+                    "rows": [{"nm": l, "n": v, "nText": t, "frac": v / mx, "over": over(v), "st": "act" if over(v) else None,
+                              "hit": l.lower() in hl} for l, v, t in zip(labs, vals, texts)]}
+        if sum(vals) <= 0:
+            return None
+        pct, out, a = _shares(vals), [], 0.0
+        for k, (l, v, t, p) in enumerate(zip(labs, vals, texts, pct)):
+            a1 = a + v / sum(vals)
+            out.append({"nm": l, "n": v, "nText": t, "pct": p, "pctText": f"{p:.1f}%", "d": _arc(a, a1), "shade": min(k, 4), "hit": l.lower() in hl})
+            a = a1
+        return {**head, "slices": out}
+    cols = [scrub(str(c)) for c in spec.get("cols") or []]
+    rows = [r for r in spec.get("rows") or [] if isinstance(r, dict)]
+    if not (1 <= len(rows) <= HEAT_ROWS and 2 <= len(cols) <= HEAT_COLS) or any(len(r.get("values") or []) != len(cols) for r in rows):
+        return None
+    grid = [[_num(v, seen) for v in r["values"]] for r in rows]
+    if any(v is None for row in grid for v in row):
+        return None
+    flat = [v for row in grid for v in row]
+    lo, hi = min(flat), max(flat)
+    lvl = lambda v: 0 if hi == lo else round(4 * (v - lo) / (hi - lo))
+    return {**head, "cols": cols,
+            "rows": [{"nm": scrub(str(r.get("label") or "")), "hit": str(r.get("label") or "").strip().lower() in hl,
+                      "cells": [{"text": str(t).strip(), "lvl": lvl(v), "over": lim is not None and v >= lim} for t, v in zip(r["values"], row)]}
+                     for r, row in zip(rows, grid)],
+            "loText": f"{lo:g}", "hiText": f"{hi:g}"}
 
 
 class GeminiError(Exception):
@@ -367,7 +474,8 @@ def _final(a: dict, consulted: list) -> dict:
     nums = [n for n in (a.get("numbers") or []) if isinstance(n, dict) and n.get("value")]
     for n in nums:
         n.setdefault("record", ""); n.setdefault("what", ""); n.setdefault("screen", "dashboard")
-    return {"ok": True, "answer": str(a.get("text", "")), "numbers": nums, "task": task if task.get("title") else None, "consulted": consulted}
+    return {"ok": True, "answer": str(a.get("text", "")), "numbers": nums, "task": task if task.get("title") else None, "consulted": consulted,
+            "chart": a.get("chart")}
 
 
 def _call_tool(ctx: dict, name: str, args: dict, consulted: list) -> tuple[dict, str]:
@@ -378,6 +486,7 @@ def _call_tool(ctx: dict, name: str, args: dict, consulted: list) -> tuple[dict,
     if len(body) > RESULT_MAX:   # never send cut-off JSON
         res = {"error": "This result is too long; ask about one screen or record."}
         body = json.dumps(res)
+    ctx.setdefault("seen", set()).update(_norm(m) for m in _NUM.findall(body))   # the numbers a chart may use (I38)
     return res, body
 
 

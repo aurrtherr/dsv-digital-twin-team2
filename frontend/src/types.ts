@@ -149,6 +149,13 @@ export interface AsstAnswer {
   ok: boolean; answer: string; numbers: AsstNumber[]; task: { title: string; note: string } | null;
   left?: number; setup?: boolean; limit?: boolean; consulted?: { tool: string; screen?: string; record?: string }[];
   tiles?: Pick<DashTile, 'lab' | 'valText' | 'st' | 'word' | 'cmp' | 'bullet' | 'go' | 'aria'>[];   // the Dashboard KPI tiles the answer quotes
+  chart?: AsstChart | null;   // a simple chart; every number checked against the tool results in backend/app/assistant.py (I38)
 }
+interface AsstChartHead { title: string; unit: string; screen: string; limitLabel: string }
+export type AsstChart =
+  | (AsstChartHead & { kind: 'bar'; limitFrac: number | null; rows: { nm: string; n: number; nText: string; frac: number; over: boolean; st: Status | null; hit: boolean }[] })
+  | (AsstChartHead & { kind: 'pie'; slices: { nm: string; n: number; nText: string; pct: number; pctText: string; d: string; shade: number; hit: boolean }[] })
+  | (AsstChartHead & { kind: 'heatmap'; cols: string[]; loText: string; hiText: string;
+      rows: { nm: string; hit: boolean; cells: { text: string; lvl: number; over: boolean }[] }[] });
 export interface AsstProvider { id: string; name: string; models: [string, string][]; serverKey: boolean }
 export interface AsstStatus { serverKey: boolean; provider: string; model: string; perSession: number; providers: AsstProvider[]; suggest: string[] }
