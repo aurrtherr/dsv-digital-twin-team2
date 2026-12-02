@@ -137,6 +137,11 @@ def _forecast(key: str, t: int, T: int, only_before: bool, excl: tuple = ()) -> 
     ua, ub = sum(a for a, _ in pairs) / len(pairs), sum(b for _, b in pairs) / len(pairs)
     kind = "weekend day" if day in WEEKEND else "weekday"
     n_txt = f"{len(pairs)} other {kind}{'s' if len(pairs) != 1 else ''}"
+    if key == "past":                             # UX fix 14g: a backlog model instead of scaling
+        per, how = _backlog(t, T, used, only_before, excl, now)
+        value = sum(per) / len(per)
+        return {"key": key, "t": t, "T": T, "done": False, "value": value, "low": min(_pct(per, 10), value),
+                "high": max(_pct(per, 90), value), "days": used, "now": now, "usual": ub, "usualNow": ua, "at": at, "method": how}
     if mode == "ratio" and ua > 0:
         k = now / ua
         per = [b * k for _, b in pairs]
@@ -152,6 +157,39 @@ def _forecast(key: str, t: int, T: int, only_before: bool, excl: tuple = ()) -> 
     low, high = min(_pct(per, 10), value), max(_pct(per, 90), value)
     return {"key": key, "t": t, "T": T, "done": False, "value": value, "low": low, "high": high, "days": used, "now": now,
             "usual": ub, "usualNow": ua, "at": at, "method": how + " Range: 10th to 90th percentile of those days."}
+
+
+# ---------------------------------------------------------------- backlog model for "past planned day" (UX fix 14g)
+def _backlog(t: int, T: int, days: list[int], only_before: bool, excl: tuple, now: float) -> tuple[list[float], str]:
+    """Past planned day at T = the overdue orders now that usually do not clear by T (clearance rate from the other days
+    at this hour) + at midnight, today's still-open orders weighted by their likely-late rate (similar orders on the
+    other days; the general late rate of open orders at this hour when fewer than 20 are similar)."""
+    D = get_dataset()
+    day, off_t, off_T = t // 1440, t % 1440, T - (t // 1440) * 1440
+    clear, late_all = [], []
+    for d in days:
+        td, tT = d * 1440 + off_t, d * 1440 + off_T
+        od = (D.o_created <= td) & (D.o_hand > td) & D.o_has_plan & (D.o_planned < d)
+        n = int(od.sum())
+        if n:
+            clear.append(int((od & (D.o_hand <= tT)).sum()) / n)
+        du = (D.o_created <= td) & (D.o_hand > td) & D.o_has_plan & (D.o_planned == d)
+        if int(du.sum()):
+            late_all.append(int((du & (D.o_hand >= (d + 1) * 1440)).sum()) / int(du.sum()))
+    joins, n_lookup = 0.0, 0
+    if T >= (day + 1) * 1440:                       # today's open orders join the overdue list at midnight
+        base = sum(late_all) / len(late_all) if late_all else 0.0
+        hist = tuple(sorted(set(excl) | ({d for d in range(16, 24) if d >= day} if only_before else set())))
+        for i in snapshot(t).due:
+            lk = likely_late(i, t, hist)
+            joins += lk["pct"] / 100 if lk else base
+            n_lookup += 1 if lk else 0
+    per = [max(0.0, now * (1 - c) + joins) for c in clear] or [now + joins]
+    c_avg = sum(clear) / len(clear) if clear else 0.0
+    how = (f"Backlog: {_fmt('past', now)} overdue now, of which usually {round(100 * c_avg)}% clear by {_at(day, T)} on the other days"
+           + (f", plus today’s open orders weighted by how often similar orders were late (about {_fmt('past', joins)} join at midnight)"
+              if T >= (day + 1) * 1440 else "") + ".")
+    return per, how
 
 
 # ---------------------------------------------------------------- the best method per measure and hour (UX fix 14e)
@@ -280,28 +318,27 @@ def shown(f: dict, label: str) -> dict:
 MIN_SIMILAR = 20
 
 
-@lru_cache(maxsize=512)
-def _similar(t: int) -> dict:
-    """Orders due on their own day and still open at this time of day, on the other days of the same kind, grouped by
-    (forwarder, created before 12:00, packed by this hour): [orders, released after their planned day]."""
+@lru_cache(maxsize=20_000)
+def _similar(t: int, excl: tuple = ()) -> dict:
+    """Orders due on their own day and still open at this time of day, on the other days of the same kind (and not in
+    `excl`), grouped by (forwarder, created before 12:00, packed by this hour): [orders, released after their planned day]."""
     D = get_dataset()
     day, off = t // 1440, t % 1440
-    out: dict = {}
-    for d in history_days(day):
+    n_f = len(D.fwds)
+    n = np.zeros(n_f * 4, dtype=np.int64)
+    lt = np.zeros(n_f * 4, dtype=np.int64)
+    for d in history_days(day, False, excl):
         td = d * 1440 + off
         m = (D.o_created <= td) & (D.o_hand > td) & D.o_has_plan & (D.o_planned == d)
         idx = np.flatnonzero(m)
-        late = D.o_hand[idx] >= (d + 1) * 1440
-        packed = D.o_has_ready[idx] & (D.o_ready[idx] <= td)
-        early = (D.o_created[idx] % 1440) < 720
-        for f, e, p, lt in zip(D.o_fwd[idx].tolist(), early.tolist(), packed.tolist(), late.tolist()):
-            r = out.setdefault((f, e, p), [0, 0])
-            r[0] += 1
-            r[1] += int(lt)
-    return out
+        k = D.o_fwd[idx].astype(np.int64) * 4 + ((D.o_created[idx] % 1440) < 720) * 2 + (D.o_has_ready[idx] & (D.o_ready[idx] <= td))
+        n += np.bincount(k, minlength=n_f * 4)
+        lt += np.bincount(k, weights=(D.o_hand[idx] >= (d + 1) * 1440), minlength=n_f * 4).astype(np.int64)
+    return {(f, bool(e), bool(p)): [int(n[f * 4 + e * 2 + p]), int(lt[f * 4 + e * 2 + p])]
+            for f in range(n_f) for e in (0, 1) for p in (0, 1) if n[f * 4 + e * 2 + p]}
 
 
-def likely_late(i: int, t: int) -> dict | None:
+def likely_late(i: int, t: int, excl: tuple = ()) -> dict | None:
     """For an open order due today: the late share of similar orders on the other days, with the reason in words.
     None when the order is not due today or fewer than MIN_SIMILAR orders are similar."""
     D = get_dataset()
@@ -310,7 +347,7 @@ def likely_late(i: int, t: int) -> dict | None:
         return None
     early = int(D.o_created[i]) % 1440 < 720
     packed = bool(D.o_has_ready[i] and D.o_ready[i] <= t)
-    n, late = _similar(t).get((int(D.o_fwd[i]), early, packed), [0, 0])
+    n, late = _similar(t, excl).get((int(D.o_fwd[i]), early, packed), [0, 0])
     if n < MIN_SIMILAR:
         return None
     pct = 100 * late / n
