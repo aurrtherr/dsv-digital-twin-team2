@@ -273,8 +273,7 @@ def test_dashboard_per_role(store, monkeypatch):
                 assert k["bullet"]["now"] is not None and k["bullet"]["target"] is not None, (role, k["lab"])
                 assert k["word"] and (k["st"] in ("ok", "info") or k["word"] in ("Coming up", "Act now")), (role, k["lab"])
             c = d["chart"]
-            # a projection, or (UX fix 14d) the usual level when the projection did not beat both benchmarks
-            assert c["actual"] and (c["proj"] or (c.get("pj") or {}).get("fallback")) and (c["usual"] or c["target"] is not None), role
+            assert c["actual"] and c["proj"] and (c["usual"] or c["target"] is not None), role
             ns = [r["n"] for r in d["stuck"]["rows"]]
             assert ns == sorted(ns, reverse=True) and len(ns) <= 5, role
             lim = d["stuck"]["limitFrac"]
@@ -576,9 +575,7 @@ def test_projections_shown_one_way(store, monkeypatch):
             goal = svc.frame(t, None, r, "priorities", {})["data"]["goal"]
             pj = dash["chart"]["pj"]
             assert pj and pj["method"] and goal["projMethod"]
-            assert pj["label"].startswith(("Projected", "Result", "Usual"))
-            if pj.get("fallback"):              # UX fix 14d: says why it is not a projection
-                assert "did not beat both simple benchmarks" in pj["method"]
+            assert pj["label"].startswith(("Projected", "Result"))
             if not pj.get("done"):
                 assert re.match(r"about .+ \(.+–.+\)$", pj["text"]), pj
             if r in ("plan", "dq"):          # the same measure on both screens
@@ -627,10 +624,29 @@ def test_projection_backtest():
         assert {(r["key"], r["origin"]) for r in rows} == {(k, o) for k, T, _ in TARGETS for o in ORIGINS if o < T}
     cut = [r for r in backtest(False) if r["key"] == "due"]
     assert cut and all(r["beatsUsual"] and r["beatsNow"] for r in cut) and quality("due")["ok"]
-    for k, T, _ in TARGETS:
-        f = forecast(k, FRI_0900, 20 * 1440 + min(T, 18 * 60))
-        if f["value"] is None or f.get("done"):
-            continue
-        assert bool(f.get("fallback")) == (not quality(k)["ok"])
     q = svc.frame(23 * 1440 + 600, None, "mgr", "trends", {})["data"]["projQuality"]
-    assert len(q["rows"]) == len(backtest(False)) and "benchmarks" in q["answer"]
+    assert len(q["rows"]) == len(backtest(False)) and "most accurate" in q["answer"]
+
+
+# ---------------------------------------------------------------- UX fix 14e: the best method per measure and hour
+def test_best_method_per_measure_and_hour():
+    """Each projection uses the method with the lowest leave-one-day-out error (projected day left out); within 10%
+    our projection is kept; the screen always says the method in words."""
+    from app.forecast import MEASURES, TIE, choose, forecast
+    for k in MEASURES:
+        for h in (9, 12, 15):
+            T = 20 * 1440 + (12 * 60 if k == "packed" else 18 * 60)
+            t = 20 * 1440 + h * 60
+            if T <= t:
+                continue
+            f = forecast(k, t, T)
+            if f["value"] is None:
+                continue
+            ch = choose(k, h * 60, T - 20 * 1440, (20,))
+            assert f["chosen"] == ch["method"]
+            best = min(ch["mae"].values())
+            if ch["mae"]["proj"] <= TIE * best:
+                assert f["chosen"] == "proj"
+            else:
+                assert ch["mae"][f["chosen"]] == best
+            assert f["method"] and not __import__("re").search(r"\b(will|AI)\b", f["method"])

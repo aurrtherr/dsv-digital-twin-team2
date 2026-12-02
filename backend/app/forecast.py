@@ -26,12 +26,14 @@ from .fmt import day_n, fmt, hhmm, to_fixed
 
 WEEKEND = [21, 22]                       # Sat 22, Sun 23 Aug
 WEEKDAYS = list(WEEK)                    # Mon 17 – Fri 21 (Mon 24 is the last, partial day of the extract)
+ALL_DAYS = list(range(16, 24))           # Mon 17 – Mon 24: the days a projection can be scored on
 
 
-def history_days(day: int, only_before: bool = False) -> list[int]:
-    """The other days of the same kind. only_before: rolling origin (days before `day` only), used by the backtest."""
+def history_days(day: int, only_before: bool = False, excl: tuple = ()) -> list[int]:
+    """The other days of the same kind. only_before: rolling origin (days before `day` only), used by the backtest.
+    excl: further days to leave out (the live projected day, when other days are scored for it)."""
     pool = WEEKEND if day in WEEKEND else WEEKDAYS
-    return [d for d in pool if d != day and (d < day if only_before else True)]
+    return [d for d in pool if d != day and d not in excl and (d < day if only_before else True)]
 
 
 # ---------------------------------------------------------------- the measures we project
@@ -111,8 +113,9 @@ def _at(day: int, T: int) -> str:
     return "midnight" if T == (day + 1) * 1440 else hhmm(T) if T // 1440 == day else f"{day_n(T // 1440)} {hhmm(T)}"
 
 
-@lru_cache(maxsize=50_000)
-def _forecast(key: str, t: int, T: int, only_before: bool) -> dict:
+@lru_cache(maxsize=400_000)
+def _forecast(key: str, t: int, T: int, only_before: bool, excl: tuple = ()) -> dict:
+    """Our projection (no choice of method yet): see the module docstring. excl = days its history must not use."""
     lab, _, mode, unit = MEASURES[key]
     day = t // 1440
     off_t, off_T = t - day * 1440, T - day * 1440
@@ -124,7 +127,7 @@ def _forecast(key: str, t: int, T: int, only_before: bool) -> dict:
     if T <= t:                                   # the target time has passed: the result, not a projection
         return {"key": key, "t": t, "T": T, "done": True, "value": now, "low": now, "high": now, "days": [], "now": now,
                 "usual": None, "at": at, "method": f"Result at {at}."}
-    days = [d for d in history_days(day, only_before) if d * 1440 + off_T <= T1]
+    days = [d for d in history_days(day, only_before, excl) if d * 1440 + off_T <= T1]
     pairs = [(value_at(key, d * 1440 + off_t), value_at(key, d * 1440 + off_T)) for d in days]
     pairs = [(a, b) for a, b in pairs if a is not None and b is not None]
     used = [d for d, (a, b) in zip(days, [(value_at(key, d * 1440 + off_t), value_at(key, d * 1440 + off_T)) for d in days]) if a is not None and b is not None]
@@ -151,22 +154,71 @@ def _forecast(key: str, t: int, T: int, only_before: bool) -> dict:
             "usual": ub, "usualNow": ua, "at": at, "method": how + " Range: 10th to 90th percentile of those days."}
 
 
+# ---------------------------------------------------------------- the best method per measure and hour (UX fix 14e)
+METHODS = ("proj", "usual", "now")
+TIE = 1.10                     # within 10% of the best counts as a tie, and a tie keeps our projection
+
+
+@lru_cache(maxsize=400_000)
+def _day_err(key: str, off_t: int, off_T: int, d: int, excl: tuple) -> dict | None:
+    """Scoring day d (leave-one-day-out): each method's value and its absolute error, with d's own history leaving out
+    `excl` as well (the live projected day is never read)."""
+    t, T = d * 1440 + off_t, d * 1440 + off_T
+    if T > T1 or T <= t or d in excl:
+        return None
+    f = _forecast(key, t, T, False, excl)
+    actual = value_at(key, T)
+    if f["value"] is None or f["usual"] is None or actual is None:
+        return None
+    vals = {"proj": f["value"], "usual": f["usual"], "now": f["now"]}
+    return {"actual": actual, "vals": vals, "err": {m: abs(v - actual) for m, v in vals.items()}}
+
+
+def _scored(key: str, off_t: int, off_T: int, excl: tuple) -> dict:
+    return {d: r for d in ALL_DAYS if d not in excl and (r := _day_err(key, off_t, off_T, d, excl))}
+
+
+@lru_cache(maxsize=200_000)
+def choose(key: str, off_t: int, off_T: int, excl: tuple = ()) -> dict:
+    """Which method had the lowest leave-one-day-out error for this measure and hour (days in `excl` left out).
+    Ties (within 10%) keep our projection, so screens do not flip between hours."""
+    rows = _scored(key, off_t, off_T, excl)
+    if not rows:
+        return {"method": "proj", "mae": {}, "n": 0}
+    mae = {m: sum(r["err"][m] for r in rows.values()) / len(rows) for m in METHODS}
+    best = min(mae.values())
+    m = "proj" if mae["proj"] <= TIE * best else min(("usual", "now"), key=lambda k: mae[k])
+    return {"method": m, "mae": mae, "n": len(rows)}
+
+
+def _words(key: str, m: str, raw: dict, ch: dict) -> str:
+    lab = MEASURES[key][0]
+    if m == "proj":
+        return raw["method"].replace(" Range: 10th to 90th percentile of those days.", "")
+    tail = " On past days this was the most accurate guess at this hour" + (
+        f" (off by about {_fmt(key, ch['mae'][m])} on average, against {_fmt(key, ch['mae']['proj'])} for the scaled projection)." if ch["mae"] else ".")
+    if m == "usual":
+        return f"The usual {lab} at {raw['at']} on the other days ({_fmt(key, raw['usual'])})." + tail
+    return (f"Stays as now ({_fmt(key, raw['now'])})" + (" unless records are labelled" if key == "issues" else "") + "." + tail)
+
+
 def forecast(key: str, t: int, T: int, only_before: bool = False) -> dict:
-    """Project measure `key` from time t to time T. See the module docstring for the method.
-    A measure whose projection did not beat both benchmarks in the backtest shows the usual level instead (UX fix 14d)."""
-    f = dict(_forecast(key, int(t), int(T), only_before))
-    q = quality(key)
-    if not only_before and not f.get("done") and f["value"] is not None and q and not q["ok"]:
-        lab, _, _, unit = MEASURES[key]
-        day = int(t) // 1440
-        ub = [value_at(key, d * 1440 + int(T) - day * 1440) for d in f["days"]]
-        ub = [x for x in ub if x is not None]
-        f.update(value=f["usual"], low=min(_pct(ub, 10), f["usual"]), high=max(_pct(ub, 90), f["usual"]), fallback=True,
-                 method=(f"Usual level, not a projection: usual {lab} at {f['at']} on the other days. In the backtest the projection "
-                         f"did not beat both simple benchmarks (average error {_fmt(key, q['mae'])} against "
-                         f"{_fmt(key, q['maeUsual'])} for “usual for this hour” and {_fmt(key, q['maeNow'])} for “same as now”), "
-                         f"so the screen shows the usual level. Range: 10th to 90th percentile of those days."))
-    return f
+    """Project measure `key` from time t to time T. The value comes from whichever method (our projection, "usual for
+    this hour", "same as now") had the lowest leave-one-day-out error for this measure and hour; the projected day is
+    left out of every step. The method is always said in plain words."""
+    t, T = int(t), int(T)
+    raw = dict(_forecast(key, t, T, only_before))
+    if only_before or raw.get("done") or raw["value"] is None:
+        return raw
+    day = t // 1440
+    ch = choose(key, t - day * 1440, T - day * 1440, (day,))
+    m = ch["method"]
+    v = {"proj": raw["value"], "usual": raw["usual"], "now": raw["now"]}[m]
+    lo, hi = raw["low"] - raw["value"] + v, raw["high"] - raw["value"] + v      # the same spread around the chosen value
+    cap = 100.0 if MEASURES[key][3] == "%" else math.inf
+    raw.update(value=v, low=max(0.0, min(lo, v)), high=min(cap, max(hi, v)), chosen=m, scores=ch["mae"],
+               method=_words(key, m, raw, ch) + " Range: 10th to 90th percentile of the other days.")
+    return raw
 
 
 def text(f: dict) -> str:
@@ -184,9 +236,8 @@ def shown(f: dict, label: str) -> dict:
     Once the target time has passed it is the result instead."""
     if f.get("done"):
         return {"label": f"Result: {label}", "text": text(f), "method": f["method"], "done": True}
-    if f.get("fallback"):
-        return {"label": f"Usual {label}", "text": text(f), "method": f["method"], "done": False, "fallback": True}
-    return {"label": f"Projected {label}", "text": text(f), "method": f["method"], "done": False}
+    return {"label": f"Projected {label}", "text": text(f), "method": f["method"], "done": False,
+            "lowConf": bool(f.get("lowConf"))}
 
 
 # ---------------------------------------------------------------- likely late (UX fix 14c): a lookup rate, not a model
@@ -248,7 +299,6 @@ TARGETS = [
     ("lines", 1440, "Manager: lines today (People needed)"),
 ]
 ORIGINS = (9 * 60, 12 * 60, 15 * 60)
-ALL_DAYS = list(range(16, 24))       # Mon 17 – Mon 24
 
 
 @lru_cache(maxsize=4)

@@ -113,8 +113,6 @@ def _flow(ctx: Ctx, snap: Snap, fn, T: int, title: str, unit: str, labs: tuple[s
             proj.append([u2, fc["value"]])
             band.append([u2, fc["low"], fc["high"]])
         fT = forecast(key, t, T)
-        if fT.get("fallback"):            # no projection worth showing (UX fix 14d): the usual line already says it
-            proj, band = [], []
     elif key:
         fT = forecast(key, t, T)          # the target time has passed: the result, not a projection (UX fix 14b)
     f = (lambda v: f"{to_fixed(v, 0)}%") if pct else (lambda v: fmt(js_round(v)))
@@ -331,7 +329,7 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                       pct=True, target=100, target_lab="12:00 check: all packed", key="packed",
                       measure="packed at the 12:00 check", result=check_12(D, day) if t >= chk_t else None)
         fp = forecast("packed", t, chk_t)
-        if t < chk_t and fp["value"] is not None and fp["value"] < 99.5 and not fp.get("fallback"):
+        if t < chk_t and fp["value"] is not None and fp["value"] < 99.5:
             short = forecast("due", t, chk_t)["value"]
             heading.append(_heading(f"Projected about {to_fixed(fp['value'], 0)}% packed at the 12:00 check"
                                     + (f", about {fmt(round(short * (100 - fp['value']) / 100))} orders short" if short else ""),

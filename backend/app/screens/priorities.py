@@ -88,7 +88,7 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
         return _bar(GOALS[role], now, target_ot, pj, "%", "up", _pct(now), _pct(target_ot), ftext(o["f"]),
                     f"Hand over {js_num(target_ot)}% of today’s orders on their planned day · {_pct(now)} handed over so far",
                     f"{fmt(o['shipped'])} of {fmt(o['N'])} orders planned today have left.",
-                    lo=o["mn"], hi=o["mx"], what=w, margin=m, by="by midnight", method=o["method"], fallback=bool(o["f"].get("fallback")))
+                    lo=o["mn"], hi=o["mx"], what=w, margin=m, by="by midnight", method=o["method"])
     if role == "plan":
         due, npk = len(snap.due), len(snap.notPacked)
         now = 100 * (due - npk) / due if due else 100.0
@@ -104,7 +104,7 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
                     f"{fmt(due - npk)} of {fmt(due)} orders due today are packed; {fmt(npk)} still to pack. "
                     + ("" if pj is not None else "No other day to compare with yet."),
                     what=("packed so far", "packed", "" if t >= chk else f"packed {when_txt}"), margin=m, by=when_txt,
-                    lo=None if t >= chk else fc["low"], hi=None if t >= chk else fc["high"], method=fc["method"], done=t >= chk, fallback=t < chk and bool(fc.get("fallback")))
+                    lo=None if t >= chk else fc["low"], hi=None if t >= chk else fc["high"], method=fc["method"], done=t >= chk)
     if role == "in":
         T = cut_t if t < cut_t else mid_t
         rec = [i for i in range(len(D.asns)) if D.a_has_dock[i] and D.a_has_gr[i] and int(D.a_gr[i]) // 1440 == day
@@ -121,7 +121,7 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
                     f"{ok} of {len(rec)} deliveries received today were within their usual time. Of the {len(act)} now at the dock, "
                     f"{len(act) - safe} pass their usual time by {at} if they are not received first. Usual time = 90% of that type finish within it.",
                     what=("within usual time so far today", "within usual time", f"within usual time by {at}"), margin=m, by=f"by {at}",
-                    lo=fc["low"], hi=fc["high"], method=fc["method"], fallback=bool(fc.get("fallback")))
+                    lo=fc["low"], hi=fc["high"], method=fc["method"])
     if role == "mgr":
         n = ok = 0
         for y in WEEK:
@@ -158,7 +158,7 @@ def goal_bar(ctx: Ctx, snap: Snap) -> dict:
                 f"Label every record with a data issue · {fmt(tot)} open, {fmt(open_n)} not yet labelled",
                 f"{fmt(tot)} records look wrong now; {fmt(tot - open_n)} are already in a labelling task. Records only clear when they are labelled.",
                 mx=mx, lo=fc["low"], hi=fc["high"], what=("open now", "open", f"open {dq_by}"),
-                margin=m, by=dq_by, count=("open issue", "open issues"), method=fc["method"], fallback=bool(fc.get("fallback")))
+                margin=m, by=dq_by, count=("open issue", "open issues"), method=fc["method"])
 
 
 def _my_rules(role: str) -> list[list[str]]:
