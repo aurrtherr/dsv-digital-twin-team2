@@ -419,3 +419,28 @@ def quality(key: str) -> dict | None:
     w = lambda k: sum(r[k] * r["n"] for r in rows) / n
     mae, mu, mn = w("mae"), w("maeUsual"), w("maeNow")
     return {"mae": mae, "maeUsual": mu, "maeNow": mn, "inside": w("inside"), "ok": mae < mu and mae < mn}
+
+
+# ---------------------------------------------------------------- time to limit (UX fix 14h)
+@lru_cache(maxsize=4096)
+def clearance(t: int, T: int) -> tuple[float, float]:
+    """On the other days at this hour (projected day left out): the share of overdue orders handed over by T, and the
+    late rate of orders due that day and still open at this hour."""
+    D = get_dataset()
+    day, off_t, off_T = t // 1440, t % 1440, T - (t // 1440) * 1440
+    clear, late = [], []
+    for d in history_days(day):
+        td, tT = d * 1440 + off_t, d * 1440 + off_T
+        od = (D.o_created <= td) & (D.o_hand > td) & D.o_has_plan & (D.o_planned < d)
+        if int(od.sum()):
+            clear.append(int((od & (D.o_hand <= tT)).sum()) / int(od.sum()))
+        du = (D.o_created <= td) & (D.o_hand > td) & D.o_has_plan & (D.o_planned == d)
+        if int(du.sum()):
+            late.append(int((du & (D.o_hand >= (d + 1) * 1440)).sum()) / int(du.sum()))
+    return (sum(clear) / len(clear) if clear else 0.0, sum(late) / len(late) if late else 0.0)
+
+
+def p_late(i: int, t: int) -> float:
+    """Chance an open order due today ends late: its likely-late rate, or the general rate when too few are similar."""
+    lk = likely_late(i, t)
+    return lk["pct"] / 100 if lk else clearance(t, (t // 1440 + 1) * 1440)[1]

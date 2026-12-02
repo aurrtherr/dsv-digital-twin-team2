@@ -134,11 +134,11 @@ export interface FlowChart {
 export interface StuckBars {
   title: string; unit: string; rows: { nm: string; n: number; nText: string; frac: number; over: boolean; st: Status | null; tip?: Tip }[];
   limitFrac: number | null; limitLab: string; nOver: number; empty: string; go: string; aria: string;
+  limits?: { text: string; rule: string; at: string; row: string | null }[]; limitsMore?: number;   // UX fix 14h: time to limit
 }
 export interface PipeStage { lab: string; n: number | null; nText: string; cmp: string; bullet: BulletSpec | null; st: Status; word: string; def: string; go: string | null;
   kind?: 'zones'; segs?: { k: string; lab: string; pct: number; pctText: string }[]; tip?: Tip }   // kind zones: inbound "Going to (putaway zone)" (UX fix 5c)
 export interface Dashboard {
   title: string; at: string; tiles: DashTile[]; chart: FlowChart; stuck: StuckBars; pipe: PipeStage[];
   need: { n: number; items: { rule: string; title: string; word: string; sev: string; affects: string; when?: string }[] };
-  heading?: { text: string; rule: string; card: string; go: string }[];   // UX fix 14b: measures heading over a limit
 }
