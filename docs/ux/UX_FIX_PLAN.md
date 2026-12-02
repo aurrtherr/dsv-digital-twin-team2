@@ -518,6 +518,72 @@ One forecast engine powers every projection in the app, each shown with a range 
 - The accuracy panel lists every projection with its error, range coverage and benchmark result; at least the outbound cut-off projection beats both benchmarks, or the screen falls back to "usual".
 - A tester answers "How many orders will still be here at 18:00, and how sure is that?" in under 15 seconds.
 
+### Backtest results (2 Dec)
+
+Every projection the screens make, made at 09:00, 12:00 and 15:00 on every day (17–24 Aug) and compared with what happened at its target time. Errors are averages (orders, deliveries, records or lines; points for shares); **bold** = the lowest of the three. "Screens use" is the method each screen shows for that measure and hour: the lowest leave-one-day-out error, with results within 10% of each other counted as a tie and a tie keeping our projection (UX fix 14e). Range = value ± the error that 8 in 10 past guesses stayed within (UX fix 14f); "Inside range" is re-scored without the day being checked. "Past planned day" uses the backlog model (UX fix 14g).
+
+Range coverage across all projections: **68%** after UX fix 14f (49% before, with the 10th–90th percentile of the other days); target 80%.
+
+**Leave one day out (the app's method).** The other days of the week stand in for earlier weeks (WA-25).
+
+| Projection | Made at | Days | Our projection | Usual for this hour | Same as now | Screens use | Inside range |
+|---|---|---|---|---|---|---|---|
+| Outbound Dashboard: handed over by 18:00 | 09:00 → 18:00 | 8 | 243 | **233** | 1,324 | our projection | 75% |
+| Outbound Dashboard: handed over by 18:00 | 12:00 → 18:00 | 8 | **183** | 233 | 1,134 | our projection | 75% |
+| Outbound Dashboard: handed over by 18:00 | 15:00 → 18:00 | 8 | **196** | 233 | 920 | our projection | 75% |
+| Outbound: orders still open at the 18:00 cut-off (OUT-03 card) | 09:00 → 18:00 | 8 | **198** | 554 | 889 | our projection | 75% |
+| Outbound: orders still open at the 18:00 cut-off (OUT-03 card) | 12:00 → 18:00 | 8 | **200** | 554 | 869 | our projection | 75% |
+| Outbound: orders still open at the 18:00 cut-off (OUT-03 card) | 15:00 → 18:00 | 8 | **179** | 554 | 734 | our projection | 75% |
+| Outbound and manager: on time by midnight | 09:00 → midnight | 7 | 25.7 pts | **25.0 pts** | 61.0 pts | our projection | 71% |
+| Outbound and manager: on time by midnight | 12:00 → midnight | 7 | **13.6 pts** | 25.0 pts | 53.1 pts | our projection | 71% |
+| Outbound and manager: on time by midnight | 15:00 → midnight | 7 | **8.8 pts** | 25.0 pts | 44.0 pts | our projection | 43% |
+| Projection mode and timeline: past planned day at midnight | 09:00 → midnight | 7 | 323 | **263** | 442 | usual for this hour | 57% |
+| Projection mode and timeline: past planned day at midnight | 12:00 → midnight | 7 | 272 | **263** | 395 | our projection | 57% |
+| Projection mode and timeline: past planned day at midnight | 15:00 → midnight | 7 | **263** | 263 | 409 | our projection | 57% |
+| Planner: packed at the 12:00 check | 09:00 → 12:00 | 8 | 11.4 pts | **10.8 pts** | 11.7 pts | our projection | 75% |
+| Inbound Dashboard: at the dock at 18:00 | 09:00 → 18:00 | 8 | 30 | **19** | 31 | usual for this hour | 88% |
+| Inbound Dashboard: at the dock at 18:00 | 12:00 → 18:00 | 8 | 20 | 19 | **18** | same as now | 75% |
+| Inbound Dashboard: at the dock at 18:00 | 15:00 → 18:00 | 8 | 21 | **19** | 22 | usual for this hour | 50% |
+| Inbound goal: within usual time by 18:00 | 09:00 → 18:00 | 8 | 4.5 pts | 8.6 pts | **4.1 pts** | our projection | 75% |
+| Inbound goal: within usual time by 18:00 | 12:00 → 18:00 | 8 | **5.7 pts** | 8.6 pts | 7.2 pts | our projection | 75% |
+| Inbound goal: within usual time by 18:00 | 15:00 → 18:00 | 8 | **3.4 pts** | 8.6 pts | 3.6 pts | our projection | 62% |
+| Data owner: open data issues at 18:00 | 09:00 → 18:00 | 8 | 28 | **19** | 20 | usual for this hour | 62% |
+| Data owner: open data issues at 18:00 | 12:00 → 18:00 | 8 | 23 | **19** | 21 | usual for this hour | 62% |
+| Data owner: open data issues at 18:00 | 15:00 → 18:00 | 8 | 18 | 19 | **17** | our projection | 62% |
+| Manager: lines today (People needed) | 09:00 → midnight | 7 | **1,989** | 2,322 | 8,226 | our projection | 71% |
+| Manager: lines today (People needed) | 12:00 → midnight | 7 | **1,861** | 2,322 | 7,210 | our projection | 57% |
+| Manager: lines today (People needed) | 15:00 → midnight | 7 | **2,123** | 2,322 | 6,231 | our projection | 57% |
+
+**Rolling origin (earlier days only).** No future data, but less history: Mon 17 and Sat 22 have no earlier day of their kind, and coverage can only be checked on the 2–4 days that have at least two earlier ones.
+
+| Projection | Made at | Days | Our projection | Usual for this hour | Same as now | Would use | Inside range |
+|---|---|---|---|---|---|---|---|
+| Outbound Dashboard: handed over by 18:00 | 09:00 → 18:00 | 6 | 248 | **243** | 1,354 | our projection | 100% |
+| Outbound Dashboard: handed over by 18:00 | 12:00 → 18:00 | 6 | **214** | 243 | 1,174 | our projection | 100% |
+| Outbound Dashboard: handed over by 18:00 | 15:00 → 18:00 | 6 | **235** | 243 | 949 | our projection | 100% |
+| Outbound: orders still open at the 18:00 cut-off (OUT-03 card) | 09:00 → 18:00 | 6 | **248** | 658 | 901 | our projection | 75% |
+| Outbound: orders still open at the 18:00 cut-off (OUT-03 card) | 12:00 → 18:00 | 6 | **257** | 658 | 880 | our projection | 75% |
+| Outbound: orders still open at the 18:00 cut-off (OUT-03 card) | 15:00 → 18:00 | 6 | **202** | 658 | 725 | our projection | 75% |
+| Outbound and manager: on time by midnight | 09:00 → midnight | 5 | 21.9 pts | **21.5 pts** | 57.2 pts | our projection | 33% |
+| Outbound and manager: on time by midnight | 12:00 → midnight | 5 | **13.2 pts** | 21.5 pts | 55.1 pts | our projection | 33% |
+| Outbound and manager: on time by midnight | 15:00 → midnight | 5 | **11.1 pts** | 21.5 pts | 48.0 pts | our projection | 33% |
+| Projection mode and timeline: past planned day at midnight | 09:00 → midnight | 5 | 340 | **317** | 413 | our projection | 33% |
+| Projection mode and timeline: past planned day at midnight | 12:00 → midnight | 5 | 332 | **317** | 379 | our projection | 33% |
+| Projection mode and timeline: past planned day at midnight | 15:00 → midnight | 5 | 338 | **317** | 411 | our projection | 33% |
+| Planner: packed at the 12:00 check | 09:00 → 12:00 | 6 | 8.7 pts | 7.6 pts | **5.3 pts** | same as now | 50% |
+| Inbound Dashboard: at the dock at 18:00 | 09:00 → 18:00 | 6 | 30 | **22** | 27 | usual for this hour | 100% |
+| Inbound Dashboard: at the dock at 18:00 | 12:00 → 18:00 | 6 | 25 | 22 | **20** | same as now | 100% |
+| Inbound Dashboard: at the dock at 18:00 | 15:00 → 18:00 | 6 | **21** | 22 | 24 | our projection | 75% |
+| Inbound goal: within usual time by 18:00 | 09:00 → 18:00 | 6 | 4.8 pts | 8.8 pts | **4.1 pts** | same as now | 50% |
+| Inbound goal: within usual time by 18:00 | 12:00 → 18:00 | 6 | **6.5 pts** | 8.8 pts | 8.1 pts | our projection | 75% |
+| Inbound goal: within usual time by 18:00 | 15:00 → 18:00 | 6 | **3.7 pts** | 8.8 pts | 3.9 pts | our projection | 75% |
+| Data owner: open data issues at 18:00 | 09:00 → 18:00 | 6 | 28 | 23 | **21** | same as now | 50% |
+| Data owner: open data issues at 18:00 | 12:00 → 18:00 | 6 | **21** | 23 | 22 | our projection | 50% |
+| Data owner: open data issues at 18:00 | 15:00 → 18:00 | 6 | **17** | 23 | 19 | our projection | 75% |
+| Manager: lines today (People needed) | 09:00 → midnight | 5 | **2,066** | 2,340 | 8,374 | our projection | 100% |
+| Manager: lines today (People needed) | 12:00 → midnight | 5 | **1,803** | 2,340 | 7,321 | our projection | 100% |
+| Manager: lines today (People needed) | 15:00 → midnight | 5 | **2,146** | 2,340 | 6,300 | our projection | 100% |
+
 ## Fix 15: Ask Dymos assistant panel
 
 A panel on the right answers questions about the twin from the twin's own data. It quotes numbers, links to the screen or records behind them and names the rule that applies, but it never invents a number, a cause or a recommendation of its own.

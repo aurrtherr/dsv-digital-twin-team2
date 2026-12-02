@@ -625,7 +625,7 @@ def test_projection_backtest():
     cut = [r for r in backtest(False) if r["key"] == "due"]
     assert cut and all(r["beatsUsual"] and r["beatsNow"] for r in cut) and quality("due")["ok"]
     q = svc.frame(23 * 1440 + 600, None, "mgr", "trends", {})["data"]["projQuality"]
-    assert len(q["rows"]) == len(backtest(False)) and "most accurate" in q["answer"]
+    assert len(q["rows"]) == len(backtest(False)) and q["answer"].startswith("Best projection: orders still open at the 18:00 cut-off")
 
 
 # ---------------------------------------------------------------- UX fix 14e: the best method per measure and hour
