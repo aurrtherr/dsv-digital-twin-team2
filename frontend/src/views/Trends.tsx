@@ -173,8 +173,10 @@ export default function Trends() {
         )}
       </section>
 
+      <ProjQuality q={d.projQuality} />
+
       <details className="others" style={{ marginTop: 20 }}>
-        <summary>More: stage timing (Milkrun) and how good the projections were</summary>
+        <summary>More: stage timing (Milkrun)</summary>
         <StageAndAccuracy d={d} />
       </details>
     </>
@@ -192,9 +194,34 @@ function DrillAsns({ rows }: { rows: any[] }) {
   );
 }
 
-// Kept from the earlier Trends page (I4 stage timing; projection accuracy), unchanged apart from sitting under "More"
+// UX fix 14d: every projection the screens make, scored against what happened, both ways, against two benchmarks
+function ProjQuality({ q }: { q: any }) {
+  const cell = (c: any) => !c.n ? <td colSpan={3} className="muted">no earlier day</td> : <>
+    <td className="r num">{c.err}</td><td className="r num">{c.inside}</td>
+    <td>{c.both ? <span className="tag st-ok">Beats both</span>
+      : <span className="tag st-soon" title={`“Usual for this hour” ${c.usual}; “same as now” ${c.now}`}>{c.beatsUsual ? 'Not “same as now”' : c.beatsNow ? 'Not “usual”' : 'Neither'}</span>}</td></>;
+  return (
+    <section className="panel" style={{ marginTop: 20 }} aria-labelledby="pq-h">
+      <h2 id="pq-h">How good are our projections?</h2>
+      <p className="tr-ans">{q.answer}</p>
+      <div className="tbl-wrap"><table className="pq">
+        <thead>
+          <tr><th rowSpan={2}>Projection</th><th rowSpan={2}>Made at</th><th colSpan={3} className="pq-grp">Leave one day out (the app’s method)</th>
+            <th colSpan={3} className="pq-grp">Rolling origin (earlier days only)</th><th rowSpan={2}>Screens show</th></tr>
+          <tr><th className="r">Avg error</th><th className="r">Inside range</th><th>Benchmarks</th><th className="r">Avg error</th><th className="r">Inside range</th><th>Benchmarks</th></tr>
+        </thead>
+        <tbody>{q.rows.map((r: any, i: number) => (
+          <tr key={i}><td>{r.where}</td><td className="num">{r.from} → {r.to}</td>{cell(r.loo)}{cell(r.roll)}
+            <td>{r.shown === 'Projection' ? 'Projection' : <b>Usual level</b>}</td></tr>
+        ))}</tbody>
+      </table></div>
+      <p className="muted small" style={{ margin: '10px 0 0' }}>{q.note}</p>
+    </section>
+  );
+}
+
+// Kept from the earlier Trends page (I4 stage timing), unchanged apart from sitting under "More"
 function StageAndAccuracy({ d }: { d: any }) {
-  const a = d.accuracy;
   return (
     <div style={{ display: 'grid', gap: 20, marginTop: 12 }}>
       <section className="panel"><h2>Stage timing</h2>
@@ -210,18 +237,6 @@ function StageAndAccuracy({ d }: { d: any }) {
           </>
         ) : <Empty>No linked Milkrun carton has been received and ordered yet.</Empty>}
         <p className="muted small" style={{ margin: '10px 0 0' }}>Milkrun only: inbound LPN = outbound Carton ID. Inbound times include +8 h. Median and P90 use completed stages only. Excluded: missing start time or times out of sequence. About one in ten completed cartons is over the P90 by definition.</p>
-      </section>
-      <section className="panel"><h2>How good were the projections?</h2>
-        <p className="sec-sub">Each weekday at 09:00 the twin projects how many orders will be past their planned day at midnight, using only what it knew at 09:00.
-          {a.scored > 0 && <> <b>{a.hits} of {a.scored}</b> landed inside the projected range.</>}</p>
-        {a.rows.length ? (
-          <div className="tbl-wrap"><table><thead><tr><th>Day</th><th className="r">Projected at 09:00</th><th className="r">Range</th><th className="r">Actual at midnight</th><th>Result</th></tr></thead>
-            <tbody>{a.rows.map((r: any, i: number) => (
-              <tr key={i}><td>{r.day}</td><td className="r num">{r.midText}</td><td className="r num">{r.rangeText}</td><td className="r num"><b>{r.actText}</b></td>
-                <td>{r.mid == null ? <span className="muted small">First day: no earlier pace, worst case only</span> : r.ok ? <span className="tag st-ok">Inside range</span> : <span className="tag st-soon">Outside · off by {r.errText}</span>}</td></tr>
-            ))}</tbody></table></div>
-        ) : <Empty>Projections can be checked once the first midnight has passed.</Empty>}
-        <p className="muted small" style={{ margin: '10px 0 0' }}>A simple pace-based projection (Stage 1.5); a forecasting model needs 4–8 weeks of data (Stage 2). Early actions taken: <b>{a.early}</b>{a.early > 0 && <> · {a.avoided} cleared before the rule would have fired</>}.</p>
       </section>
     </div>
   );

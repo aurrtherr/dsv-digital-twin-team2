@@ -412,7 +412,7 @@ export function BulletGraph({ g, compact, st, label }: { g: GoalBar | BulletSpec
   const full = !compact && 'nowText' in g ? (g as GoalBar) : null;
   // the goal bar's own hover box (UX fix 5d); compact bullets sit in a tile or step that has its box already
   const tp = useHoverTip(full ? { head: full.sentence, rows: [{ name: `Now ${full.nowWhat}`, val: full.nowText, col: 'var(--primary)' },
-    { name: `Target ${full.targetWhat}`, val: full.targetText, col: 'var(--ink)' }, { name: `${full.projDone ? 'Result' : 'Projected'} ${full.projWhat}`, val: full.projText, col: 'var(--due)', proj: true }], note: full.projMethod ?? undefined } : null);
+    { name: `Target ${full.targetWhat}`, val: full.targetText, col: 'var(--ink)' }, { name: `${full.projDone ? 'Result' : full.projFallback ? 'Usual' : 'Projected'} ${full.projWhat}`, val: full.projText, col: 'var(--due)', proj: true }], note: full.projMethod ?? undefined } : null);
   return (
     <div {...(full ? { ...tp.props, tabIndex: 0 } : {})} className={`bullet${compact ? ' compact' : ''}${st ? ` st-${st}` : ''}`} role="img" aria-label={label ?? (full ? full.sentence : '')}>
       <div className="bullet-track">
@@ -425,7 +425,7 @@ export function BulletGraph({ g, compact, st, label }: { g: GoalBar | BulletSpec
         <div className="bullet-key">
           <span><i className="k-now" aria-hidden="true" /><b className="num">{full.nowText}</b> {full.nowWhat}</span>
           <span><i className="k-target" aria-hidden="true" />Target <b className="num">{full.targetText}</b> {full.targetWhat}</span>
-          <span><i className="k-proj" aria-hidden="true" />{full.projDone ? 'Result' : 'Projected'} <b className="num">{full.projText}</b> {full.projWhat}</span>
+          <span><i className="k-proj" aria-hidden="true" />{full.projDone ? 'Result' : full.projFallback ? 'Usual' : 'Projected'} <b className="num">{full.projText}</b> {full.projWhat}</span>
         </div>
       )}
       {full && tp.box}

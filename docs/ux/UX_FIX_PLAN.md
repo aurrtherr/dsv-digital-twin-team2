@@ -16,17 +16,26 @@ The order follows one rule: make the main job work (find the problem, act on it,
 | 3 | Shorter cards | Needed so at least 3 priorities fit on one screen | Half a day |
 | 4 | Home · Tasks page | Where approved priorities go; add, edit and track work | 1.5 days |
 | 5 | Home · Dashboard page | Moves the distracting tiles off the work page and brings them to industry standard | 2 days |
+| 5b | Dashboard as the idle screen | Added 1 Dec: when nobody touches the app, it becomes a wall display; builds on Fix 5 | Half a day |
 | 6 | Slim header, smooth and fast replay | Tester P2; replay is mandatory scope, so it stays visible | 1 day |
 | 7 | What-if states its answer first | Tester P3; small | 2 hours |
 | 8 | One status vocabulary | Easier once Fixes 2–5 have removed duplicate tiles | Half a day |
 | 9 | Each screen answers its own question | Removes repeated tiles and charts on the other screens | 1 day |
 | 10 | Plain language and tooltips | Best done once layouts are stable | 1 day |
+| 5d | Hover values on every chart | Added 1 Dec; done 2 Dec | Half a day |
+| 13 | Trends becomes the weekly review page | Added 1 Dec; done 2 Dec. Gives the manager-review rules (MGR) a home | 1.5 days |
+| 14 | Prediction layer you can check | Added 2 Dec, next to build. Projections already exist on every role but disagree and are never checked | 2–3 days |
+| 15 | Ask Dymos assistant panel | Added 2 Dec. After 14, so it can quote the projections | 2 days |
+| 16 | Several languages (English and 中文) | Added 2 Dec. After 15 so the assistant's text is translated too; before 11 and 12 so the tour is written once in every language | 1.5 days |
 | 11 | Each role sees its own screens | Safe once each screen has a clear job | Half a day |
-| 12 | 3-step tour and ? help | Explains the finished interface | 1 day |
-| Fix 13 | Trends becomes the weekly review | The manager and planner find what keeps going wrong and decide what to change; do before the re-test | 1.5 days |
-| 13 | Re-test and compare | Evidence for the final presentation | 30 min |
+| 12 | Guided tour with Pallet Pal (short and full, per role) and ? help | Explains the finished interface, so it is built last | 2–3 days |
+| Last | Re-test and compare | Evidence for the final presentation | 30 min |
+
+**Build order from 2 Dec:** 14 (prediction) → 15 (assistant) → 16 (languages) → 11 (role navigation) → 12 (tour) → the last step, the re-test. Fixes 1 to 10, 5b to 5d and 13 are done.
 
 After every fix: run `pytest` in `backend/` and `npm run build` in `frontend/`, check the five role flows still work, and tick the fix in `WORK_SPLIT.md`.
+
+Ready-to-paste prompts for each fix, with the merge steps between them: Claude Code prompts
 
 ## What testing and the live prototype showed (1 Dec)
 
@@ -62,9 +71,9 @@ Test the current app with 3–5 people who have not used it, so each fix can be 
 | P2 |  |  |  |  |  |  | the time slider (part of the prototype) is not smooth because its like jumpng --> make it smooth |
 | P3 |  |  |  |  |  |  | in the whatif the sentence have insight and it is so wordy and doesnt even know that its there |
 
-**Success criteria for Step 0:** at least 3 people tested; every row above filled in; a list of the words people asked about. Save this table: Step 13 repeats it with the same tasks.
+**Success criteria for Step 0:** at least 3 people tested; every row above filled in; a list of the words people asked about. Save this table: the last step repeats it with the same tasks.
 
-**Results so far (1 Dec).** P1 completed all four tasks. Their times were entered in the "done?" columns: read as Task 1 in 1 min 08 s (68 s), Tasks 2 and 3 in 20 s each, Task 4 in 15 s. The baseline for Step 13 is therefore Task 1 = 68 s. P2 and P3 left notes but no times; add them if you can, and keep times and yes/no in separate columns so Step 13 compares like with like.
+**Results so far (1 Dec).** P1 completed all four tasks. Their times were entered in the "done?" columns: read as Task 1 in 1 min 08 s (68 s), Tasks 2 and 3 in 20 s each, Task 4 in 15 s. The baseline for the last step is therefore Task 1 = 68 s. P2 and P3 left notes but no times; add them if you can, and keep times and yes/no in separate columns so the last step compares like with like.
 
 ## Fix 1: Approve dialog matches the card
 
@@ -233,48 +242,32 @@ The Dashboard is for seeing, Priorities for deciding, Tasks for doing and checki
 - Colour appears only on values outside their limit, each with an icon and a word.
 - The 3-second test: shown the Dashboard for 3 seconds, at least 4 of 5 testers can say whether today is going well or badly, and name the biggest problem.
 
-Fix 5b: Dashboard as the idle screen
-Why. A twin often runs on a screen on the floor or in the supervisor's office. When nobody is using it, it should show how today is going, not whatever page was left open. This matches the at-a-glance purpose of a dashboard [1], [5].
-Change.
-1.  After 2 minutes with no mouse movement, click, key press, scroll or touch, switch to Display mode: the role's Dashboard filling the whole window, with no sidebar, header or prototype controls, and larger numbers for reading from a few metres away.
-2.  Do not start Display mode while a dialog, a form with typed text, the task side panel, the tour, or a slider drag is open.
-3.  In Display mode, keep updating as the replay clock moves, and show one quiet line at the bottom: "Display mode · move the mouse or press any key to return" with the time.
-4.  Any mouse movement, key press or touch returns to the exact screen and scroll position the person left. Nothing they had open is lost.
-5.  Browsers only allow true full screen after a click, so Display mode fills the window instead. A "Full screen" button in Display mode switches to true browser full screen for a wall screen.
-6.  Settings gets a Display section that every role can change (unlike the limits, which only the operations manager can change): "Show the Dashboard when idle" on or off (default on), and "After" with 1, 2, 5, 10 or 15 minutes (default 2). Saved per browser.
-Why 2 minutes. One minute is too short: people read a card or wait on a phone call without touching the mouse for longer than that, and the screen would flip mid-task. Five minutes is long enough that a forgotten page shows for a while. Two minutes is a common screensaver-style default, and the setting covers other needs.
-Added while building (kept, 2 Dec):
-•  Moving the pointer over Display mode's own bottom bar does not end Display mode, so the "Full screen" button can be reached and clicked. Any other movement, key, scroll, touch or click still returns.
-•  A "Display mode" button on the Dashboard starts Display mode by hand and asks for full screen in the same click (browsers only allow full screen after a click). Pointer movement in the first 0.7 s after it is ignored, so the hand leaving the mouse does not end it.
-Files. frontend/src/App.tsx (idle timer and Display mode), new components/DisplayMode.tsx, views/Dashboard.tsx (large-type variant), views/Settings.tsx (Display section), ctx.ts (saved settings). No backend change.
-Success criteria.
-• With the default, Display mode starts 2 minutes (± 5 s) after the last input, for every role.
-• It never starts while a dialog, typed form, task panel, tour or drag is open.
-• Any input returns to the same screen and scroll position, with nothing lost.
-• The Display section works for all 5 roles; "Off" stops Display mode, and the chosen time is still set after a page reload.
-• Display mode fits 1440 × 900 and a 1920 × 1080 screen with no scrolling.
+## Fix 5b: Dashboard as the idle screen
 
-### Fix 5d: Hover values on charts
+**Why.** A twin often runs on a screen on the floor or in the supervisor's office. When nobody is using it, it should show how today is going, not whatever page was left open. This matches the at-a-glance purpose of a dashboard \[1\], \[5\].
 
-**Why.** The charts show shapes and a few printed numbers. To read an exact value at a given hour, or how far a bar is from its usual or target, people had to guess from the axis.
+**Change.**
 
-**Change.** One shared hover box in `components/charts.tsx`, used by every chart: Dashboard, Trends, What-if, Inbound and Outbound. The backend sends what the box says (value, usual or target, difference), so the frontend only places it.
+1. After **2 minutes** with no mouse movement, click, key press, scroll or touch, switch to Display mode: the role's Dashboard filling the whole window, with no sidebar, header or prototype controls, and larger numbers for reading from a few metres away.
+2. Do not start Display mode while a dialog, a form with typed text, the task side panel, the tour, or a slider drag is open.
+3. In Display mode, keep updating as the replay clock moves, and show one quiet line at the bottom: "Display mode · move the mouse or press any key to return" with the time.
+4. Any mouse movement, key press or touch returns to the exact screen and scroll position the person left. Nothing they had open is lost.
+5. Browsers only allow true full screen after a click, so Display mode fills the window instead. A "Full screen" button in Display mode switches to true browser full screen for a wall screen.
+6. Settings gets a **Display** section that every role can change (unlike the limits, which only the operations manager can change): "Show the Dashboard when idle" on or off (default on), and "After" with 1, 2, 5, 10 or 15 minutes (default 2). Saved per browser.
 
-1. Line charts: on pointer move, a thin vertical guide snaps to the nearest hour, and one box lists each series at that hour with its legend colour and name, e.g. "14:00 · At the dock 38 · Usual 31 · +7 above usual". Points after Now say "projected".
-2. Bars, bullet bars and KPI tiles: the box shows the value, the usual or target, and the difference, or the ratio with 2 decimals when it rounds to 1.0 (e.g. "1.04× usual").
-3. Touch: a tap shows the box, a tap elsewhere hides it. Keyboard: each chart is focusable; left and right arrows step through the hours (or bars) and show the box; Esc hides it. The box has aria-live="polite".
+**Why 2 minutes.** One minute is too short: people read a card or wait on a phone call without touching the mouse for longer than that, and the screen would flip mid-task. Five minutes is long enough that a forgotten page shows for a while. Two minutes is a common screensaver-style default, and the setting covers other needs.
 
-**Files.** `frontend/src/components/charts.tsx` (the box, the line guide, bars), `components/Kpi.tsx`, `views/Dashboard.tsx`, `views/Inbound.tsx` (its queue chart now uses the shared bars), `types.ts`, `styles.css`; `backend/app/screens/common.py` (`tip_cmp`, `kpi_tip`, `bars_spec` names and comparisons), `dashboard.py`, `trends.py`, `inbound.py`, `whatif.py`.
+**Files.** `frontend/src/App.tsx` (idle timer and Display mode), new `components/DisplayMode.tsx`, `views/Dashboard.tsx` (large-type variant), `views/Settings.tsx` (Display section), `ctx.ts` (saved settings). No backend change.
 
-**Success criteria** (checked in light and dark at 1440 × 900 for all 5 roles).
+**Success criteria.**
 
-- Line charts: the guide snaps to the nearest hour and the box lists every series at that hour with its legend colour and name; points after Now say "projected".
-- Bars, bullet bars and KPI tiles show the value, the usual or target, and the difference or ratio (2 decimals when it rounds to 1.0) wherever the chart has a usual or target.
-- The box stays inside the chart's panel (flipping left or up near the edges), never covers the hovered point, uses the theme colours, has text contrast of at least 4.5:1 in light and dark, and appears within 100 ms.
-- Touch: tap shows the box, tap elsewhere hides it. Keyboard: every chart can take focus, left and right arrows step through it and show the box, Esc hides it. The box has aria-live="polite".
-- Display mode shows no box and no guide line.
-- Every label printed before is still printed; the box only adds detail.
-- Hovering never opens the detail; clicking still opens it as before.
+- With the default, Display mode starts 2 minutes (± 5 s) after the last input, for every role.
+- It never starts while a dialog, typed form, task panel, tour or drag is open.
+- Any input returns to the same screen and scroll position, with nothing lost.
+- The Display section works for all 5 roles; "Off" stops Display mode, and the chosen time is still set after a page reload.
+- Display mode fits 1440 × 900 and a 1920 × 1080 screen with no scrolling.
+- The "After" setting is in minutes: set to 1 minute, Display mode starts at 60 s (± 5 s), not after a few seconds. (Added 1 Dec after the first build started after 2 s.)
+- In Display mode no arrow, label or legend overlaps a card or another label, the mouse pointer is hidden until it moves, and nothing is cut off or scrolls sideways at 1024, 1280, 1440 and 1920 px wide.
 
 ## Fix 6: Slim header, smooth and fast replay
 
@@ -292,7 +285,7 @@ Success criteria.
 
 1. When the clock moves, keep the current screen on show and fetch in the background; swap in the new screen with a short fade instead of a blank reload.
 2. Pre-load the next and previous 3 hours while the user is idle, and cache screens already seen (key: time + role + screen).
-3. The screen moves with the slider while dragging (live scrubbing): every hour in the visible timeline is pre-loaded in the background, so each hour the thumb passes shows at once from the cache, with numbers and bars animating between hours. An hour not yet cached shows the nearest cached hour with a small loading mark, and stale requests are cancelled.
+3. The screen moves with the slider while dragging (live scrubbing): every hour in the visible timeline is pre-loaded in the background, so each hour the thumb passes shows at once from the cache, with numbers and bars animating between hours. An hour not yet cached shows the nearest cached hour with a small loading mark, and stale requests are cancelled. (Changed 1 Dec: earlier this said to fetch only when the drag stops.)
 4. Play mode steps every 2 s and waits for the next screen before moving on, so it never skips.
 5. On first load, show the existing loading screen with a progress estimate, and ping the server when the page opens so it is awake by the time the user clicks.
 
@@ -305,9 +298,9 @@ Success criteria.
 - Whenever the clock is not at Now, the banner is visible.
 - In the re-test, at least 4 of 5 people complete Task 3 ("see yesterday at 18:00").
 - While dragging, the screen follows the slider: a cached hour shows in under 100 ms, and every hour in the visible timeline is cached within 30 s of opening the app.
-- Every header, banner and replay control (including Back to now) has a text contrast of at least 4.5:1 in both light and dark mode.
 - In the re-test, nobody describes the replay as jumping or slow (P2 did).
-- With the prototype controls hidden (they are not part of the product), at least 3 collapsed cards fit on the first screen of Priorities, under the goal bar, for every role at 1440 x 900. Moved here from Fix 3 on 1 Dec: the cards are short enough, but today's header leaves room for only 2.
+- With the prototype controls hidden (they are not part of the product), at least 3 collapsed cards fit on the first screen of Priorities, under the goal bar, for every role at 1440 × 900. Moved here from Fix 3 on 1 Dec: the cards are short enough, but today's header leaves room for only 2.
+- Every header, banner and replay control (including "Back to now") has a text contrast of at least 4.5:1 in both light and dark mode.
 
 ## Fix 7: What-if states its answer first
 
@@ -327,14 +320,6 @@ Success criteria.
 - The headline is the largest text in the result panel and is visible without scrolling.
 - At 0% the page no longer shows a "+4 vs today" without saying where it comes from.
 - In the re-test, at least 4 of 5 people can say how many people +20% needs, without help, within 15 s.
-
-**Redesign (1 Dec, "Clearer what-if").** Bugs found after the first version: the % box dropped the minus sign ("-20" became "020" = +20%), and after typing a value the chart, headline and table could disagree. Now every control sends its value to the backend, which parses and clamps it (-30 to +60), and the whole page shows that one answer. The page opens at 0%, or at the last value this user chose (kept in the browser). The headline, bullets and chart title became one sentence that holds the % box: "If volume goes [ +20 ]%, you need 24 people on a typical weekday: 4 more than today's 20. Busiest day: Tue, 31." The chart shows people needed at 0% (faint) and with the change (solid) for each day, with a dashed line at today's 20 and "short X" / "spare X" under each weekday; under it, the busiest day's sum ("Tue: 18,419 lines ÷ 603 per person = 31 people"). Details: the range if people work 10% faster or slower, and the extra cost a day.
-
-**Assumptions to confirm with DSV.**
-
-- **Lines per person come from weekdays.** Average inbound + outbound lines on Mon–Fri ÷ today's 20 people (603 lines per person a day), so at 0% a typical weekday needs exactly today's 20. Settings "Base productivity on" can switch to all 7 days (505 lines per person; 0% then reads 24 on a typical weekday, as before). Changed number: at +20%, a typical weekday needs 24 (was 29), range 22–27 (was 27–32), busiest day 31 (was 37).
-- **The manager Dashboard's "People needed today"** uses the same lines per person and the same Settings choice, so it matches the What-if at 0% for that day.
-- **Cost per extra person-day** is S$92 (the old placeholder: S$2,200 a month, 44 h a week, 8 h a day), set on Settings. A monthly wage saved by the old version is converted once (÷ 23.83 working days a month, as the old cost did) and the old setting removed. Basic pay only; CPF, overtime and temp premiums are not included.
 
 ## Fix 8: One status vocabulary everywhere
 
@@ -437,64 +422,160 @@ Rule for charts: keep a chart only where the shape over time changes a decision 
 - The Figma user flows are re-recorded after this fix (the plugin holds screens captured from the app, so the sidebar change shows only in a new recording).
 - In the re-test, people open the right screen for Task 4 (inbound) on the first try.
 
-## Fix 12: 3-step first-login tour and ? help
+## Fix 12: Guided tour with Pallet Pal
 
-**Problem.** New users get no orientation: nothing says the app is a replay of one real week, what the cards are, or what happens after Approve. A tour cannot fix a confusing screen, which is why it comes after Fixes 1–9.
+Pallet Pal walks each role through its own Dashboard in four steps (See, Diagnose, Predict, Recommend), and a longer tour, in short chapters, is there for anyone who wants it. Built last, once the screens stop changing.
+
+**What the research says.**
+
+- Length decides completion: 3-step tours are finished 72% of the time and 4-step tours 74%, but tours of 7 or more steps only 16% \[15\].
+- Tours people start themselves (by a click) are finished 67% of the time, against 31% for tours that pop up after a delay \[15\].
+- A progress indicator raises completion by about 12% and lowers dismissals by 20% \[16\].
+- Users often skip tutorials shown at launch, and in a test with 70 users, a deck-of-cards tutorial did not improve task success \[17\], \[18\]. So the tour points at the real screen (not slides), stays short and can always be skipped; the screens themselves must still make sense without it.
+- Motion that starts by itself and runs longer than 5 seconds needs a way to pause, stop or hide it \[19\], and the reduced-motion setting of the computer should be respected \[20\].
+
+**The short tour (first log-in per role, 4 steps).**
+
+1. A welcome card from Pallet Pal: "Take the 1-minute tour" or "Skip for now". Nothing starts until the person chooses.
+2. Four steps on the role's own Dashboard, each highlighting the real element:
+
+| Role | 1 See | 2 Diagnose | 3 Predict | 4 Recommend |
+| --- | --- | --- | --- | --- |
+| Inbound supervisor | Deliveries waiting at the dock (tile) | Where it is stuck, by delivery type | Dotted line: at the dock at 18:00 | "Need you": IN-01 card, then Act now |
+| Outbound supervisor | Open orders past their planned day | Where it is stuck, by country and forwarder | Projected orders still open at the 18:00 cut-off | OUT-03 "Coming up" card, then Approve |
+| Planner | Due today, not fully packed | Unpacked orders by country and forwarder | Packed share projected to the 12:00 check | OUT-06: propose to the supervisor |
+| Operations manager | On time this week against 70% | Forwarders with the most overdue orders | Today's on-time projected to midnight | MGR cards and People needed, then What-if |
+| Data owner | Open data issues | Issues by check | Open issues projected to 18:00 | DQ cards, then label the records |
+
+3. A last card, "Where to find the rest": points at the sidebar groups, the ? menu and Ask Dymos, then "Done".
+
+**The full tour (opt-in, from the ? menu).** Four chapters of at most 4 steps each, which a person can stop after any chapter: Home (Dashboard, Priorities, Tasks), Floor (Outbound or Inbound, Milkrun trace), Analyse (Trends, What-if, projections), and Tools (Replay the week, Display mode, Ask Dymos, Settings). Each role sees only the screens it has after Fix 11.
+
+**How it behaves.**
+
+1. Click or tap anywhere on the dimmed area, or press →, Enter or Space, to go on; ← goes back. Clicking the highlighted element lets the person try it.
+2. "Skip tour" is on every step, and Esc does the same. Skipped tours do not come back by themselves; the ? menu offers Short tour, Full tour and "Tour of this screen".
+3. Progress shows as "Step 2 of 4" with dots; the full tour also shows "Chapter 1 of 4".
+4. Pallet Pal stands beside the speech bubble and never covers the highlighted element; each step has its own animation. Each animation plays for at most 5 seconds, then holds its last frame; with reduced motion turned on, a still image shows instead.
+5. Seen or skipped is remembered per role in `whtwin.ui.v1`; the idle Display mode never starts during a tour.
+6. Tour text lives in the language files from Fix 16.
+
+**Assets.** 26 Pallet Pal animations, listed in the brief on the Claude Code prompts tab, saved to `frontend/src/assets/brand/mascot/`.
+
+**Files.** New `components/Tour.tsx`, `tour/steps.ts` (steps per role), `components/Mascot.tsx`; the ? menu in `Help.tsx`; `App.tsx`. Position the highlight with `getBoundingClientRect`, so it follows layout changes.
+
+**Success criteria**
+
+- A first-time user of each role sees the welcome card once; the short tour takes under 60 seconds.
+- Skip, Esc, Back and Next work by mouse, touch and keyboard; focus moves into the bubble and returns afterwards.
+- No step's highlight is off-screen or covered by the mascot at 1280 × 800 and 1440 × 900, light and dark.
+- No animation plays longer than 5 seconds; reduced motion shows still images.
+- In the re-test, at least 4 of 5 testers finish the short tour, and every tester can say what the Predict step showed.
+
+## Fix 14: Prediction layer you can check
+
+One forecast engine powers every projection in the app, each shown with a range and its method, and the replay scores each projection against what really happened. This turns the prediction layer from scattered dotted lines into evidence for the report.
+
+**Problem (walkthrough of all 5 roles, Thu 20 Aug 14:00, 2 Dec).** Every role already projects something: the Dashboard's dotted line, the Priorities goal bar, and the "Coming up today" cards. But:
+
+- the same measure gets two numbers: the data owner sees 113 open issues at 18:00 on the Dashboard and 90 on Priorities;
+- outbound shows three related forecasts (1,565 handed over by 18:00, 1,927 still here at 18:00, 77% on time by midnight) with nothing saying how they relate;
+- at 14:00 the planner's goal bar still projects the 12:00 packing check, which has already passed;
+- Dashboard projections have no range, while goal bars and cards do;
+- nothing says whether a projection came true, even though the replay knows;
+- no order-level forecast: Outbound cannot say which open orders are likely to be late.
+
+**How to make one week of data enough.** A forecast is only as good as its history, and we have 5 weekdays, 2 weekend days and Mon 24. These choices keep the predictions honest and still useful:
+
+1. **Predict within the day only.** Project to the end of the shift (1 h, 3 h, the 12:00 check, the 18:00 cut-off, midnight). One week gives 5 comparable weekdays for that; it gives no evidence for next week, so the app never forecasts other days.
+2. **Leave the day out.** A projection for Thursday uses the usual profile of the other weekdays, never Thursday itself (weekend days separately). In live use that profile would come from the previous 4 to 8 weeks; here the other days of the week stand in for them. Record this as a working assumption (WA-25) and say it in the demo.
+3. **Also run the strict check.** Score the projections a second way, using only days before the replay date (rolling origin, \[12\]). It has less history but uses no future data, so the report can quote both.
+4. **Beat two simple benchmarks.** A projection is shown only if it beats "usual for this hour" and "same as now". If it doesn't, the screen shows the usual level instead \[13\].
+5. **Ranges from the spread.** Low and high come from the 10th to 90th percentile of the other days, and the accuracy panel reports how often the actual landed inside (target: 8 in 10).
+6. **Lookup rates, not a model, for orders.** "Likely late" is the late share of similar orders on the other days (same forwarder, created before or after 12:00, packed or not by this hour), hidden when fewer than 20 orders are similar.
+
+**Working assumption.** WA-25: projections treat the other days of the week as the history a live twin would have from earlier weeks.
 
 **Change.**
 
-1. The first time a role opens the app, show 3 steps as small popovers pointing at the real elements, with Next and Skip on each:
-   1. Header clock: "This is Fri 21 Aug, 09:00 in DSV’s real week (17–24 Aug). Replay the week here."
-   2. Priorities list: "These need you. Each card says what is wrong and what to do."
-   3. Approve button: "Approve sends the task to the right team. Follow-ups shows when we confirm it’s done."
-2. Write the text per role (the inbound supervisor’s step 2 points at dock waits; the data owner’s at records to check).
-3. Add a ? button in the header that opens a help panel: "Show the tour again", what each status means (Fix 8), what Late means, the keyboard keys (moved from the header in Fix 6).
-4. Show a one-line banner on first visit only: "A replay of one real week of the client’s data. Nothing here changes DSV’s systems."
-5. Store "tour seen" per role in `whtwin.ui.v1`; Reset demo clears it.
+1. New `backend/app/forecast.py`: one function per projection, each returning value, low, high, the days used and a one-sentence method. Every current projection moves onto it: Dashboard lines for all 5 roles, Priorities goal bars, the "Coming up today" cards (OUT-03, IN-01, the manager's end-of-day on-time card) and the manager's "People needed today" tile.
+2. One way to show it: the word "Projected", the range ("about 1,927 (1,696–2,158)"), the method on hover. Dashboard and Priorities show the same number for the same measure, and outbound labels which measure each one is.
+3. When a target time passes, show the result, not a projection ("12:00 check: 99% packed, 36 orders short").
+4. **Time to limit:** where a measure is heading over a limit, say when ("crosses the 20-order forwarder limit around 16:00"), and link to the card that acts on it.
+5. **Outbound "Likely late" column** for open orders (point 6 above), with the reason in words. Priorities may use it as a tie-breaker only.
+6. **Trends: "How good are our projections?"** For each projection, what it said at 09:00, 12:00 and 15:00 against what happened: average error, share inside the range, and whether it beat both benchmarks, by both checks.
 
-**Files.** New `frontend/src/components/Tour.tsx` and `Help.tsx`, `App.tsx`, `styles.css`. Build the popovers in-house (no new package), positioned from each target element’s `getBoundingClientRect()`.
+**Wording.** "Projected", "usual", "similar orders were late". Never "will", "AI" or a cause, which keeps it inside the addendum's scope.
 
-**Success criteria.**
+**Files.** New `backend/app/forecast.py` and tests; `screens/common.py`, `dashboard.py`, `priorities.py`, `outbound.py`, `trends.py`; `views/Dashboard.tsx`, `Priorities.tsx`, `Outbound.tsx`, `Trends.tsx`; `components/charts.tsx` for the range band.
 
-- The tour has at most 3 steps per role, each under 25 words, and can be skipped in one click.
-- The tour never covers the element it points at, at 1440 × 900 and 1280 × 800.
-- The tour is keyboard accessible: Tab reaches Next and Skip, Esc closes it, and focus returns to the page.
-- It does not reappear after Skip or after the last step, until Reset demo or "Show the tour again".
-- In the re-test (run half the people with the tour), the tour group is not slower on Task 1 than the no-tour group. If they are, cut or shorten the tour.
+**Success criteria**
 
-## Fix 13: Trends becomes the weekly review
+- A test fails if any projection reads data from its own day.
+- Dashboard and Priorities show the same value for the same measure at the same hour, for all 5 roles.
+- Every projection on screen shows "Projected", a range and its method.
+- No projection of a time that has passed.
+- The accuracy panel lists every projection with its error, range coverage and benchmark result; at least the outbound cut-off projection beats both benchmarks, or the screen falls back to "usual".
+- A tester answers "How many orders will still be here at 18:00, and how sure is that?" in under 15 seconds.
 
-**Purpose (shown under the page title).** "Look back over the week, find what keeps going wrong and why, and decide what to change." Main users: operations manager and planner. Others can open it read-only.
+## Fix 15: Ask Dymos assistant panel
 
-**Problem.** Trends was a set of week-level charts with no answer, did not follow the replay clock, and gave no way to act or to see the orders behind a bar.
+A panel on the right answers questions about the twin from the twin's own data. It quotes numbers, links to the screen or records behind them and names the rule that applies, but it never invents a number, a cause or a recommendation of its own.
+
+**Why.** At 1440 px wide there is unused space on both sides of the content, and new users do not know which screen answers their question. The client asked for explainable, rule-based recommendations, so the assistant explains the twin rather than replacing its rules.
 
 **Change.**
 
-1. Four sections, each a question with a one-line answer at the top worked out from the data:
-   - "Are we shipping on time?" On time by planned day against the on-time target (Settings), by forwarder and by country, and the I7 forwarder × country matrix of orders overdue now. Example answer: "On time 2 of 4 weekdays; Thu 20 lowest at 61% (target 70%). 6 forwarders left 90%+ late, most late orders: FORWARDER 112 (575)."
-   - "Is inbound keeping up?" Dock waits against usual by delivery type, receipts per day, and the SEQ / HBS share of received lines against the MGR-03 limit (with the AS / SEQ / HBS mix).
-   - "Is the workload above what 20 people can handle?" Lines per day against the MGR-04 limit (1.25× the weekday average), with people needed on the What-if basis and an "Open What-if" link.
-   - "Can we trust the data?" Data-check counts per day.
-2. Insight cards: one per manager rule that fires in the filtered period (MGR-01 to MGR-04), plus OUT-04 / OUT-05 groups over their limit at the end of 2 or more days. Each card: the finding in one sentence with numbers, a small chart, the rule ID and limit, and one action (Create task, filled in; Change limit for the manager; Open What-if). Cards and answers state patterns, never causes (DSV addendum): no "bottleneck", "because" or "slowest stage".
-3. A filter bar that stays at the top: dates (17–24 Aug), weekdays only or whole week, flow (Milkrun / Normal / other), forwarder, country and the definition of late (I6: A–D). Every section, chart and card follows it; forwarder and country apply to the outbound parts only. Kept in `whtwin.ui.v1`.
-4. Follows the replay clock: days after the current time are not shown; today so far is marked "partial" and is not judged.
-5. Click any bar, forwarder or country row to list the orders or deliveries behind it (each opens its dialog); a matrix cell opens that lane on Outbound.
-6. Uses the shared bar chart (`SvgBars`, now clickable). The Fix 5d hover box comes when that branch is merged.
-7. Stage timing (I4) and projection accuracy stay, under "More" at the bottom.
+1. **Panel.** "Ask Dymos" opens from a button at the right of the header. At 1440 px and wider it sits in the right margin without moving the content; narrower, it slides over the page. It closes with Esc, remembers open or closed, and is hidden in Display mode.
+2. **It knows the context:** role, screen, replay time and filters. It starts with 3 to 4 suggested questions for that screen (Outbound: "Which forwarder should I call first?").
+3. **It answers from tools, not memory.** Read-only backend functions: the current screen's data, rules and limits, KPIs, projections from Fix 14, and order or ASN lookup. Each answer shows the numbers it used and links to them.
+4. **It cannot act on its own.** It can draft a task or point to a card; a person clicks to create or approve it. It cannot change limits or settings.
+5. **Rules for its answers.** Patterns, never causes; "the client", never the client's name; "I can't tell from this data" when the data is not there.
+6. **Limits.** At most 20 questions per session and a word limit per answer, so a demo cannot run up a large bill.
 
-**Files.** `backend/app/screens/trends.py`, `backend/app/main.py` and `dev_server.py` (two filter parameters), `backend/tests/test_engine.py`; `frontend/src/views/Trends.tsx`, `components/charts.tsx` (`SvgBars` `onPick`; bar labels readable in dark mode), `components/Dialogs.tsx` (New task can arrive filled in), `App.tsx`, `ctx.ts`, `api.ts`, `types.ts`, `styles.css`. `engine.py` is unchanged: the page reuses `fwd_late`, `on_time`, `work`, `WEEK` and the same fields as MGR-01..04.
+**Where the API key lives.** Both ways work; use the first for the showcase.
 
-**Success criteria.**
+| Option | How it works | Use for | Risk |
+| --- | --- | --- | --- |
+| Server key (recommended) | The key sits in the backend's environment on Render; the browser never sees it | The deployed demo and the showcase | Low; the team pays for every visitor's questions, so keep the limits on |
+| Your own key in Settings | Settings > Assistant: paste a key, kept in this browser until "Forget key"; shown masked; it goes to our backend with each question and is never stored or logged there | Local testing; a teammate trying it | Anyone using that browser, or its developer tools, can read the key. The provider warns against keys held in a browser for this reason \[14\] |
 
-- A manager can answer "Which forwarder should we review this week, and why?" in under 30 s (test with a person in Step 13).
-- Each of the four sections shows its one-line answer above the fold at 1440 × 900.
-- Every insight card names the rule, the limit, the evidence and one action.
-- Changing any filter updates every section and card it applies to.
-- No card or answer line claims a cause.
-- Text contrast of at least 4.5:1 in light and dark.
-- On time per day, forwarder late share, zone share and workload ratio equal the values the rules use (tests).
+If the backend has a key, the app uses it and hides the key field. Never put a key in the code, the repo or `.env` files that are committed.
 
-## Step 13: Re-test and compare
+**Before using it with real data.** The assistant sends the client's data to an outside AI provider. Check with Prof. Xu first, together with the data-privacy question already open under I19.
+
+**Files.** New `backend/app/assistant.py` (tools and the call to the provider), a route in both `main.py` and `dev_server.py`; new `components/Assistant.tsx`; Settings > Assistant in `views/Settings.tsx`.
+
+**Success criteria**
+
+- 10 test questions (2 per role) are answered with numbers that match the screens.
+- Asked "why is forwarder 013 late?", it describes the pattern and says it cannot tell the cause from this data.
+- A saved key is never shown again in full and "Forget key" removes it.
+- Without any key, the panel explains how to set one up instead of failing.
+- The main content does not move when the panel opens at 1440 px; the panel is hidden in Display mode.
+- No answer contains the client's name.
+
+## Fix 16: Several languages
+
+All text moves into one file per language, English and Simplified Chinese first, and each person picks a language in Settings > Display or on the log-in page.
+
+**Change.**
+
+1. `react-i18next`: `locales/en.json` and `locales/zh.json`, grouped by screen. No hard-coded text in the frontend; counts use plurals, never joined strings.
+2. Text the backend writes (card titles and reasons, goal bars, what-if sentence, task history) comes back as a message key plus values, translated by the frontend.
+3. Numbers, dates and times follow the language.
+4. Rule IDs, forwarder and country codes, order, ASN and carton numbers stay as they are.
+5. The assistant (Fix 15) answers in the chosen language.
+6. A teammate who reads Chinese checks `zh.json` before the showcase; until then Settings marks it "translation in review".
+
+**Success criteria**
+
+- Switching language updates every screen at once, for all 5 roles, with no reload.
+- A test finds every key used in code in both files, with no empty values.
+- No text is cut off or overlaps at 1440 × 900 in either language, including Display mode.
+- The client-name check also scans both language files.
+
+## Last step: Re-test and compare
 
 Run the Step 0 test again with 3–5 new people (not the same ones; they would remember the app), same setup and same four tasks. Add one question per screen from Fix 9, the 3-second test from Fix 5 and the What-if question from Fix 7: "What is this screen for?"
 
@@ -511,8 +592,6 @@ Run the Step 0 test again with 3–5 new people (not the same ones; they would r
 | "What is this screen for?" correct | n/a | / 9 | at least 7 of 9 |
 | Dashboard 3-second test (Fix 5) | n/a | / 5 | at least 4 of 5 |
 | What-if answer found in 15 s (Fix 7) | missed (P3) | / 5 | at least 4 of 5 |
-| What-if: how many extra people on Tuesday if volume grows 20%? (Fix 7) | n/a | / 5 | under 10 s |
-| Trends: "Which forwarder should we review this week, and why?" (Fix 13, managers) | n/a | / 5 | under 30 s |
 | Replay described as jumping or slow | yes (P2) |  | nobody |
 
 **Success criteria for the whole plan:** every target in the table is met. Any target that is missed points back to its fix; note it as a next step in the presentation rather than hiding it.
@@ -542,3 +621,21 @@ IEEE style. Web sources accessed 1 Dec 2026.
 &#91;10\] C. Titze, "What supply chain managers should know about control towers," Supply Chain Dive (Gartner opinion piece). \[Online\]. Available: <https://www.supplychaindive.com/news/gartner-what-supply-chain-managers-should-know-about-control-towers/574098/>
 
 &#91;11\] Warehousing Education and Research Council (WERC), "Top 12 distribution center metrics," from the 2025 DC Measures Report, Yale Materials Handling, 2025. \[Online\]. Available: <https://www.yale.com/globalassets/coms/yale/north-america/documents/white-papers/snack-drawer/YALE-1520_WERC-DC-Metrics-infographic.pdf>
+
+&#91;12\] I. Svetunkov, "Rolling origin," greybox package vignette, 2025, after L. J. Tashman, "Out-of-sample tests of forecasting accuracy: an analysis and review," *Int. J. Forecasting*, vol. 16, no. 4, 2000. \[Online\]. Available: https://cran.ms.unimelb.edu.au/web/packages/greybox/vignettes/ro.html
+
+&#91;13\] R. J. Hyndman, "Measuring forecast accuracy," in *Business Forecasting: Practical Problems and Solutions*, summarised by SAS, 2016. \[Online\]. Available: https://blogs.sas.com/content/forecasting/2016/03/18/rob-hyndman-measuring-forecast-accuracy
+
+&#91;14\] S. Willison, "Claude's API now supports CORS requests, enabling client-side applications," 23 Aug. 2024. \[Online\]. Available: https://simonwillison.net/2024/Aug/23/anthropic-dangerous-direct-browser-access
+
+&#91;15\] Chameleon, "What 550M data points say about your product tour," 2025. \[Online\]. Available: https://www.chameleon.io/blog/mastering-product-tours
+
+&#91;16\] Chameleon, "What we learned analyzing 15 million product tour interactions." \[Online\]. Available: https://www.chameleon.io/blog/product-tour-benchmarks-highlights
+
+&#91;17\] Nielsen Norman Group, "Onboarding tutorials." \[Online\]. Available: https://www.nngroup.com/articles/onboarding-tutorials/
+
+&#91;18\] Nielsen Norman Group, "Mobile tutorials." \[Online\]. Available: https://www.nngroup.com/articles/mobile-tutorials/
+
+&#91;19\] W3C, "Understanding SC 2.2.2: Pause, Stop, Hide," WCAG 2.2. \[Online\]. Available: https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide
+
+&#91;20\] web.dev, "Animation and motion," Learn Accessibility. \[Online\]. Available: https://web.dev/learn/accessibility/motion
