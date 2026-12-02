@@ -102,6 +102,23 @@ def mmin(m: int) -> Msg:
     return Msg("common.v", in_min(m), v={"m": int(m)})
 
 
+def cat(*parts):
+    """Parts of one sentence (messages or plain text) joined, each part still translated (UX fix 16b)."""
+    parts = [p for p in parts if p != ""]
+    if not parts:
+        return ""
+    if len(parts) == 1:
+        return parts[0]
+    rest = cat(*parts[1:])
+    return Msg("proj.join2", parts[0] + rest, a=parts[0], b=rest)
+
+
+def mwd(d: int) -> Msg:
+    """A weekday on its own ("Mon")."""
+    from .fmt import WD
+    return Msg("common.v", WD[d % 7], v={"wd": int(d)})
+
+
 # Names used at the call sites (D, F and W are taken by other things in some modules)
 Day, DayS, WeekD, When, Hm, Fix = D, DS, WD, W, HM, F
 

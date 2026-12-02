@@ -20,7 +20,10 @@ DEFAULT_TEAM: dict[str, list[str]] = {
 
 def names(keys: list[str]) -> str:
     n = [ASSIGN[k]["short"] for k in keys]
-    return n[0] if len(n) == 1 else ", ".join(n[:-1]) + " and " + n[-1]
+    if len(n) == 1:
+        return n[0]
+    from .i18n import Msg      # UX fix 16b: "A, B and C" as a message, so it is translated
+    return Msg("common.teamsAnd", ", ".join(n[:-1]) + " and " + n[-1], a=n[:-1], b=n[-1])
 
 
 def clean(rule: str, keys) -> list[str] | None:

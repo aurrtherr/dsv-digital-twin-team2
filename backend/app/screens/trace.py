@@ -36,7 +36,8 @@ def v_trace(ctx: Ctx, snap: Snap, p: dict) -> dict:
             st = "none" if v is None else "future" if v > t else ""
             return {"lab": lab, "st": st, "val": M("trace.b.notInData", "not in data") if v is None else mwhen(v), "sub": M("trace.b.afterReplay", "after the replay time") if v is not None and v > t else (sub or "")}
 
-        res = {"summary": f"{fmt(len(hits))} carton{'s' if len(hits) > 1 else ''} · {len(asn_set)} ASN · {len(ord_set)} order · first carton shown, {D.countries[f[10]]} via {D.fwds[f[9]]}",
+        res = {"summary": M("trace.b.summary", f"{fmt(len(hits))} carton{'s' if len(hits) > 1 else ''} · {len(asn_set)} ASN · {len(ord_set)} order · first carton shown, {D.countries[f[10]]} via {D.fwds[f[9]]}",
+                            count=len(hits), n=len(hits), asn=len(asn_set), ord=len(ord_set), c=D.countries[f[10]], fwd=D.fwds[f[9]]),
                "time": {"total": dur(total), "parts": [{"lab": x[0], "w": max(1, x[2] - x[1]), "dur": dur(x[2] - x[1])} for x in pts]} if pts else None,
                "steps": [step(M("dialogs.asn.docked", "Docked"), f[2], "ASN " + f[1] if f[1] else ""), step(M("dialogs.asn.received", "Received"), f[3], M("trace.b.gr", "goods receipt") if f[1] else M("trace.b.noInbound", "carton has no inbound match")),
                          step(M("trace.b.cycScan", "Cyclone scan"), f[4], "carton " + f[0]), step(M("activity.b.k.created", "Order created"), f[6], "order " + f[5]), step(M("dialogs.od.handed", "Handed over"), f[7], D.fwds[f[9]])],
