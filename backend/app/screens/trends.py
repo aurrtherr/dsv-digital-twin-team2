@@ -372,7 +372,8 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
 def proj_quality() -> dict:
     """UX fix 14d: how good are our projections? Every projection the screens make, made at 09:00, 12:00 and 15:00 on
     every day, against what happened: leave-one-day-out (the app's method) and rolling origin (earlier days only)."""
-    from ..forecast import MEASURES, backtest, quality
+    from ..forecast import MEASURES, backtest, choose, quality
+    NAME = {"proj": "Projection", "usual": "Usual for this hour", "now": "Same as now"}
     loo, roll = backtest(False), backtest(True)
     f = lambda k, v: "–" if v is None else (f"{to_fixed(v, 1)} pts" if MEASURES[k][3] == "%" else fmt(js_round(v)))
     at = lambda m: "midnight" if m == 1440 else f"{m // 60:02d}:00"
@@ -384,18 +385,17 @@ def proj_quality() -> dict:
                            "beatsUsual": r["beatsUsual"], "beatsNow": r["beatsNow"], "both": r["beatsUsual"] and r["beatsNow"]}
                           if r["n"] else {"n": 0})
         rows.append({"key": a["key"], "where": a["where"], "from": at(a["origin"]), "to": at(a["target"]),
-                     "loo": cell(a), "roll": cell(b), "shown": "Projection" if q and q["ok"] else "Usual level"})
-    shown = {k: ("Projection" if (q := quality(k)) and q["ok"] else "Usual level") for k in MEASURES}
-    fall = [MEASURES[k][0] for k, v in shown.items() if v != "Projection"]
+                     "loo": cell(a), "roll": cell(b), "shown": NAME[choose(a["key"], a["origin"], a["target"])["method"]]})
+    fall = [f"{r['where']}, from {r['from']}: {r['shown'].lower()}" for r in rows if r["shown"] != "Projection"]
     loo_n = [r["loo"] for r in rows if r["loo"]["n"]]
     cover = sum(float(c["inside"].rstrip("%")) * c["n"] for c in loo_n) / max(1, sum(c["n"] for c in loo_n))
     return {"rows": rows,
-            "answer": (f"{sum(1 for v in shown.values() if v == 'Projection')} of {len(shown)} measures beat both benchmarks and are "
-                       f"shown as projections; the actual landed inside the range {to_fixed(cover, 0)}% of the time (target 80%)."
-                       + (f" Shown as the usual level instead: {', '.join(fall)}." if fall else "")),
+            "answer": (f"Each screen uses the method that was most accurate for that measure and hour; the actual landed inside the "
+                       f"range {to_fixed(cover, 0)}% of the time (target 80%)."
+                       + (f" Not our scaled projection: {'; '.join(fall)}." if fall else "")),
             "note": "Error = average distance between what was shown at that hour and what happened. Benchmarks: “usual for this hour” "
-                    "(the other days’ value at the target time) and “same as now”. A projection is shown only if it beats both, "
-                    "over all three hours; otherwise the screens show the usual level and say why. Leave-one-day-out treats the other "
+                    "(the other days’ value at the target time) and “same as now”. For each measure and hour the screens use whichever "
+                    "of the three was most accurate (within 10% counts as a tie, and a tie keeps our projection), and say which in words. Leave-one-day-out treats the other "
                     "days of the week as the history a live twin would have from earlier weeks (WA-25); rolling origin uses only "
                     "earlier days, so it has less history but no future data."}
 
