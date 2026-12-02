@@ -204,7 +204,7 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
         # a partial day shows no bar: only the orders already handed over are known, which would read as near 100%
         rows_a.append({"label": dn(d), "sub": ("partial" if partial else f"{fmt(n)} orders"), "vals": [0 if partial else (v or 0)],
                        "faint": partial or small, "colors": ["var(--ok)" if (v or 0) >= tgt else "var(--late)"],
-                       "valLabels": ["so far" if partial else f"{to_fixed(v, 0)}%" if v is not None else "–"], "pick": f"dl|{d}",
+                       "valLabels": ["so far" if partial else f"{to_fixed(v, 1)}%" if v is not None else "–"], "pick": f"dl|{d}",
                        **({"cmp": [None]} if partial else {}),   # a partial day is not compared with the target
                        "tips": [(f"{to_fixed(v, 1)}% on time, " if v is not None else "") + f"{fmt(lt)} late of {fmt(n)} orders"
                                 + (f" · {fmt(unk)} not known yet (partial)" if partial else "") + (" · under 100 orders" if small else "")]})
@@ -216,7 +216,7 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
     if done_days:
         lo = min(done_days, key=lambda x: x[1])
         ans_a = (f"On time {len(met)} of {len(done_days)} weekday{'s' if len(done_days) != 1 else ''}; {day_n(lo[0])} "
-                 f"{'lowest at ' if len(done_days) > 1 else 'at '}{to_fixed(lo[1], 0)}% (target {js_num(tgt)}%)")
+                 f"{'lowest at ' if len(done_days) > 1 else 'at '}{to_fixed(lo[1], 1)}% (target {js_num(tgt)}%)")
     else:
         ans_a = "No complete day in this range yet"
     if flag:
