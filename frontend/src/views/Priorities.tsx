@@ -10,20 +10,20 @@ const tp = (k: string, o?: Record<string, unknown>) => i18n.t(`priorities.${k}`,
 
 // Home · Priorities (UX fix 2): the role's goal, then what to act on, ranked by orders or deliveries affected.
 
-function Goal({ g }: { g: GoalBar }) {
+export function Goal({ g, compact }: { g: GoalBar; compact?: boolean }) {   // also used by Work (UX fix 17); compact: the note is a tooltip
   return (
-    <section className="panel goal" aria-label={tp('goal')}>
+    <section className="panel goal" aria-label={tp('goal')} title={compact ? g.note : undefined}>
       <div className="goal-head">
         <h2>{g.lab}</h2>
         <Status s={g.st}>{g.statusText}</Status>
       </div>
       <BulletGraph g={g} />
-      <p className="muted small goal-note">{g.note}</p>
+      {!compact && <p className="muted small goal-note">{g.note}</p>}
     </section>
   );
 }
 
-function Packing({ p, open }: { p: any; open: boolean }) {
+export function Packing({ p, open }: { p: any; open: boolean }) {
   const { set } = useApp();
   const body = (
     <>

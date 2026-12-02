@@ -13,18 +13,18 @@ from .dataset import T0, T1, get_dataset
 from .engine import ASSIGN, ROLES, Ctx, all_cards, rules, same_before, snapshot, task_status, todo
 from .fmt import day_label, day_of, fmt, hhmm, when
 from .state import CFG_CHOICES, CFG_DEF, CFG_META, get_store, new_id
-from .screens import (TL_NEXT, TL_PAST, VIEWS, asn_detail, lookup, order_detail, timeline, tl_window, whatif)
+from .screens import (TL_NEXT, TL_PAST, VIEWS, asn_detail, lookup, order_detail, timeline, tl_window, whatif, work_badge)
 
 NAV_GROUPS = [
-    ["home", "Home", ["dashboard", "priorities", "tasks"]],   # UX fix 5: Dashboard replaces the Operations overview tiles (shift stays reachable by link only)
+    ["home", "Home", ["dashboard", "work"]],   # UX fix 17: Priorities and Tasks are one Work page (their routes open it)   # UX fix 5: Dashboard replaces the Operations overview tiles (shift stays reachable by link only)
     ["floor", "Floor", ["outbound", "inbound", "trace", "activity"]],
     ["analyse", "Analyse", ["trends", "whatif"]],
     ["setup", "Data & rules", ["checks", "rules", "settings"]],
 ]
-VIEW_NAMES = [["dashboard", "Dashboard"], ["priorities", "Priorities"], ["outbound", "Outbound"], ["inbound", "Inbound"],
+VIEW_NAMES = [["dashboard", "Dashboard"], ["work", "Work"], ["outbound", "Outbound"], ["inbound", "Inbound"],
               ["trace", "Milkrun trace"], ["trends", "Trends"], ["whatif", "What-if"], ["checks", "Data checks"], ["rules", "Rules"],
-              ["settings", "Settings"], ["tasks", "Tasks"], ["activity", "Recent activity"]]
-PROJ_VIEWS = ["priorities", "shift", "atrisk", "outbound", "inbound", "trends"]
+              ["settings", "Settings"], ["activity", "Recent activity"]]
+PROJ_VIEWS = ["priorities", "work", "shift", "atrisk", "outbound", "inbound", "trends"]
 
 
 class ActionError(ValueError):
@@ -73,7 +73,7 @@ def frame(t: int, at: int | None, role: str, view: str, params: dict) -> dict:
     store = ctx.store
     my_open = sum(1 for x in store.tasks if x["created"] <= ctx.t and todo(ctx, x, ctx.role, ctx.t))
     w0, w1 = tl_window(ctx, params.get("tlPast"), params.get("tlNext"))
-    return {"t": ctx.t, "at": ctx.at, "mode": ctx.mode, "role": ctx.role, "view": view, "myOpen": my_open, "cfg": store.cfg,
+    return {"t": ctx.t, "at": ctx.at, "mode": ctx.mode, "role": ctx.role, "view": view, "myOpen": my_open, "workBadge": work_badge(ctx, snap), "cfg": store.cfg,
             "version": store.version, "timeline": timeline(ctx, params.get("tlPast"), params.get("tlNext")),
             "noPlan": fmt(len(snap.noPlan)), "data": VIEWS[view](ctx, snap, params)}
 
@@ -147,7 +147,9 @@ def approve(t: int, role: str, key: str, assign: list[str], due: int | None, not
         ctx.store.tasks.append(x)
         ctx.store.save()
     to = " and ".join(ASSIGN[a]["short"] for a in assign)
-    return {"toast": M("svc.t.addedEarly" if early else "svc.t.added", f"Added to Tasks · {c['rule']} {'early action' if early else ''} sent to {to}".replace('  ', ' '),
+    if c["check"] == "label":   # labelling is done in the twin at once, so the card lands in Done (UX fix 17)
+        return {"toast": M("svc.t.labelled", f"Moved to Done · {c['rule']} records labelled", rule=c["rule"]), "undo": {"type": "task", "id": x["id"]}}
+    return {"toast": M("svc.t.addedEarly" if early else "svc.t.added", f"Moved to In progress · {c['rule']} {'early action' if early else ''} sent to {to}".replace('  ', ' '),
                        rule=c["rule"], to=[ASSIGN[a]["short"] for a in assign]),
             "undo": {"type": "task", "id": x["id"]}}
 

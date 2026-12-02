@@ -45,7 +45,7 @@ def test_approve_then_card_is_covered(store, monkeypatch):
     monkeypatch.setattr(svc, "get_store", lambda: store)
     c = next(c for c in all_cards(Ctx(store=store, t=FRI_0900), snapshot(FRI_0900)) if c["rule"] == "OUT-01")
     r = svc.approve(FRI_0900, "out", c["key"], ["out"], None)
-    assert r["toast"].startswith("Added to Tasks · OUT-01")
+    assert r["toast"].startswith("Moved to In progress · OUT-01")   # UX fix 17
     after = all_cards(Ctx(store=store, t=FRI_0900), snapshot(FRI_0900))
     assert not any(x["key"] == c["key"] for x in after)
     svc.undo(r["undo"])
@@ -58,7 +58,7 @@ def test_approve_sends_to_card_team(store, monkeypatch):
     c = next(c for c in all_cards(Ctx(store=store, t=FRI_0900), snapshot(FRI_0900)) if c["rule"] == "OUT-01")
     assert c["assign"] == ["transport"] and c["doer"].startswith("Transport desk")
     r = svc.approve(FRI_0900, "out", c["key"], c["assign"], None)
-    assert r["toast"] == "Added to Tasks · OUT-01 sent to Transport desk"
+    assert r["toast"] == "Moved to In progress · OUT-01 sent to Transport desk"
     x = store.tasks[0]
     assert x["assign"] == ["transport"]
     with pytest.raises(svc.ActionError):
@@ -263,7 +263,7 @@ def test_dashboard_per_role(store, monkeypatch):
     """UX fix 5: every role gets 4 KPI tiles with a target or usual level, a main chart with actual, usual (or target)
     and projection, ranked stuck bars coloured only over the limit, a pipeline, and the top 3 from Priorities."""
     monkeypatch.setattr(svc, "get_store", lambda: store)
-    assert svc.meta()["navGroups"][0][2] == ["dashboard", "priorities", "tasks"]
+    assert svc.meta()["navGroups"][0][2] == ["dashboard", "work"]   # UX fix 17: Priorities and Tasks are one Work page
     assert "shift" not in [v[0] for v in svc.meta()["views"]]
     for T in (FRI_0900, 17 * 1440 + 180):
         for role in ["in", "out", "plan", "mgr", "dq"]:

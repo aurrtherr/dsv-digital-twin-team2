@@ -35,7 +35,7 @@ TIMEOUT_S = 30.0                 # the whole answer, all tool rounds included
 MAX_ROUNDS = 5
 QUESTIONS_PER_SESSION = 20
 RESULT_MAX = 12000               # characters per tool result sent to the model
-SCREENS = ("dashboard", "priorities", "shift", "atrisk", "tasks", "outbound", "inbound", "trace", "activity", "trends", "whatif", "checks", "rules")
+SCREENS = ("dashboard", "work", "priorities", "shift", "atrisk", "tasks", "outbound", "inbound", "trace", "activity", "trends", "whatif", "checks", "rules")
 # Models that accept the server-side refusal fallback ("default" form): a declined answer is retried on a suitable model
 FALLBACK_MODELS = ("claude-sonnet-5-5", "claude-opus-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1")
 
@@ -49,7 +49,7 @@ Rules:
 - Answer only from tool results. Never use outside knowledge about warehouses, companies or the data.
 - Give the numbers you use, each with the screen it comes from (for example "313 overdue orders, Outbound").
 - Describe patterns, never causes. Do not write "because", "due to" or "the cause is". If the question asks why, describe what the data shows and include this sentence: "I can't tell the cause from this data."
-- Recommendations come only from the rule cards (Priorities or the screen's cards). Point to the card by its rule ID; never invent a recommendation.
+- Recommendations come only from the rule cards (Work, "To decide", or the screen's cards). Point to the card by its rule ID; never invent a recommendation.
 - Call the company that owns the data "the client". Never name it.
 - If the tools cannot answer, say plainly: "I can't tell from this data."
 - Projections are "projected" and "usual", never "will". Say how sure a projection is when the tool gives a range.
@@ -237,6 +237,7 @@ SUGGEST: dict[str, list[str]] = {
     "dashboard:plan": ["How many orders planned today are still open?", "What is projected to be open at the 18:00 cut-off?", "Which lane has the most late orders?"],
     "dashboard:mgr": ["How is on-time this week against the target?", "Which rule cards are open now?", "What is projected for orders past their planned day at 18:00?"],
     "dashboard:dq": ["How many data issues are open?", "Which check has the most issues?", "Is the number of data issues projected to change by 18:00?"],
+    "work": ["Which card should I act on first?", "Which of my tasks are overdue?", "What does the top card ask me to do?"],   # UX fix 17
     "priorities": ["Which card should I act on first?", "Why is forwarder 013 late?", "What does the top card ask me to do?"],
     "tasks": ["Which of my tasks are overdue?", "Who has the most open tasks?", "Draft a task for the top card."],
     "outbound": ["Which forwarder should I call first?", "How many orders are not packed?", "Why is forwarder 013 late?"],

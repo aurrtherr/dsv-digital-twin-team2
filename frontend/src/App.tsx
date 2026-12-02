@@ -29,13 +29,16 @@ import Rules from './views/Rules';
 import AtRisk from './views/AtRisk';
 import Settings from './views/Settings';
 import Tasks from './views/Tasks';
+import Work from './views/Work';
 import Activity from './views/Activity';
 
 const SCREENS: Record<string, () => ReactElement> = {
   dashboard: () => <Dashboard />, priorities: Priorities,
   shift: Shift, outbound: Outbound, inbound: Inbound, trace: Trace, trends: Trends, whatif: WhatIf,
-  checks: Checks, rules: Rules, atrisk: AtRisk, settings: Settings, tasks: Tasks, activity: Activity,
+  checks: Checks, rules: Rules, atrisk: AtRisk, settings: Settings, tasks: Tasks, activity: Activity, work: Work,
 };
+// UX fix 17: Priorities and Tasks are one Work page; their old links open Work on the matching tab
+const WORK_TAB: Record<string, string> = { priorities: 'decide', tasks: 'progress' };
 
 // UI preferences stay in this browser. Tasks, decisions and limits live on the backend.
 const KEY = 'whtwin.ui.v1';
@@ -44,7 +47,13 @@ const DEFAULT_UI: UiState = {
   navOpen: {}, othersOpen: false, obBy: 'lane', obSel: null, obCap: 15, arSel: null, traceQ: '0000031762', trWk: true, wi: 0, acH: 3,
 };
 // What-if opens at 0% unless this browser's user picked a value (UX fix 7): an older saved wi of 20 was only the default
-const loadUi = (): UiState => { try { const u = { ...DEFAULT_UI, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; return u.wiPicked ? u : { ...u, wi: 0 }; } catch { return DEFAULT_UI; } };
+const loadUi = (): UiState => {
+  try {
+    const u = { ...DEFAULT_UI, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+    if (WORK_TAB[u.view]) u.view = 'work';   // a saved Priorities or Tasks page opens Work
+    return u.wiPicked ? u : { ...u, wi: 0 };
+  } catch { return DEFAULT_UI; }
+};
 // Prototype log-in: the role chosen on this browser (no sign-in; see components/Login.tsx).
 const USER_KEY = 'whtwin.user.v1';
 const LAST_KEY = 'whtwin.lastRole.v1';   // shown as "Last used" on the role page
@@ -288,9 +297,10 @@ export default function App() {
     const canAct = frame.mode === 'now';
     return {
       meta, frame: fr, ui, set, canAct,
-      go: (view: string) => {
+      go: (to: string) => {
+        const tab = WORK_TAB[to], view = tab ? 'work' : to;
         const grp = meta.navGroups.find(g => g[2].includes(view));
-        set({ view, navOpen: grp ? { ...ui.navOpen, [grp[0]]: true } : ui.navOpen });
+        set({ view, navOpen: grp ? { ...ui.navOpen, [grp[0]]: true } : ui.navOpen, ...(tab ? { workTab: { ...(ui.workTab || {}), [ui.role]: tab } } : {}) });
         window.scrollTo({ top: 0 });
       },
       jump: (t: number) => { set({ t, at: null }); window.scrollTo({ top: 0 }); },
@@ -342,7 +352,7 @@ export default function App() {
   const View = SCREENS[frame.view] || Shift;
   const navItem = ([k, n]: [string, string]) => (
     <button type="button" onClick={() => app.go(k)} aria-current={ui.view === k ? 'page' : undefined}>
-      {t(`nav.views.${k}`, { defaultValue: n })}{k === 'tasks' && frame.myOpen > 0 && <span className="badge" aria-label={t('nav.open', { n: fmt(frame.myOpen) })}>{fmt(frame.myOpen)}</span>}
+      {t(`nav.views.${k}`, { defaultValue: n })}{k === 'work' && (frame.workBadge ?? 0) > 0 && <span className="badge" aria-label={t('nav.workBadge', { n: fmt(frame.workBadge ?? 0) })}>{fmt(frame.workBadge ?? 0)}</span>}
     </button>
   );
 
@@ -420,7 +430,7 @@ export default function App() {
             return (
               <Fragment key={g}>
                 <button type="button" className="ngrp" aria-expanded={open} aria-controls={`ng-${g}`} onClick={() => set({ navOpen: { ...ui.navOpen, [g]: !open } })}>
-                  <span>{t(`nav.groups.${g}`, { defaultValue: lab })}{keys.includes('tasks') && frame.myOpen > 0 && !open && <span className="gcount"> · {t('nav.toDo', { n: fmt(frame.myOpen) })}</span>}</span><span className="chev" aria-hidden="true"><Icon n="chevron-down" size={16} /></span>
+                  <span>{t(`nav.groups.${g}`, { defaultValue: lab })}{keys.includes('work') && (frame.workBadge ?? 0) > 0 && !open && <span className="gcount"> · {t('nav.toDo', { n: fmt(frame.workBadge ?? 0) })}</span>}</span><span className="chev" aria-hidden="true"><Icon n="chevron-down" size={16} /></span>
                 </button>
                 <ul className="nlist" id={`ng-${g}`} hidden={!open}>{keys.map(k => <li key={k}>{navItem(meta.views.find(v => v[0] === k)!)}</li>)}</ul>
               </Fragment>
