@@ -664,3 +664,18 @@ def test_honest_ranges():
         assert abs((f["high"] - f["value"]) - hw) < 1e-6 or f["high"] == 100 or f["low"] == 0
         assert f["coverage"] == coverage(k, 540, 1080, (20,))
         assert f["lowConf"] == (f["coverage"] < LOW_CONF) and (("low confidence" in __import__("app.forecast", fromlist=["text"]).text(f)) == f["lowConf"])
+
+
+# ---------------------------------------------------------------- UX fix 14g: backlog model for "past planned day"
+def test_past_backlog_model():
+    """Overdue now × (1 − usual clearance) + at midnight today's open orders weighted by their likely-late rate; before
+    midnight nothing joins. It beats the scaling it replaced at every hour (leave-one-day-out)."""
+    from app.forecast import _forecast, backtest
+    f_mid = _forecast("past", FRI_0900, 21 * 1440, False)
+    f_six = _forecast("past", FRI_0900, 20 * 1440 + 18 * 60, False)
+    assert f_mid["method"].startswith("Backlog") and "join at midnight" in f_mid["method"]
+    assert "join at midnight" not in f_six["method"] and f_six["value"] <= f_six["now"]
+    old = {9 * 60: 529, 12 * 60: 460, 15 * 60: 448}              # LOO error of the scaling (UX fix 14d table)
+    for r in backtest(False):
+        if r["key"] == "past":
+            assert r["mae"] < old[r["origin"]]
