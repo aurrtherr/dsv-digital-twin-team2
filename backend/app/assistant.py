@@ -5,8 +5,9 @@ order or ASN lookup), quotes the numbers with the screen they come from, describ
 rule cards instead of inventing recommendations, and calls the client "the client". It cannot approve cards or change
 settings; it may draft a task that the person clicks to create.
 
-Key: ANTHROPIC_API_KEY from the environment, or a key the browser sends for one request (X-User-Key). A key is used for
-that call only: never stored, logged or returned.
+Providers: Claude (Anthropic) or Gemini (Google), chosen in Settings > Assistant with the model. Key: ANTHROPIC_API_KEY or
+GEMINI_API_KEY from the environment, or a key the browser sends for one request (X-User-Key). A key is used for that call
+only: never stored, logged or returned.
 """
 from __future__ import annotations
 
@@ -20,6 +21,13 @@ from typing import Any
 from . import service as svc
 from .fmt import hhmm, when
 
+# Providers and the models offered for each (Settings > Assistant). Gemini: Flash-Lite only (team decision, 2 Dec).
+PROVIDERS: dict[str, dict] = {
+    "anthropic": {"name": "Claude (Anthropic)", "env": "ANTHROPIC_API_KEY",
+                  "models": [["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"]]},
+    "gemini": {"name": "Gemini (Google)", "env": "GEMINI_API_KEY", "models": [["gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite"]]},
+}
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 MODEL = os.environ.get("ASSISTANT_MODEL", "claude-sonnet-5-5")
 MAX_TOKENS = 600                 # per answer
 TIMEOUT_S = 30.0                 # the whole answer, all tool rounds included
@@ -39,14 +47,15 @@ You explain what the twin shows; you do not run the warehouse.
 Rules:
 - Answer only from tool results. Never use outside knowledge about warehouses, companies or the data.
 - Give the numbers you use, each with the screen it comes from (for example "313 overdue orders, Outbound").
-- Describe patterns, never causes. Do not write "because", "due to" or "the cause is". If asked why, say what the data shows and that the cause cannot be told from this data.
+- Describe patterns, never causes. Do not write "because", "due to" or "the cause is". If the question asks why, describe what the data shows and include this sentence: "I can't tell the cause from this data."
 - Recommendations come only from the rule cards (Priorities or the screen's cards). Point to the card by its rule ID; never invent a recommendation.
 - Call the company that owns the data "the client". Never name it.
 - If the tools cannot answer, say plainly: "I can't tell from this data."
 - Projections are "projected" and "usual", never "will". Say how sure a projection is when the tool gives a range.
 - Keep answers short: at most 120 words.
 - You cannot approve cards, change settings or create tasks. You may draft one task for the person to create.
-- Always finish by calling the `answer` tool with your final text, the numbers you used and where they come from."""
+- Always finish by calling the `answer` tool with your final text, the numbers you used and where they come from.
+- In `numbers`, set `record` only when the number is about one order or ASN you looked up; for totals and groups leave it empty."""
 
 TOOLS = [
     {"name": "get_screen", "description": "The data one screen shows to this role at the current replay time and filters: tiles, "
@@ -75,7 +84,7 @@ TOOLS = [
          "numbers": {"type": "array", "description": "Every number the answer uses.", "items": {"type": "object", "properties": {
              "value": {"type": "string"}, "what": {"type": "string"},
              "screen": {"type": "string", "enum": list(SCREENS) + ["settings"]},
-             "record": {"type": "string", "description": "Order key or ASN, if the number is about one record; else empty."}},
+             "record": {"type": "string", "description": "Order key or ASN only when the number is about that one record (from lookup); empty for totals and groups."}},
              "required": ["value", "what", "screen", "record"], "additionalProperties": False}},
          "task": {"type": "object", "description": "Optional draft task for the person to create; empty title for none.",
                   "properties": {"title": {"type": "string"}, "note": {"type": "string"}},
@@ -178,8 +187,29 @@ def run_tool(ctx: dict, name: str, args: dict) -> dict:
 
 
 # ---------------------------------------------------------------- the call to the provider
-def has_server_key() -> bool:
-    return bool(os.environ.get("ANTHROPIC_API_KEY", "").strip())
+def _server_key(provider: str) -> str:
+    return os.environ.get(PROVIDERS[provider]["env"], "").strip()
+
+
+def default_provider() -> str:
+    """ASSISTANT_PROVIDER if set, else the first provider the server has a key for, else Claude."""
+    p = os.environ.get("ASSISTANT_PROVIDER", "").strip().lower()
+    if p in PROVIDERS:
+        return p
+    return next((k for k in PROVIDERS if _server_key(k)), "anthropic")
+
+
+def _model_for(provider: str, model: str | None) -> str:
+    ids = [m[0] for m in PROVIDERS[provider]["models"]]
+    if model in ids:
+        return model
+    if provider == "anthropic" and MODEL in ids:
+        return MODEL
+    return ids[0]
+
+
+def has_server_key(provider: str | None = None) -> bool:
+    return bool(_server_key(provider or default_provider()))
 
 
 # Suggested questions per screen (UX fix 15b); the Dashboard and Priorities also differ per role
@@ -208,7 +238,10 @@ def suggestions(view: str, role: str) -> list[str]:
 
 
 def status(view: str = "dashboard", role: str = "out") -> dict:
-    return {"serverKey": has_server_key(), "model": MODEL, "perSession": QUESTIONS_PER_SESSION, "suggest": suggestions(view, role)}
+    prov = default_provider()
+    return {"serverKey": has_server_key(prov), "provider": prov, "model": _model_for(prov, None), "perSession": QUESTIONS_PER_SESSION,
+            "providers": [{"id": k, "name": v["name"], "models": v["models"], "serverKey": bool(_server_key(k))} for k, v in PROVIDERS.items()],
+            "suggest": suggestions(view, role)}
 
 
 def _client(key: str):
@@ -217,16 +250,21 @@ def _client(key: str):
 
 
 def _not_set_up() -> dict:
-    return {"ok": False, "setup": True, "answer": "Ask Dymos is not set up yet: no API key. The team can set ANTHROPIC_API_KEY on the "
-            "server, or you can paste your own key in Settings > Assistant (kept in this browser only).", "numbers": [], "task": None}
+    return {"ok": False, "setup": True, "answer": "Ask Dymos is not set up yet: no API key. The team can set ANTHROPIC_API_KEY or "
+            "GEMINI_API_KEY on the server, or you can choose a provider and paste your own key in Settings > Assistant (kept in this "
+            "browser only).", "numbers": [], "task": None}
 
 
 def ask(body: dict, user_key: str | None = None) -> dict:
-    """One question. body: question, role, view, t, at, params (filters), session. Never returns or logs a key."""
+    """One question. body: question, role, view, t, at, params (filters), session, provider, model. Never returns or logs a key."""
     q = str(body.get("question") or "").strip()[:500]
     if not q:
         raise svc.ActionError("Ask a question first.")
-    key = (user_key or "").strip() or os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    prov = str(body.get("provider") or default_provider())
+    if prov not in PROVIDERS:
+        raise svc.ActionError("Unknown AI provider.")
+    model = _model_for(prov, body.get("model"))
+    key = (user_key or "").strip() or _server_key(prov)
     if not key:
         return _not_set_up()
     sess = str(body.get("session") or "anon")[:64]
@@ -240,7 +278,7 @@ def ask(body: dict, user_key: str | None = None) -> dict:
            "params": body.get("params") or {}, "view": body.get("view") or "dashboard"}
     ctx["t"] = svc._clamp_t(ctx["t"])
     try:
-        out = _loop(key, ctx, q)
+        out = _loop_gemini(key, ctx, q, model) if prov == "gemini" else _loop(key, ctx, q, model)
     except Exception as e:  # noqa: BLE001 - never pass provider errors (or anything holding the key) to the page
         out = {"ok": False, "answer": _error_text(e), "numbers": [], "task": None}
     out["left"] = QUESTIONS_PER_SESSION - used - 1
@@ -252,8 +290,26 @@ def ask(body: dict, user_key: str | None = None) -> dict:
     return out
 
 
+class GeminiError(Exception):
+    """A Gemini HTTP error: status code only (the body is never shown, so nothing in it can reach the page)."""
+    def __init__(self, status: int, reason: str = ""):
+        super().__init__(f"Gemini error {status}")
+        self.status, self.reason = status, reason
+
+
 def _error_text(e: Exception) -> str:
     import anthropic
+    import httpx
+    if isinstance(e, GeminiError):
+        if e.status in (401, 403) or e.reason in ("API_KEY_INVALID", "PERMISSION_DENIED"):
+            return "The AI provider rejected the API key. Check the key in Settings > Assistant or on the server."
+        if e.status == 429:
+            return "The AI provider is busy (rate limit). Try again in a minute."
+        return f"The AI provider returned an error ({e.status}). Try again later."
+    if isinstance(e, httpx.TimeoutException):
+        return "The answer took longer than 30 seconds, so it was stopped. Try a shorter question."
+    if isinstance(e, httpx.TransportError):
+        return "Could not reach the AI provider. Check the connection and try again."
     if isinstance(e, anthropic.AuthenticationError):
         return "The AI provider rejected the API key. Check the key in Settings > Assistant or on the server."
     if isinstance(e, (anthropic.APITimeoutError, TimeoutError)):
@@ -267,33 +323,55 @@ def _error_text(e: Exception) -> str:
     return "Something went wrong while answering. Try again."
 
 
-def _loop(key: str, ctx: dict, q: str) -> dict:
-    client = _client(key)
+def _intro(ctx: dict, q: str) -> str:
     t_show = ctx.get("at") or ctx["t"]
-    intro = (f"Context: role {ctx['role']}, screen {ctx['view']}, replay time {when(t_show)}"
-             + (f", filters {json.dumps(ctx['params'], ensure_ascii=False)}" if ctx["params"] else "") + f".\n\nQuestion: {q}")
-    messages: list = [{"role": "user", "content": intro}]
+    return (f"Context: role {ctx['role']}, screen {ctx['view']}, replay time {when(t_show)}"
+            + (f", filters {json.dumps(ctx['params'], ensure_ascii=False)}" if ctx["params"] else "") + f".\n\nQuestion: {q}")
+
+
+def _final(a: dict, consulted: list) -> dict:
+    task = a.get("task") or {}
+    nums = [n for n in (a.get("numbers") or []) if isinstance(n, dict) and n.get("value")]
+    for n in nums:
+        n.setdefault("record", ""); n.setdefault("what", ""); n.setdefault("screen", "dashboard")
+    return {"ok": True, "answer": str(a.get("text", "")), "numbers": nums, "task": task if task.get("title") else None, "consulted": consulted}
+
+
+def _call_tool(ctx: dict, name: str, args: dict, consulted: list) -> tuple[dict, str]:
+    res = run_tool(ctx, name, args)
+    consulted.append({"tool": name, **({"screen": args.get("screen")} if name == "get_screen" else {}),
+                      **({"record": args.get("number")} if name == "lookup" else {})})
+    body = json.dumps(res, ensure_ascii=False)
+    if len(body) > RESULT_MAX:   # never send cut-off JSON
+        res = {"error": "This result is too long; ask about one screen or record."}
+        body = json.dumps(res)
+    return res, body
+
+
+REFUSED = {"ok": False, "answer": "I can't answer that one. Try asking about a screen, a rule or a number in the twin.", "numbers": [], "task": None}
+OUT_OF_TIME = "I can't tell from this data within the time allowed."
+
+
+def _loop(key: str, ctx: dict, q: str, model: str = MODEL) -> dict:
+    client = _client(key)
+    messages: list = [{"role": "user", "content": _intro(ctx, q)}]
     deadline = time.monotonic() + TIMEOUT_S
     consulted: list[dict] = []
     extra: dict[str, Any] = {}
-    if MODEL in FALLBACK_MODELS:
+    if model in FALLBACK_MODELS:
         extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
     for _ in range(MAX_ROUNDS):
         left = deadline - time.monotonic()
         if left <= 1:
             raise TimeoutError
-        r = client.beta.messages.create(model=MODEL, max_tokens=MAX_TOKENS, system=SYSTEM, tools=TOOLS, messages=messages,
+        r = client.beta.messages.create(model=model, max_tokens=MAX_TOKENS, system=SYSTEM, tools=TOOLS, messages=messages,
                                         output_config={"effort": "low"}, timeout=left, **extra)
         if r.stop_reason == "refusal":
-            return {"ok": False, "answer": "I can't answer that one. Try asking about a screen, a rule or a number in the twin.",
-                    "numbers": [], "task": None}
+            return dict(REFUSED)
         calls = [b for b in r.content if getattr(b, "type", "") == "tool_use"]
         fin = next((b for b in calls if b.name == "answer"), None)
         if fin is not None:
-            a = fin.input if isinstance(fin.input, dict) else json.loads(fin.input)
-            task = a.get("task") or {}
-            return {"ok": True, "answer": a.get("text", ""), "numbers": [n for n in a.get("numbers", []) if n.get("value")],
-                    "task": task if task.get("title") else None, "consulted": consulted}
+            return _final(fin.input if isinstance(fin.input, dict) else json.loads(fin.input), consulted)
         if not calls:                                   # plain text instead of the answer tool
             txt = " ".join(b.text for b in r.content if getattr(b, "type", "") == "text").strip()
             return {"ok": True, "answer": txt or "I can't tell from this data.", "numbers": [], "task": None, "consulted": consulted,
@@ -301,14 +379,61 @@ def _loop(key: str, ctx: dict, q: str) -> dict:
         messages.append({"role": "assistant", "content": r.content})
         results = []
         for b in calls:
-            args = b.input if isinstance(b.input, dict) else json.loads(b.input)
-            res = run_tool(ctx, b.name, args)
-            consulted.append({"tool": b.name, **({"screen": args["screen"]} if b.name == "get_screen" else {}),
-                              **({"record": args["number"]} if b.name == "lookup" else {})})
-            body = json.dumps(res, ensure_ascii=False)
-            if len(body) > RESULT_MAX:   # never send cut-off JSON
-                body = json.dumps({"error": "This result is too long; ask about one screen or record."})
+            res, body = _call_tool(ctx, b.name, b.input if isinstance(b.input, dict) else json.loads(b.input), consulted)
             results.append({"type": "tool_result", "tool_use_id": b.id, "content": body,
                             **({"is_error": True} if "error" in res else {})})
         messages.append({"role": "user", "content": results})
-    return {"ok": True, "answer": "I can't tell from this data within the time allowed.", "numbers": [], "task": None, "consulted": consulted}
+    return {"ok": True, "answer": OUT_OF_TIME, "numbers": [], "task": None, "consulted": consulted}
+
+
+# ---------------------------------------------------------------- Gemini (generateContent REST, function calling)
+def _gemini_tools() -> list:
+    return [{"functionDeclarations": [{"name": t["name"], "description": t["description"], "parametersJsonSchema": t["input_schema"]}
+                                      for t in TOOLS]}]
+
+
+def _gemini_post(model: str, key: str, body: dict, timeout: float) -> dict:
+    """One generateContent call. The key goes in the x-goog-api-key header (never in the URL, so it is not in any log line)."""
+    import httpx
+    r = httpx.post(GEMINI_URL.format(model=model), json=body, timeout=timeout,
+                   headers={"x-goog-api-key": key, "Content-Type": "application/json"})
+    if r.status_code != 200:
+        try:
+            reason = next((d.get("reason", "") for d in r.json().get("error", {}).get("details", []) if d.get("reason")), "")
+        except ValueError:
+            reason = ""
+        raise GeminiError(r.status_code, reason)
+    return r.json()
+
+
+def _loop_gemini(key: str, ctx: dict, q: str, model: str) -> dict:
+    contents: list = [{"role": "user", "parts": [{"text": _intro(ctx, q)}]}]
+    deadline = time.monotonic() + TIMEOUT_S
+    consulted: list[dict] = []
+    for _ in range(MAX_ROUNDS):
+        left = deadline - time.monotonic()
+        if left <= 1:
+            raise TimeoutError
+        # ANY: every turn is a tool call, so the answer always arrives through the `answer` tool with its numbers
+        r = _gemini_post(model, key, {"systemInstruction": {"parts": [{"text": SYSTEM}]}, "contents": contents, "tools": _gemini_tools(),
+                                      "toolConfig": {"functionCallingConfig": {"mode": "ANY"}},
+                                      "generationConfig": {"maxOutputTokens": MAX_TOKENS}}, left)
+        cands = r.get("candidates") or []
+        if not cands or cands[0].get("finishReason") in ("SAFETY", "RECITATION", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII"):
+            return dict(REFUSED)
+        content = cands[0].get("content") or {"role": "model", "parts": []}
+        parts = content.get("parts") or []
+        calls = [p["functionCall"] for p in parts if "functionCall" in p]
+        fin = next((c for c in calls if c.get("name") == "answer"), None)
+        if fin is not None:
+            return _final(fin.get("args") or {}, consulted)
+        if not calls:
+            txt = " ".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+            return {"ok": True, "answer": txt or "I can't tell from this data.", "numbers": [], "task": None, "consulted": consulted}
+        contents.append(content)   # unchanged, with its thought signatures
+        out = []
+        for c in calls:
+            res, _ = _call_tool(ctx, c.get("name", ""), c.get("args") or {}, consulted)
+            out.append({"functionResponse": {"name": c.get("name", ""), **({"id": c["id"]} if c.get("id") else {}), "response": res}})
+        contents.append({"role": "user", "parts": out})
+    return {"ok": True, "answer": OUT_OF_TIME, "numbers": [], "task": None, "consulted": consulted}

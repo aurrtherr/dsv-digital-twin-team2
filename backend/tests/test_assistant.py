@@ -46,7 +46,8 @@ def fake(monkeypatch):
         monkeypatch.setattr(A, "_client", factory)
         return made
     A._sessions.clear()
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    for v in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "ASSISTANT_PROVIDER"):
+        monkeypatch.delenv(v, raising=False)
     return install
 
 
@@ -195,7 +196,8 @@ def test_routes_both_servers(monkeypatch):
     from fastapi.testclient import TestClient
 
     from app.main import app
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    for v in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "ASSISTANT_PROVIDER"):
+        monkeypatch.delenv(v, raising=False)
     c = TestClient(app)
     assert c.get("/api/assistant/status").json()["serverKey"] is False
     r = c.post("/api/assistant", json={"question": "hi", "role": "out", "t": FRI_0900}).json()
@@ -206,3 +208,74 @@ def test_routes_both_servers(monkeypatch):
     from app import dev_server
     src = inspect.getsource(dev_server)
     assert '"/api/assistant"' in src and "X-User-Key" in src
+
+
+# ---------------------------------------------------------------- Gemini (HTTP mocked)
+GEM_KEY = "AQ.test-gemini-key-000000000000GEM7"
+
+
+def _gem_part(name, args, i):
+    return {"functionCall": {"name": name, "args": args, "id": i}, "thoughtSignature": f"sig-{i}"}
+
+
+def test_gemini_answer_from_tools(fake, monkeypatch):
+    past = len(svc.snapshot(FRI_0900).past)
+    sent = []
+
+    def post(model, key, body, timeout):
+        sent.append((model, key, json.loads(json.dumps(body))))
+        if len(sent) == 1:
+            return {"candidates": [{"content": {"role": "model", "parts": [_gem_part("get_kpis", {}, "c1")]}, "finishReason": "STOP"}]}
+        res = body["contents"][-1]["parts"][0]["functionResponse"]
+        v = next(k["value"] for k in res["response"]["kpis"] if k["name"] == "Open orders past planned day")
+        return {"candidates": [{"content": {"role": "model", "parts": [_gem_part("answer", {
+            "text": f"{v} orders are past their planned day (Dashboard).",
+            "numbers": [{"value": v, "what": "orders past their planned day", "screen": "dashboard", "record": ""}],
+            "task": {"title": "", "note": ""}}, "c2")]}, "finishReason": "STOP"}]}
+    monkeypatch.setattr(A, "_gemini_post", post)
+    r = A.ask({"question": "How many orders are past their planned day?", "role": "out", "view": "dashboard", "t": FRI_0900,
+               "session": "g1", "provider": "gemini", "model": "gemini-pro-latest"}, GEM_KEY)
+    assert r["ok"] and r["numbers"][0]["value"] == f"{past:,}"
+    assert [m for m, _, _ in sent] == ["gemini-3.5-flash-lite"] * 2     # the only Gemini model offered; others are ignored
+    assert sent[0][1] == GEM_KEY
+    b = sent[1][2]
+    assert b["contents"][1]["parts"][0]["thoughtSignature"] == "sig-c1"   # model turn passed back unchanged
+    assert b["contents"][2]["parts"][0]["functionResponse"]["id"] == "c1"
+    assert b["generationConfig"]["maxOutputTokens"] == 600 and b["toolConfig"]["functionCallingConfig"]["mode"] == "ANY"
+    assert "patterns, never causes" in b["systemInstruction"]["parts"][0]["text"]
+
+
+def test_gemini_bad_key_never_leaks(fake, monkeypatch, caplog, capsys):
+    def post(model, key, body, timeout):
+        raise A.GeminiError(400, "API_KEY_INVALID")
+    monkeypatch.setattr(A, "_gemini_post", post)
+    caplog.set_level(logging.DEBUG)
+    r = A.ask({"question": "hi", "role": "out", "t": FRI_0900, "session": "g2", "provider": "gemini"}, GEM_KEY)
+    assert r["ok"] is False and "rejected the API key" in r["answer"]
+    out = json.dumps(r) + caplog.text + "".join(capsys.readouterr())
+    assert GEM_KEY not in out and GEM_KEY[-4:] not in out
+
+
+def test_gemini_post_puts_key_in_header_only(monkeypatch):
+    import httpx
+    seen = {}
+
+    def fake_post(url, json=None, timeout=None, headers=None):
+        seen.update(url=url, headers=headers)
+        return httpx.Response(200, json={"candidates": []}, request=httpx.Request("POST", url))
+    monkeypatch.setattr(httpx, "post", fake_post)
+    A._gemini_post("gemini-3.5-flash-lite", GEM_KEY, {}, 5)
+    assert GEM_KEY not in seen["url"] and seen["headers"]["x-goog-api-key"] == GEM_KEY
+
+
+def test_providers_and_server_keys(fake, monkeypatch):
+    st = A.status()
+    assert st["provider"] == "anthropic" and st["serverKey"] is False
+    assert {p["id"]: [m[0] for m in p["models"]] for p in st["providers"]}["gemini"] == ["gemini-3.5-flash-lite"]
+    monkeypatch.setenv("GEMINI_API_KEY", GEM_KEY)
+    st = A.status()
+    assert st["provider"] == "gemini" and st["serverKey"] is True and GEM_KEY not in json.dumps(st)
+    claude = A.ask({"question": "hi", "provider": "anthropic", "t": FRI_0900, "session": "g3"})
+    assert claude["setup"] is True          # the server key is for Gemini; a question to Claude has no key
+    with pytest.raises(svc.ActionError):
+        A.ask({"question": "hi", "provider": "other", "t": FRI_0900})
