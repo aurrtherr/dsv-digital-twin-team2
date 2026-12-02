@@ -4,6 +4,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 import { useRef, useState } from 'react';
 import type { Mode, Timeline as T } from '../types';
 import { when } from '../format';
+import i18n from '../i18n';
 
 // onDrag: the time under the knob while dragging (null when the drag ends), so the header clock label can follow it.
 export function Timeline({ tl, at, mode, onSet, onDrag }: { tl: T; at: number | null; mode: Mode; onSet: (t: number | null) => void; onDrag?: (t: number | null) => void }) {
@@ -45,17 +46,17 @@ export function Timeline({ tl, at, mode, onSet, onDrag }: { tl: T; at: number | 
   return (
     <div className="tl" id="tl">
       <svg ref={svg} viewBox={`0 0 ${W} 40`} preserveAspectRatio="none" tabIndex={0} role="slider"
-        aria-label="Time: drag left for the past, right for a projection" aria-valuemin={w0} aria-valuemax={w1} aria-valuenow={vt}
-        aria-valuetext={`${when(vt)}, ${past ? 'past, read only' : next ? 'projection' : 'now'}`}
+        aria-label={i18n.t('nav.tl.aria')} aria-valuemin={w0} aria-valuemax={w1} aria-valuenow={vt}
+        aria-valuetext={`${when(vt)}, ${i18n.t(past ? 'nav.tl.vPast' : next ? 'nav.tl.vNext' : 'nav.tl.vNow')}`}
         onKeyDown={onKey}
         onPointerDown={e => { svg.current!.setPointerCapture(e.pointerId); setDrag(frac(e)); }}
         onPointerMove={e => { if (drag != null) setDrag(frac(e)); }}
         onPointerUp={e => { if (drag == null) return; const f = frac(e); setDrag(null); commit(snapTo(w0 + f * (w1 - w0))); }}
         onPointerCancel={() => setDrag(null)}>
-        <path d={area} fill="rgba(255,255,255,.13)"><title>Open orders past their planned day, hour by hour</title></path>
+        <path d={area} fill="rgba(255,255,255,.13)"><title>{i18n.t('nav.tl.areaTip')}</title></path>
         {farea && <>
           <defs><pattern id="tlHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.5" height="6" fill="#FFD23F" fillOpacity=".55" /></pattern></defs>
-          <path d={farea} fill="url(#tlHatch)"><title>Projected orders past their planned day, from this week’s pace</title></path>
+          <path d={farea} fill="url(#tlHatch)"><title>{i18n.t('nav.tl.projTip')}</title></path>
           <path d={fline} fill="none" stroke="var(--gold)" strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
         </>}
         <line x1="0" x2={W} y1="30" y2="30" stroke="rgba(255,255,255,.22)" strokeWidth="4" strokeLinecap="round" />

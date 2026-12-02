@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { useApp } from '../ctx';
 import { Empty, JOB, Rich } from '../components/common';
+import i18n from '../i18n';
+import { fmt } from '../format';
+
+const ta = (k: string, o?: Record<string, unknown>) => i18n.t(`activity.${k}`, o ?? {}) as string;
 
 // I5 part 2: hourly bars with a hover box showing the exact count (same look as the Inbound receiving-queue chart)
 function HourChart({ spec, unit }: { spec: any; unit: string }) {
@@ -50,52 +54,52 @@ export default function Activity() {
   const open = (e: any) => (e.open === 'asn' ? openAsn(e.i) : openOrder(e.i));
   return (
     <>
-      <div className="head"><div><h1>Recent activity</h1><p className="sub"><b>{JOB.activity}</b> <Rich r={d.lead} /></p></div></div>
-      <section className="panel"><h2>Recent warehouse events <span className="muted small">({d.range})</span></h2>
-        <p className="sec-sub">Pick how far back to look and which event types to show. To look at an earlier time, move the timeline back.</p>
-        <div className="chips" role="group" aria-label="Look back" style={{ marginBottom: 8 }}>
-          <span className="muted small">Look back:</span>
+      <div className="head"><div><h1>{i18n.t('nav.views.activity')}</h1><p className="sub"><b>{JOB.activity}</b> <Rich r={d.lead} /></p></div></div>
+      <section className="panel"><h2>{ta('events')} <span className="muted small">({d.range})</span></h2>
+        <p className="sec-sub">{ta('eventsSub')}</p>
+        <div className="chips" role="group" aria-label={i18n.t('dialogs.rg.back')} style={{ marginBottom: 8 }}>
+          <span className="muted small">{ta('lookBack')}</span>
           {d.hourOpts.map((h: number) => (
-            <button key={h} type="button" className={`btn sm${d.hours === h ? ' pri' : ''}`} aria-pressed={d.hours === h} onClick={() => { set({ acH: h }); setCap(50); }}>{h} h</button>
+            <button key={h} type="button" className={`btn sm${d.hours === h ? ' pri' : ''}`} aria-pressed={d.hours === h} onClick={() => { set({ acH: h }); setCap(50); }}>{i18n.t('common.h', { n: h })}</button>
           ))}
         </div>
-        <div className="chips" role="group" aria-label="Event types" style={{ marginBottom: 12 }}>
+        <div className="chips" role="group" aria-label={ta('types')} style={{ marginBottom: 12 }}>
           {d.kinds.map((k: any) => (
             <button key={k.k} type="button" className={`btn sm${off.includes(k.k) ? '' : ' pri'}`} aria-pressed={!off.includes(k.k)} onClick={() => toggle(k.k)}>
-              {k.lab} · {k.nText} {k.unit === 'ASN' ? 'ASNs' : k.unit === 'Order' ? 'orders' : 'cartons'}
+              {k.lab} · {ta(`units.${k.unit}`, { n: k.nText })}
             </button>
           ))}
         </div>
         <div className="search" style={{ maxWidth: 420, marginBottom: 12 }}>
-          <input value={q} onChange={e => { setQ(e.target.value); setCap(50); }} placeholder="Search ASN, order or carton (part of the number is fine)" aria-label="Search events" />
-          {q && <button className="btn" type="button" onClick={() => setQ('')}>Clear</button>}
+          <input value={q} onChange={e => { setQ(e.target.value); setCap(50); }} placeholder={ta('searchPh')} aria-label={ta('searchAria')} />
+          {q && <button className="btn" type="button" onClick={() => setQ('')}>{ta('clear')}</button>}
         </div>
         {shown.length ? (
           <>
             <div className="tbl-wrap"><table>
-              <thead><tr><th>Time</th><th>Event</th><th>Number</th><th>Details</th></tr></thead>
+              <thead><tr><th>{ta('time')}</th><th>{ta('event')}</th><th>{ta('number')}</th><th>{i18n.t('common.details')}</th></tr></thead>
               <tbody>{shown.slice(0, cap).map((e: any, n: number) => (
                 <tr key={n}>
                   <td className="num">{e.at}</td>
                   <td>{e.what}</td>
-                  <td><span className="muted small">{e.unit} </span>
+                  <td><span className="muted small">{ta(`unit.${e.unit}`, { defaultValue: e.unit })} </span>
                     {e.unit !== 'Carton' ? <button type="button" className="lnk num" onClick={() => open(e)}>{e.id}</button> : <span className="num">{e.id}</span>}</td>
                   <td className="muted small">
                     {e.unit === 'Carton'
-                      ? (e.open ? <>for order <button type="button" className="lnk num" onClick={() => open(e)}>{e.sub}</button></> : `for order ${e.sub} (not in the order list)`)
+                      ? (e.open ? <>{ta('forOrder')} <button type="button" className="lnk num" onClick={() => open(e)}>{e.sub}</button></> : ta('forOrderMissing', { o: e.sub }))
                       : e.sub || '—'}
                   </td>
                 </tr>))}</tbody>
             </table></div>
             <p className="muted small" style={{ margin: '10px 0 0' }}>
-              Showing {Math.min(cap, shown.length).toLocaleString('en-US')} of {shown.length.toLocaleString('en-US')} events.
-              {shown.length > cap && <> <button type="button" className="btn sm" onClick={() => setCap(cap + 50)}>Show 50 more</button></>}
+              {ta('showing', { a: fmt(Math.min(cap, shown.length)), b: fmt(shown.length) })}
+              {shown.length > cap && <> <button type="button" className="btn sm" onClick={() => setCap(cap + 50)}>{i18n.t('shift.showMore', { n: 50 })}</button></>}
             </p>
           </>
-        ) : <Empty>{qq ? `No event in these ${d.hours} hours matches “${q.trim()}”.` : off.length === d.kinds.length ? 'All event types are switched off. Click one above to show it.' : `No events recorded in these ${d.hours} hours.`}</Empty>}
+        ) : <Empty>{qq ? ta('noMatch', { h: d.hours, q: q.trim() }) : off.length === d.kinds.length ? ta('allOff') : ta('noEvents', { h: d.hours })}</Empty>}
       </section>
-      <section className="panel"><h2>Work done each hour, last 24 h <span className="muted small">({d.chartRange})</span></h2>
-        <p className="sec-sub">One bar per hour. Each event type has its own chart because ASNs, orders and cartons are different units. Hover over a bar to see its exact count.</p>
+      <section className="panel"><h2>{ta('perHour')} <span className="muted small">({d.chartRange})</span></h2>
+        <p className="sec-sub">{ta('perHourSub')}</p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 28 }}>
           {d.charts.map((c: any) => (
             <div key={c.k}>

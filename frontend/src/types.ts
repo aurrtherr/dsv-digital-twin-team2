@@ -1,5 +1,9 @@
 // Shapes of the JSON the Python backend returns (see backend/app/screens/).
 
+/** UX fix 16: text the backend writes, as a message key and its values; the frontend translates it (i18n.ts). */
+export interface Msg { key: string; params?: Record<string, unknown> }
+export type Txt = string | Msg;
+
 export type Rich = [string, boolean][];
 export type Tag = [string, string]; // [css class, text]
 export type Mode = 'now' | 'past' | 'next';

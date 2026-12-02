@@ -2,6 +2,7 @@ import type { Kpi, ProjCard, ProjKpis } from '../types';
 import { useApp } from '../ctx';
 import { DayChartView, DockStrip, OnTimeBar, ProjChartView, useHoverTip, WeekBarsView } from './charts';
 import { Pal, Status } from './common';
+import i18n from '../i18n';
 
 export function KpiCard({ k, big = true }: { k: Kpi; big?: boolean }) {
   const { go } = useApp();
@@ -29,15 +30,15 @@ export const KpiGrid = ({ ks }: { ks: Kpi[] }) => <div className="kpis big">{ks.
 
 // One line (UX fix 8); the thresholds sit in the tooltip
 export const KpiLegend = ({ ontime }: { ontime: number }) => (
-  <p className="klegend" title={`Compared with this week’s usual level at this time of day. OK: at or better than usual. Coming up: up to 25% worse (or up to 10 points under the ${ontime}% on-time target). Act now: more than 25% worse. Info: no good or bad direction. The operations manager can change these limits.`}>
-    <Status s="act" /> <Status s="soon" /> <Status s="ok" /> <Status s="info" /> <span className="muted">· against this week’s usual level</span></p>
+  <p className="klegend" title={i18n.t('dashboard.legendTip', { ontime })}>
+    <Status s="act" /> <Status s="soon" /> <Status s="ok" /> <Status s="info" /> <span className="muted">· {i18n.t('dashboard.legend')}</span></p>
 );
 
 export function ProjCardView({ p }: { p: ProjCard }) {
   const c = p.chart;
   return (
     <div className={`kpi proj st-${p.st}`}>
-      <div className="khead"><span className="lab">{p.lab}</span><span className={`st st-${p.st}`} style={{ border: '1px dashed currentColor', background: 'transparent' }}>Projection</span></div>
+      <div className="khead"><span className="lab">{p.lab}</span><span className={`st st-${p.st}`} style={{ border: '1px dashed currentColor', background: 'transparent' }}>{i18n.t('nav.projection')}</span></div>
       <div className="krow kwide"><span className="val">{p.val.main}{p.val.sub && <> <span className="muted small">{p.val.sub}</span></>}</span><div className="kside"><div className="def">{p.foot}</div></div></div>
       {c && <div className="pchart">{c.type === 'proj' ? <ProjChartView c={c} /> : c.type === 'ontime' ? <OnTimeBar o={c} /> : <DockStrip d={c} />}</div>}
     </div>
@@ -45,7 +46,7 @@ export function ProjCardView({ p }: { p: ProjCard }) {
 }
 
 export function ProjKpisView({ p }: { p: ProjKpis }) {
-  if (!p.cards.length) return <div className="empty-card has-pal"><Pal /><p>No projection for data checks: they are about records that already exist.</p></div>;
+  if (!p.cards.length) return <div className="empty-card has-pal"><Pal /><p>{i18n.t('checks.noProj')}</p></div>;
   return (
     <>
       <div className="kpis projg">{p.cards.map((c, i) => <ProjCardView key={i} p={c} />)}</div>

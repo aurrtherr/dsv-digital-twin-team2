@@ -2,6 +2,7 @@
 // (no sidebar, header or prototype controls, larger numbers). Any mouse movement, click, key, scroll or touch returns
 // to the screen and scroll position the person left: the app stays mounted underneath, so nothing is lost.
 import { type ReactNode, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 
 /** Milliseconds per "minute" of the idle setting. Kept as a constant so tests can shorten it; 60 000 in the product. */
 export const IDLE_MS_PER_MIN = 60_000;
@@ -76,6 +77,7 @@ export function useIdleDisplay({ enabled, ms, active, onStart, onStop }: { enabl
 }
 
 export function DisplayMode({ children, time }: { children: ReactNode; time: string }) {
+  const { t } = useTranslation();
   useEffect(() => {
     const html = document.documentElement, prev = html.style.overflow;
     html.style.overflow = 'hidden';                // the page underneath keeps its scroll position
@@ -90,11 +92,11 @@ export function DisplayMode({ children, time }: { children: ReactNode; time: str
     else el.requestFullscreen?.().catch(() => undefined);
   };
   return (
-    <div className="display" role="region" aria-label="Display mode: the Dashboard, shown while nobody is using the app">
+    <div className="display" role="region" aria-label={t('common.display.aria')}>
       <div className="dm-body">{children}</div>
       <div className="dm-bar">
-        <span>Display mode · move the mouse or press any key to return · <span className="num">{time}</span></span>
-        <button type="button" className="btn sm" onClick={full}>{document.fullscreenElement ? 'Leave full screen' : 'Full screen'}</button>
+        <span>{t('common.display.bar')} · <span className="num">{time}</span></span>
+        <button type="button" className="btn sm" onClick={full}>{document.fullscreenElement ? t('common.display.leaveFull') : t('common.display.full')}</button>
       </div>
     </div>
   );
