@@ -608,7 +608,7 @@
       "ontimeAria": "按计划日的准时比例：{{days}}；目标 {{tg}}%",
       "ontimeAriaProj": "按计划日的准时比例：{{days}}；今天预测 {{p}}%；目标 {{tg}}%"
     },
-    "openWork": "打开工作"
+    "openWork": "打开任务"
   },
   "priorities": {
     "job": "决定现在要处理什么。",
@@ -1705,7 +1705,7 @@
       "settings": "设置",
       "tasks": "任务",
       "activity": "近期活动",
-      "work": "工作"
+      "work": "任务"
     },
     "tlRange": {
       "p": {
@@ -2346,10 +2346,10 @@
     "cartons_other": "{{n}} 个纸箱"
   },
   "work": {
-    "title": "工作 · {{role}}",
+    "title": "任务 · {{role}}",
     "cancelled": "已取消",
     "job": "决定要处理什么，然后完成并确认。",
-    "tabsAria": "工作",
+    "tabsAria": "任务",
     "tab": {
       "decide": "待决定",
       "progress": "进行中",
