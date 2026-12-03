@@ -11,6 +11,7 @@ export interface TourStep {
   anim: string;               // manifest name; 'point' = point_left / point_right / point_up / point_down from the bubble's side
   counted?: boolean;          // false: not counted in "Step n of m" (the last card)
   params?: Record<string, string>;
+  tab?: string;               // Task page: the tab shown during this step only (never saved; UX fix 12b)
 }
 export interface Chapter { name: string; steps: TourStep[] }
 export interface TourRun { kind: 'short' | 'full' | 'screen'; chapters: Chapter[] }
@@ -39,9 +40,13 @@ export function dashSteps(role: string): TourStep[] {
 const REST: TourStep = { id: 'rest', text: 'rest', target: ['nav.side', '.help-btn', '.asst-btn'], multi: true, anim: 'rest_signpost', counted: false };
 const DONE: TourStep = { id: 'done', text: 'done', anim: 'finish_celebrate', counted: false };
 
-/** The short tour: the role's Dashboard in 4 steps, where to find the rest, done. */
+/** UX fix 12b: after Recommend, the Task page on To decide, where the cards are ranked and acted on. */
+const actStep = (role: string): TourStep => ({ id: 'act', text: `short.${ROLE_ANIM[role] ? role : 'out'}.act`, view: 'work', tab: 'decide',
+  target: ['.wtabs', '.wpanel .pgroup .tier-h', '.wpanel > .empty-card'], multi: true, anim: 'tasks_handoff' });
+
+/** The short tour: the role's Dashboard in 4 steps, its Task page, where to find the rest, done. */
 export function shortTour(role: string): TourRun {
-  return { kind: 'short', chapters: [{ name: '', steps: [...dashSteps(role), REST, DONE] }] };
+  return { kind: 'short', chapters: [{ name: '', steps: [...dashSteps(role), actStep(role), REST, DONE] }] };
 }
 
 // One step per screen for the full tour and "Tour of this screen"

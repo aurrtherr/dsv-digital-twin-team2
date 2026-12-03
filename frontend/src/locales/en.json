@@ -2412,7 +2412,7 @@
     },
     "rest": {
       "h": "Where to find the rest",
-      "p": "Your screens are in the sidebar, the others under More. The ? menu has the tours and what each status means; Ask Dymos answers questions about the data."
+      "p": "Your screens are in the sidebar, the rest under More. The ? menu has the tours and help; Ask Dymos answers questions."
     },
     "done": {
       "h": "You’re all set",
@@ -2435,6 +2435,10 @@
         "recommend": {
           "h": "Recommend: what needs you",
           "p": "Cards such as IN-01 say what to do and why. An Act now card is already a problem; approve it to send it to your team."
+        },
+        "act": {
+          "h": "Act: the Task page",
+          "p": "Your cards, ranked: Act now first, then Coming up. Approve one and it moves to In progress, on this page."
         }
       },
       "out": {
@@ -2453,6 +2457,10 @@
         "recommend": {
           "h": "Recommend: what needs you",
           "p": "Cards such as OUT-03 under Coming up say what to do before it becomes a problem. Approve one to hand it to your team."
+        },
+        "act": {
+          "h": "Act: the Task page",
+          "p": "Your cards, ranked: Act now first, then Coming up. Approve one and it moves to In progress, on this page."
         }
       },
       "plan": {
@@ -2471,6 +2479,10 @@
         "recommend": {
           "h": "Recommend: propose a change",
           "p": "OUT-06 cards suggest what to pack first. You propose it; the outbound supervisor approves it."
+        },
+        "act": {
+          "h": "Act: the Task page",
+          "p": "The cards, ranked: Act now first, then Coming up with the packing groups. Propose one; once approved, it moves to In progress."
         }
       },
       "mgr": {
@@ -2489,6 +2501,10 @@
         "recommend": {
           "h": "Recommend: MGR cards and people",
           "p": "MGR cards and People needed say where to act. Try a change in What-if before you decide."
+        },
+        "act": {
+          "h": "Act: the Task page",
+          "p": "Your MGR cards, ranked: Act now first, then Coming up. Approve one and it becomes a task under In progress."
         }
       },
       "dq": {
@@ -2507,6 +2523,10 @@
         "recommend": {
           "h": "Recommend: DQ cards",
           "p": "DQ cards say which records to label. Approve one and the records are labelled at once."
+        },
+        "act": {
+          "h": "Act: the Task page",
+          "p": "Your DQ cards, ranked: Act now first, then Coming up. Approve one and it moves to In progress, on this page."
         }
       }
     },
