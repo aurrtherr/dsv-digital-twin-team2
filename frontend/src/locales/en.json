@@ -1680,7 +1680,7 @@
       "keys": "← → one hour (Shift: 6 hours) · Page Up / Page Down: next landmark · Home / End · N: back to now.",
       "toursH": "Tours with Pallet Pal",
       "short": "Short tour (1 min)",
-      "full": "Full tour (4 chapters)",
+      "full": "Tour of my screens (4 chapters)",
       "screen": "Tour of this screen",
       "statusH": "What each status means",
       "st": {
@@ -1693,7 +1693,8 @@
       "late": "An order released after its planned date is a signal to review, not proof that it is late.",
       "keysTitle": "Keyboard keys",
       "tourKeysH": "In a tour:",
-      "tourKeys": "→, Enter or Space: next · ←: back · Esc: leave the tour."
+      "tourKeys": "→, Enter or Space: next · ←: back · Esc: leave the tour.",
+      "all": "Tour of every screen (about 5 min)"
     },
     "banner": {
       "past": "You are looking back at {{when}}.",
@@ -2397,7 +2398,8 @@
       "floor": "Floor",
       "data": "Data & rules",
       "analyse": "Analyse",
-      "tools": "Tools"
+      "tools": "Tools",
+      "setup": "Data and setup"
     },
     "welcome": {
       "h": "Hi, I’m Pallet Pal",
@@ -2598,7 +2600,12 @@
       "ask": {
         "h": "Ask Dymos",
         "p": "Ask a question about the data in plain words. Answers point to the card or screen they come from."
+      },
+      "help": {
+        "h": "The ? menu",
+        "p": "Open ? at any time for the tours, what each status means and the keyboard keys."
       }
-    }
+    },
+    "underMore": "For your role, this is under More."
   }
 }

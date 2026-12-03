@@ -858,6 +858,7 @@ html[data-tour] .asst,html[data-tour] .asst-scrim,html[data-tour] .asst-btn{disp
 .tour-bubble h2{font-size:var(--fs-md);margin:0 0 6px}
 .tour-bubble p{margin:0 0 8px;font-size:var(--fs-sm)}
 .tour-bubble .tour-ch{margin:0 0 4px;color:var(--accent);font-weight:700;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.06em}
+.tour-bubble .tour-more{color:var(--muted);font-style:italic}   /* UX fix 12b: the tour of every screen, a screen under More */
 .tour-prog{display:flex;align-items:center;gap:10px;margin:2px 0 10px}
 .tour-dots{display:inline-flex;gap:6px}
 .tour-dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
