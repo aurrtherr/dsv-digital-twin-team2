@@ -5,7 +5,7 @@ import { Status } from './common';
 // The ? menu (UX fix 12): the three tours, what each status means, what Late means, and the keyboard keys.
 // Moved here from App.tsx; the Replay the week note stays.
 
-export function Help({ onClose, onTour }: { onClose: () => void; onTour: (kind: 'short' | 'full' | 'screen') => void }) {
+export function Help({ onClose, onTour }: { onClose: () => void; onTour: (kind: 'short' | 'full' | 'screen' | 'all') => void }) {
   const { t } = useTranslation();
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => { first.current?.focus({ preventScroll: true }); }, []);
@@ -20,6 +20,7 @@ export function Help({ onClose, onTour }: { onClose: () => void; onTour: (kind: 
       <div className="help-tours">
         <button ref={first} type="button" className="btn sm" onClick={() => onTour('short')}>{t('nav.help.short')}</button>
         <button type="button" className="btn sm" onClick={() => onTour('full')}>{t('nav.help.full')}</button>
+        <button type="button" className="btn sm" onClick={() => onTour('all')}>{t('nav.help.all')}</button>
         <button type="button" className="btn sm" onClick={() => onTour('screen')}>{t('nav.help.screen')}</button>
       </div>
       <details>

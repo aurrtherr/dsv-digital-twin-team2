@@ -11,10 +11,11 @@ export interface TourStep {
   anim: string;               // manifest name; 'point' = point_left / point_right / point_up / point_down from the bubble's side
   counted?: boolean;          // false: not counted in "Step n of m" (the last card)
   params?: Record<string, string>;
+  more?: boolean;             // tour of every screen: this screen is under More for the role (UX fix 12b)
   tab?: string;               // Task page: the tab shown during this step only (never saved; UX fix 12b)
 }
 export interface Chapter { name: string; steps: TourStep[] }
-export interface TourRun { kind: 'short' | 'full' | 'screen'; chapters: Chapter[] }
+export interface TourRun { kind: 'short' | 'full' | 'screen' | 'all'; chapters: Chapter[] }
 
 const DASH = {
   see: ['.dash-kpis .dtile'],
@@ -78,6 +79,26 @@ export function fullTour(role: string, own: string[]): TourRun {
         { id: 'display', text: 'screen.display', view: 'dashboard', target: ['.dash-disp'], anim: 'display_tv' },
         { id: 'ask', text: 'screen.ask', target: ['.asst-btn'], anim: 'assistant_chat' },
         ...(has('settings') ? [screenStep('settings')] : []),
+      ] },
+    ],
+  };
+}
+
+/** UX fix 12b: the tour of every screen. Every screen whatever the role (5 chapters, at most 4 steps each); a screen that
+ *  is not one of the role's own says it is under More (opening it opens the More group, as the link does). */
+export function allTour(own: string[]): TourRun {
+  const s = (v: string): TourStep => (own.includes(v) ? screenStep(v) : { ...screenStep(v), more: true });
+  return {
+    kind: 'all', chapters: [
+      { name: 'home', steps: [s('dashboard'), s('work'), WORK_TABS] },
+      { name: 'floor', steps: ['outbound', 'inbound', 'trace', 'activity'].map(s) },
+      { name: 'analyse', steps: [{ id: 'proj', text: 'screen.proj', view: 'dashboard', target: DASH.predict, anim: 'predict_forecast' }, s('trends'), s('whatif')] },
+      { name: 'setup', steps: ['checks', 'rules', 'settings'].map(s) },
+      { name: 'tools', steps: [
+        { id: 'replay', text: 'screen.replay', target: ['[data-tour="replay"]'], anim: 'replay_rewind' },
+        { id: 'display', text: 'screen.display', view: 'dashboard', target: ['.dash-disp'], anim: 'display_tv' },
+        { id: 'ask', text: 'screen.ask', target: ['.asst-btn'], anim: 'assistant_chat' },
+        { id: 'help', text: 'screen.help', target: ['.help-btn'], anim: 'point' },
       ] },
     ],
   };

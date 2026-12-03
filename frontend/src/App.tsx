@@ -13,7 +13,7 @@ import { WakeUp } from './components/WakeUp';
 import { AskButton, Assistant } from './components/Assistant';
 import { Bye, Tour, Welcome } from './components/Tour';
 import { Help } from './components/Help';
-import { fullTour, screenTour, shortTour, type TourRun } from './tour/steps';
+import { allTour, fullTour, screenTour, shortTour, type TourRun } from './tour/steps';
 import { Icon, Scene, Term } from './components/common';
 // Header is navy (--header) in both themes, so it always uses the white mark (brand rule).
 const MARK = new URL('./assets/brand/logo/dymos-mark-white.svg', import.meta.url).href;
@@ -361,10 +361,10 @@ export default function App() {
   const setT = (t: number) => { moveDim.current = 't'; set({ t: Math.min(meta.T1, Math.max(meta.T0, t)), at: null }); };
   const step = (dm: number) => setT(ui.t + dm);
   const isDark = ui.theme === 'dark';
-  const startTour = (kind: 'short' | 'full' | 'screen') => {
+  const startTour = (kind: 'short' | 'full' | 'screen' | 'all') => {
     setHelp(false); setBye(false); setDisplay(false);
     const own = meta.roleViews?.[ui.role] ?? meta.navGroups[0][2];
-    setTour(kind === 'short' ? shortTour(ui.role) : kind === 'full' ? fullTour(ui.role, own) : screenTour(ui.role, frame.view));
+    setTour(kind === 'short' ? shortTour(ui.role) : kind === 'full' ? fullTour(ui.role, own) : kind === 'all' ? allTour(own) : screenTour(ui.role, frame.view));
   };
   const View = SCREENS[frame.view] || Shift;
   const ownViews = meta.roleViews?.[ui.role] ?? meta.navGroups[0][2];
