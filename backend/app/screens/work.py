@@ -55,7 +55,7 @@ def v_work(ctx: Ctx, snap: Snap, p: dict) -> dict:
     act = act_now_cards(ctx, snap)
     n_decide = sum(len(g["cards"]) for g in pri["groups"])
     return {
-        "title": M("work.title", f"Work · {ROLES[ctx.role]['name']}", role=ROLES[ctx.role]["name"]),
+        "title": M("work.title", f"Task · {ROLES[ctx.role]['name']}", role=ROLES[ctx.role]["name"]),
         "pri": pri, "tasks": tk, "cancelled": [r["id"] for r in cancelled],
         "counts": {"decide": n_decide, "progress": tabs["open"]["n"],
                    "done": tabs["done"]["n"] + len(cancelled) + len(tk["dismissed"])},

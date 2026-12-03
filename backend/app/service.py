@@ -21,7 +21,7 @@ NAV_GROUPS = [
     ["analyse", "Analyse", ["trends", "whatif"]],
     ["setup", "Data & rules", ["checks", "rules", "settings"]],
 ]
-VIEW_NAMES = [["dashboard", "Dashboard"], ["work", "Work"], ["outbound", "Outbound"], ["inbound", "Inbound"],
+VIEW_NAMES = [["dashboard", "Dashboard"], ["work", "Task"], ["outbound", "Outbound"], ["inbound", "Inbound"],
               ["trace", "Milkrun trace"], ["trends", "Trends"], ["whatif", "What-if"], ["checks", "Data checks"], ["rules", "Rules"],
               ["settings", "Settings"], ["activity", "Recent activity"]]
 PROJ_VIEWS = ["priorities", "work", "shift", "atrisk", "outbound", "inbound", "trends"]

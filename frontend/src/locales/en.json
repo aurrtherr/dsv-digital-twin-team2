@@ -608,7 +608,7 @@
       "ontimeAria": "On-time share by planned day: {{days}}; target {{tg}}%",
       "ontimeAriaProj": "On-time share by planned day: {{days}}; today projected {{p}}%; target {{tg}}%"
     },
-    "openWork": "Open Work"
+    "openWork": "Open Task"
   },
   "priorities": {
     "job": "Decide what to act on now.",
@@ -1705,7 +1705,7 @@
       "settings": "Settings",
       "tasks": "Tasks",
       "activity": "Recent activity",
-      "work": "Work"
+      "work": "Task"
     },
     "tlRange": {
       "p": {
@@ -2346,10 +2346,10 @@
     "cartons_other": "{{n}} cartons"
   },
   "work": {
-    "title": "Work · {{role}}",
+    "title": "Task · {{role}}",
     "cancelled": "Cancelled",
     "job": "Decide what to act on, then get it done and confirmed.",
-    "tabsAria": "Work",
+    "tabsAria": "Task",
     "tab": {
       "decide": "To decide",
       "progress": "In progress",
