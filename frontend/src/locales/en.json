@@ -1690,7 +1690,9 @@
       "home": "Home",
       "floor": "Floor",
       "analyse": "Analyse",
-      "setup": "Data & rules"
+      "setup": "Data & rules",
+      "more": "More",
+      "mine": "Your screens"
     },
     "views": {
       "dashboard": "Dashboard",

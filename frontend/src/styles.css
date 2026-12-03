@@ -150,6 +150,8 @@ nav.side .ngrp .chev{display:inline-flex;transition:transform .15s}
 nav.side .ngrp[aria-expanded="false"] .chev{transform:rotate(-90deg)}
 nav.side .nlist{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
 nav.side .nlist[hidden]{display:none}
+nav.side .nmore{margin-top:18px;border-top:1px solid var(--line);border-radius:0;padding-top:4px}   /* UX fix 11 */
+nav.side .nmore .gcount{text-transform:none;letter-spacing:0;font-weight:400}
 nav.side .nlist button{width:100%;padding-left:16px}
 nav.side button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 nav.side .ngrp .gcount{font-size:var(--fs-xs);font-weight:600;letter-spacing:0;text-transform:none;color:var(--accent)}

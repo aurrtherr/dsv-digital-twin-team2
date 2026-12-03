@@ -21,6 +21,15 @@ NAV_GROUPS = [
     ["analyse", "Analyse", ["trends", "whatif"]],
     ["setup", "Data & rules", ["checks", "rules", "settings"]],
 ]
+# UX fix 11: each role's own screens (Home first) at the top of the sidebar; the rest sit under a collapsed "More".
+# From the plan's role table, with Priorities + Tasks now one Work page (UX fix 17).
+ROLE_VIEWS = {
+    "out": ["dashboard", "work", "outbound", "trace"],
+    "plan": ["dashboard", "work", "outbound", "whatif"],
+    "in": ["dashboard", "work", "inbound", "trace"],
+    "mgr": ["dashboard", "work", "trends", "whatif", "settings"],
+    "dq": ["dashboard", "work", "checks", "rules"],
+}
 VIEW_NAMES = [["dashboard", "Dashboard"], ["work", "Task"], ["outbound", "Outbound"], ["inbound", "Inbound"],
               ["trace", "Milkrun trace"], ["trends", "Trends"], ["whatif", "What-if"], ["checks", "Data checks"], ["rules", "Rules"],
               ["settings", "Settings"], ["activity", "Recent activity"]]
@@ -43,7 +52,7 @@ def make_ctx(t: int, at: int | None, role: str) -> Ctx:
 
 
 def meta() -> dict:
-    return {"T0": T0, "T1": T1, "roles": ROLES, "assign": ASSIGN, "views": VIEW_NAMES, "navGroups": NAV_GROUPS,
+    return {"T0": T0, "T1": T1, "roles": ROLES, "assign": ASSIGN, "views": VIEW_NAMES, "navGroups": NAV_GROUPS, "roleViews": ROLE_VIEWS,
             "projViews": PROJ_VIEWS, "cfgMeta": CFG_META, "cfgDef": CFG_DEF,
             "tlPast": {k: v[0] for k, v in TL_PAST.items()}, "tlNext": {k: v[0] for k, v in TL_NEXT.items()},
             "days": [[16 + k, day_label(16 + k).replace(" Aug", "")] for k in range(8)]}

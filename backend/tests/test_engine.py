@@ -265,6 +265,13 @@ def test_dashboard_per_role(store, monkeypatch):
     monkeypatch.setattr(svc, "get_store", lambda: store)
     assert svc.meta()["navGroups"][0][2] == ["dashboard", "work"]   # UX fix 17: Priorities and Tasks are one Work page
     assert "shift" not in [v[0] for v in svc.meta()["views"]]
+    # UX fix 11: each role has 4-6 own screens, Home first; every other screen is under "More" (2 clicks at most)
+    m = svc.meta()
+    every = [v[0] for v in m["views"]]
+    for role, own in m["roleViews"].items():
+        assert role in m["roles"] and own[:2] == ["dashboard", "work"] and 4 <= len(own) <= 6 and set(own) <= set(every)
+        assert set(own) | {v for g in m["navGroups"] for v in g[2]} == set(every)
+    assert set(m["roleViews"]) == set(m["roles"])
     for T in (FRI_0900, 17 * 1440 + 180):
         for role in ["in", "out", "plan", "mgr", "dq"]:
             d = svc.frame(T, None, role, "dashboard", {})["data"]

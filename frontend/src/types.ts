@@ -17,6 +17,7 @@ export interface Meta {
   assign: Record<string, Role>;
   views: [string, string][];
   navGroups: [string, string, string[]][];
+  roleViews: Record<string, string[]>;   // UX fix 11: each role's own screens, Home first; the rest go under "More"
   projViews: string[];
   cfgMeta: [string, string, string, string, number, number, number][];
   cfgDef: Record<string, number>;
