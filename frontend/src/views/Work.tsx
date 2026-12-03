@@ -7,6 +7,7 @@ import { Select } from '../components/Select';
 import type { Card } from '../types';
 import { Goal, Packing } from './Priorities';
 import i18n from '../i18n';
+import { clearTourTab, useTourTab } from '../components/Tour';
 
 // Home · Work (UX fix 17): Priorities and Tasks on one page. The goal bar, then three tabs: To decide (the Priorities
 // cards and packing groups), In progress (open tasks with the Fix 4 filters and grouping) and Done (done, cancelled and
@@ -122,8 +123,10 @@ export default function Work() {
   const { frame, ui, set, newTask } = useApp();
   const w = frame.data, pri = w.pri, tk = w.tasks;
   // The tab picked last for this role (saved in whtwin.ui.v1); the first time, To decide when a card needs acting on now
-  const tab: WorkTab = (ui.workTab?.[ui.role] as WorkTab) || w.openOn;
-  const pick = (k: WorkTab) => set({ workTab: { ...(ui.workTab || {}), [ui.role]: k } });
+  // (during the tour's Task step: To decide, without saving it; UX fix 12b)
+  const tourTab = useTourTab() as WorkTab | null;
+  const tab: WorkTab = tourTab || (ui.workTab?.[ui.role] as WorkTab) || w.openOn;
+  const pick = (k: WorkTab) => { clearTourTab(); set({ workTab: { ...(ui.workTab || {}), [ui.role]: k } }); };
   const [sel, setSel] = useState<string | null>(null);
   const [filter, setFilter] = useState('mine');
   const [by, setBy] = useState('none');

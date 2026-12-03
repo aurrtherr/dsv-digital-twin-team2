@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import i18n from '../i18n';
 import { Mascot, preloadMascots } from './Mascot';
 import type { TourRun, TourStep } from '../tour/steps';
@@ -80,6 +80,13 @@ function place(holes: R[], vw: number, vh: number, bw: number, bh: number, ms: n
   return best!.g;
 }
 
+// UX fix 12b: the Task tab a step shows (To decide). Held here, not in whtwin.ui.v1, so the person's own tab is kept.
+let tourTab: string | null = null;
+const tabSubs = new Set<() => void>();
+const setTourTab = (v: string | null) => { if (v !== tourTab) { tourTab = v; tabSubs.forEach(f => f()); } };
+export const clearTourTab = () => setTourTab(null);
+export const useTourTab = () => useSyncExternalStore(f => { tabSubs.add(f); return () => { tabSubs.delete(f); }; }, () => tourTab);
+
 const POINT: Record<string, string> = { right: 'point_left', left: 'point_right', below: 'point_up', above: 'point_down', none: 'idle_wait' };
 const same = (a: Geo | null, b: Geo) => !!a && JSON.stringify(a) === JSON.stringify(b);
 
@@ -106,6 +113,8 @@ export function Tour({ run, dark, view, loading, go, onEnd }: {
     return () => { const b = back.current as HTMLElement | null; (b && b !== document.body && document.contains(b) ? b : document.querySelector<HTMLElement>('.help-btn'))?.focus?.({ preventScroll: true }); };
   }, []);
   useEffect(() => { if (!brk && step.view && step.view !== view) go(step.view); }, [ci, si, brk]);
+  useEffect(() => { setTourTab(!brk && step.tab ? step.tab : null); }, [ci, si, brk]);
+  useEffect(() => clearTourTab, []);
   useEffect(() => { if (geo) nextEl.current?.focus({ preventScroll: true }); }, [ci, si, brk, !!geo]);   // once the bubble is placed (a hidden one can't take focus)
 
   // follow the highlighted element every frame (scrolling, layout changes, the screen loading)
