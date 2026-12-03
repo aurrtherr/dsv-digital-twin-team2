@@ -30,6 +30,7 @@ The order follows one rule: make the main job work (find the problem, act on it,
 | 17 | Priorities and Tasks become one Work page | Added 2 Dec. Deciding and tracking are one loop; before 11 and 12 so navigation and the tour are built on the final pages | 1 day |
 | 11 | Each role sees its own screens | Safe once each screen has a clear job | Half a day |
 | 12 | Guided tour with Pallet Pal (short and full, per role) and ? help | Explains the finished interface, so it is built last | 2–3 days |
+| 12b | Tour additions: Task step in the short tour, a tour of every screen | Added 3 Dec. The short tour stopped before the priorities, and the full tour showed only "More" for screens outside the role | 1 day |
 | Last | Re-test and compare | Evidence for the final presentation | 30 min |
 
 **Build order from 2 Dec:** 14 (prediction) → 15 (assistant) → 16 (languages) → 17 (Work page) → 11 (role navigation) → 12 (tour) → the last step, the re-test. Fixes 1 to 10, 5b to 5d, 13, 14 and 15 are done; 16 is next.
@@ -472,6 +473,69 @@ Pallet Pal walks each role through its own Dashboard in four steps (See, Diagnos
 - No step's highlight is off-screen or covered by the mascot at 1280 × 800 and 1440 × 900, light and dark.
 - No animation plays longer than 5 seconds; reduced motion shows still images.
 - In the re-test, at least 4 of 5 testers finish the short tour, and every tester can say what the Predict step showed.
+
+## Fix 12b: Tour additions (Task step, tour of every screen)
+
+Added 3 Dec, after Fix 12 was merged. Two gaps:
+
+- The short tour ends on the Dashboard's "need you" panel. It never opens the Task page, where the priorities are ranked (Act now, Coming up, Waiting on others) and where the work is done.
+- The full tour shows only the role's own screens. A screen outside that list either gets no step, or (for the manager) is covered by a single step pointing at "More". Nothing in the app walks through every module, and the demo needs that.
+
+**Change 1: the short tour gets a fifth step, "Act: the Task page".**
+
+1. It goes after Recommend and before "Where to find the rest". Recommend points at the cards, and this step shows where they are acted on.
+2. The step opens Task on the **To decide** tab. It highlights the tab row and the top of the list: the first priority group, or the "nothing to decide" message when there are no cards.
+3. The text is written for each role, like the other four steps. For example:
+   - Outbound supervisor: "Act now first, then Coming up. Approve a card and it moves to In progress."
+   - Planner: adds the packing groups.
+   - Data owner: names the DQ cards.
+4. The tour does not change the tab the person picked. When the tour ends, Task opens on the tab saved in `whtwin.ui.v1`, as before.
+5. Progress now reads "Step n of 5". "Where to find the rest" and "Done" stay uncounted.
+
+**Change 2: a fourth tour in the ? menu, "Tour of every screen".**
+
+It covers every screen in the app, whatever the role, plus the tools. There are 5 chapters of at most 4 steps, and the person can stop after any chapter:
+
+| Chapter | Steps |
+| --- | --- |
+| 1 Home | Dashboard · Task · the To decide / In progress / Done tabs |
+| 2 Floor | Outbound · Inbound · Milkrun trace · Recent activity |
+| 3 Analyse | Projections (Dashboard) · Trends · What-if |
+| 4 Data and setup | Data checks · Rules · Settings |
+| 5 Tools | Replay the week · Display mode · Ask Dymos · the ? menu |
+
+1. That is 17 steps, about 5 minutes. It is opt-in only and never offered on first log-in, because the research above shows long tours are rarely finished \[15\].
+2. If a screen is not one of the role's own, its step opens the "More" group (as clicking the link does) and adds one line: "For your role, this is under More."
+3. Each step uses the existing `tour.screen.*` text. The only new texts are the ? menu step, the "under More" line and the chapter name "Data and setup".
+4. The ? menu lists four tours:
+   - Short tour (1 min)
+   - Tour of my screens (the current full tour, renamed so the two long tours are told apart)
+   - Tour of every screen (about 5 min)
+   - Tour of this screen
+5. Everything else works as in Fix 12:
+   - Pallet Pal's placement and the 5-second animation limit, with a still image under reduced motion.
+   - Keys, touch, Skip and Esc, and moving focus into the bubble and back.
+   - Display mode and Ask Dymos stay off during a tour.
+   - It does not change `tourSeen`.
+
+**Files.**
+- `tour/steps.ts`: the Task step, per role; `allTour()`.
+- `components/Tour.tsx`: chapter count, the "under More" line.
+- `components/Help.tsx`: the fourth button.
+- `App.tsx`: the new tour kind.
+- `views/Work.tsx`: a tab shown only during the tour, which is not saved.
+- en.json and zh.json.
+
+There are no backend, rule or number changes.
+
+**Success criteria**
+
+- Short tour: 5 counted steps for every role. Step 5 shows Task on To decide, and the highlight is on screen and not covered. Afterwards, Task opens on the tab the person had picked.
+- The short tour still takes under 60 seconds, reading time included. If not, shorten the step texts rather than drop a step.
+- Tour of every screen: for each of the 5 roles, all 11 screens get at least one step, plus Replay, Display mode, Ask Dymos and ?. No chapter has more than 4 steps, and stopping after a chapter works.
+- On screens that are not the role's own, the More group is open and the "under More" line shows. On the role's own screens, the line does not show.
+- No highlight is off-screen or covered by the mascot at 1280 × 800 and 1440 × 900, light and dark, in all 4 tours.
+- Every new text is in English and 中文, and the client-name check passes.
 
 ## Fix 14: Prediction layer you can check
 
