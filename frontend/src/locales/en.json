@@ -1677,7 +1677,23 @@
       "p1a": "Dymos replays one real week of the client’s data. Open",
       "p1b": "and drag the timeline: left of now is the past (real data, actions off), right of now is a projection from this week’s pace.",
       "keysH": "Keys on the timeline:",
-      "keys": "← → one hour (Shift: 6 hours) · Page Up / Page Down: next landmark · Home / End · N: back to now."
+      "keys": "← → one hour (Shift: 6 hours) · Page Up / Page Down: next landmark · Home / End · N: back to now.",
+      "toursH": "Tours with Pallet Pal",
+      "short": "Short tour (1 min)",
+      "full": "Full tour (4 chapters)",
+      "screen": "Tour of this screen",
+      "statusH": "What each status means",
+      "st": {
+        "act": "Already a problem: act now.",
+        "soon": "Will become a problem today if nothing changes; the time says when.",
+        "ok": "Within its limit or target.",
+        "info": "For information; no limit applies."
+      },
+      "lateH": "What Late means",
+      "late": "An order released after its planned date is a signal to review, not proof that it is late.",
+      "keysTitle": "Keyboard keys",
+      "tourKeysH": "In a tour:",
+      "tourKeys": "→, Enter or Space: next · ←: back · Esc: leave the tour."
     },
     "banner": {
       "past": "You are looking back at {{when}}.",
@@ -2360,5 +2376,209 @@
     "done": "Done",
     "cancelledH": "Cancelled",
     "doneEmpty": "Nothing done yet. Approved cards land here once the data shows them resolved or everyone has ticked their part."
+  },
+  "tour": {
+    "skip": "Skip tour",
+    "next": "Next",
+    "back": "Back",
+    "doneBtn": "Done",
+    "step": "Step {{n}} of {{of}}",
+    "chapter": "Chapter {{n}} of {{of}} · {{name}}",
+    "hint": "Click the dimmed area or press → to go on, ← to go back, Esc to leave.",
+    "notHere": "This part is not on the screen right now.",
+    "nextCh": "Next chapter",
+    "stop": "Stop here",
+    "chEnd": {
+      "h": "End of {{name}}",
+      "p": "Go on to {{next}}, or stop here. The full tour stays in the ? menu."
+    },
+    "ch": {
+      "home": "Home",
+      "floor": "Floor",
+      "data": "Data & rules",
+      "analyse": "Analyse",
+      "tools": "Tools"
+    },
+    "welcome": {
+      "h": "Hi, I’m Pallet Pal",
+      "p": "Want a quick look around the {{role}} Dashboard? It takes about a minute, and you can stop at any time.",
+      "take": "Take the 1-minute tour",
+      "skip": "Skip for now"
+    },
+    "bye": {
+      "h": "No problem",
+      "p": "The tours are in the ? menu whenever you want them.",
+      "ok": "OK"
+    },
+    "rest": {
+      "h": "Where to find the rest",
+      "p": "Your screens are in the sidebar, the others under More. The ? menu has the tours and what each status means; Ask Dymos answers questions about the data."
+    },
+    "done": {
+      "h": "You’re all set",
+      "p": "That’s the tour. You can take it again from the ? menu at any time."
+    },
+    "short": {
+      "in": {
+        "see": {
+          "h": "See: deliveries waiting at the dock",
+          "p": "Deliveries docked but not yet received, against the usual for this hour."
+        },
+        "diagnose": {
+          "h": "Diagnose: where it is stuck",
+          "p": "The longest waits by delivery type. A bar turns red only when it passes its limit."
+        },
+        "predict": {
+          "h": "Predict: the dock at 18:00",
+          "p": "The dotted line projects how many deliveries will be at the dock at 18:00, with a range. A projection, not real data."
+        },
+        "recommend": {
+          "h": "Recommend: what needs you",
+          "p": "Cards such as IN-01 say what to do and why. An Act now card is already a problem; approve it to send it to your team."
+        }
+      },
+      "out": {
+        "see": {
+          "h": "See: open orders past their planned day",
+          "p": "Orders still here after the day they were planned to leave, against the usual for this hour."
+        },
+        "diagnose": {
+          "h": "Diagnose: where it is stuck",
+          "p": "Overdue orders by country and forwarder. Red bars are over the limit; click one for its orders."
+        },
+        "predict": {
+          "h": "Predict: the 18:00 cut-off",
+          "p": "The dotted line projects where today’s numbers will be at the 18:00 cut-off, with a range. A projection, not real data."
+        },
+        "recommend": {
+          "h": "Recommend: what needs you",
+          "p": "Cards such as OUT-03 under Coming up say what to do before it becomes a problem. Approve one to hand it to your team."
+        }
+      },
+      "plan": {
+        "see": {
+          "h": "See: due today, not fully packed",
+          "p": "How many of today’s orders are still to pack before the 12:00 check."
+        },
+        "diagnose": {
+          "h": "Diagnose: unpacked orders",
+          "p": "Unpacked orders by country and forwarder, biggest first, so you know what to pack first."
+        },
+        "predict": {
+          "h": "Predict: the 12:00 check",
+          "p": "The dotted line projects the packed share at the 12:00 check, with a range. A projection, not real data."
+        },
+        "recommend": {
+          "h": "Recommend: propose a change",
+          "p": "OUT-06 cards suggest what to pack first. You propose it; the outbound supervisor approves it."
+        }
+      },
+      "mgr": {
+        "see": {
+          "h": "See: on time this week",
+          "p": "The share of orders handed over on their planned day this week, against the 70% target."
+        },
+        "diagnose": {
+          "h": "Diagnose: forwarders with the most overdue orders",
+          "p": "Which forwarders hold the most overdue orders, biggest first. Red means over the limit."
+        },
+        "predict": {
+          "h": "Predict: on time by midnight",
+          "p": "The dotted line projects today’s on-time share to midnight, with a range. A projection, not real data."
+        },
+        "recommend": {
+          "h": "Recommend: MGR cards and people",
+          "p": "MGR cards and People needed say where to act. Try a change in What-if before you decide."
+        }
+      },
+      "dq": {
+        "see": {
+          "h": "See: open data issues",
+          "p": "How many records have a data problem that is not yet labelled."
+        },
+        "diagnose": {
+          "h": "Diagnose: issues by check",
+          "p": "Which data checks find the most issues, biggest first."
+        },
+        "predict": {
+          "h": "Predict: open issues at 18:00",
+          "p": "The dotted line projects the open issues at 18:00, with a range. A projection, not real data."
+        },
+        "recommend": {
+          "h": "Recommend: DQ cards",
+          "p": "DQ cards say which records to label. Approve one and the records are labelled at once."
+        }
+      }
+    },
+    "screen": {
+      "dashboard": {
+        "h": "Dashboard",
+        "p": "See how today is going: your key numbers, where work is stuck, the projection and what needs you."
+      },
+      "work": {
+        "h": "Task",
+        "p": "Decide what to act on, then get it done and confirmed. Approved cards become tasks."
+      },
+      "workTabs": {
+        "h": "To decide, In progress, Done",
+        "p": "To decide holds the cards, In progress the tasks being worked on, and Done the finished ones with their history."
+      },
+      "outbound": {
+        "h": "Outbound",
+        "p": "Get today’s orders handed over on their planned day: what is open, late or at risk."
+      },
+      "inbound": {
+        "h": "Inbound",
+        "p": "Get today’s deliveries received on time: what is waiting, for how long, and where it goes."
+      },
+      "trace": {
+        "h": "Milkrun trace",
+        "p": "Follow one carton from the dock to the forwarder. Milkrun is the one flow where a carton keeps its ID."
+      },
+      "activity": {
+        "h": "Recent activity",
+        "p": "See what happened in the warehouse in the last few hours."
+      },
+      "trends": {
+        "h": "Trends",
+        "p": "Look back over the week, find what keeps going wrong and why, and decide what to change."
+      },
+      "whatif": {
+        "h": "What-if",
+        "p": "Plan the staff for a change in volume and see the projected effect before you decide."
+      },
+      "checks": {
+        "h": "Data checks",
+        "p": "Find the records that look wrong and mark them as checked."
+      },
+      "rules": {
+        "h": "Rules",
+        "p": "Every rule the twin watches, who acts on it and why."
+      },
+      "settings": {
+        "h": "Settings",
+        "p": "Set how the app looks, the alert limits and who gets each rule’s tasks."
+      },
+      "more": {
+        "h": "The floor screens",
+        "p": "Outbound, Inbound and Milkrun trace are under More, one click away."
+      },
+      "proj": {
+        "h": "Projections",
+        "p": "Dotted lines and the word Projected show where a number is heading, with a range. Hover for how it was worked out."
+      },
+      "replay": {
+        "h": "Replay the week",
+        "p": "Open the timeline to look back at any hour of the week, or move right of now to see a projection."
+      },
+      "display": {
+        "h": "Display mode",
+        "p": "Shows your Dashboard large on a wall screen. It also starts by itself after a few minutes with no input."
+      },
+      "ask": {
+        "h": "Ask Dymos",
+        "p": "Ask a question about the data in plain words. Answers point to the card or screen they come from."
+      }
+    }
   }
 }
