@@ -11,6 +11,9 @@ import { useNumberTween } from './components/tween';
 import { DisplayMode, IDLE_CHOICES, IDLE_MS_PER_MIN, useIdleDisplay } from './components/DisplayMode';
 import { WakeUp } from './components/WakeUp';
 import { AskButton, Assistant } from './components/Assistant';
+import { Bye, Tour, Welcome } from './components/Tour';
+import { Help } from './components/Help';
+import { fullTour, screenTour, shortTour, type TourRun } from './tour/steps';
 import { Icon, Scene, Term } from './components/common';
 // Header is navy (--header) in both themes, so it always uses the white mark (brand rule).
 const MARK = new URL('./assets/brand/logo/dymos-mark-white.svg', import.meta.url).href;
@@ -92,6 +95,9 @@ export default function App() {
   const [toast, setToast] = useState<{ msg: string; undo: Record<string, unknown> | null } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [help, setHelp] = useState(false);
+  // UX fix 12: the guided tour. Seen or skipped is saved per role in whtwin.ui.v1 (tourSeen); a role that has neither gets the welcome card
+  const [tour, setTour] = useState<TourRun | null>(null);
+  const [bye, setBye] = useState(false);
   const { t, i18n: i18 } = useTranslation();
   // UX fix 16: the language is part of the UI settings (saved in this browser) and switches at once, no reload
   useEffect(() => { const l = ui.lang || 'en'; if (i18.language !== l) i18.changeLanguage(l); }, [ui.lang]);
@@ -279,8 +285,14 @@ export default function App() {
   const [display, setDisplay] = useState(false);
   const [dash, setDash] = useState<Frame | null>(null);
   const idleMin = IDLE_CHOICES.includes(ui.idleMin) ? ui.idleMin : 2;
-  const idle = useIdleDisplay({ enabled: !!(user && meta && frame) && ui.idleOn !== false, ms: idleMin * IDLE_MS_PER_MIN, active: display,
-    onStart: () => setDisplay(true), onStop: () => { setDisplay(false); setDash(null); } });   // next time starts from the current hour
+  // UX fix 12: no Display mode and no Ask Dymos panel while the welcome card, a tour or the goodbye card is on screen
+  const welcome = !!(user && meta && frame) && !ui.tourSeen?.[ui.role] && !tour;
+  const touring = welcome || !!tour || bye;
+  const touringRef = useRef(touring);
+  touringRef.current = touring;
+  useEffect(() => { if (touring && ui.asstOpen) set({ asstOpen: false }); }, [touring, ui.asstOpen]);
+  const idle = useIdleDisplay({ enabled: !!(user && meta && frame) && ui.idleOn !== false && !touring, ms: idleMin * IDLE_MS_PER_MIN, active: display,
+    onStart: () => { if (!touringRef.current) setDisplay(true); }, onStop: () => { setDisplay(false); setDash(null); } });   // next time starts from the current hour
   useEffect(() => {   // keeps updating as the replay clock moves (and after any action)
     if (!display) return;
     let live = true;
@@ -323,7 +335,7 @@ export default function App() {
       seed: () => { act('seed', {}).then(m => m && showToast(m)); },
       saveCfg: (values: Record<string, number | Record<string, string[]>>) => { act('cfg', { values }).then(m => m && showToast(m)); },
       resetCfg: () => { act('cfg-reset', {}).then(m => m && showToast(m)); },
-      displayNow: () => { idle.startNow(); document.documentElement.requestFullscreen?.().catch(() => undefined); },
+      displayNow: () => { if (touringRef.current) return; idle.startNow(); document.documentElement.requestFullscreen?.().catch(() => undefined); },
     };
   }, [meta, frame, fr, ui, set, act, showToast, i18.language]);
 
@@ -349,6 +361,11 @@ export default function App() {
   const setT = (t: number) => { moveDim.current = 't'; set({ t: Math.min(meta.T1, Math.max(meta.T0, t)), at: null }); };
   const step = (dm: number) => setT(ui.t + dm);
   const isDark = ui.theme === 'dark';
+  const startTour = (kind: 'short' | 'full' | 'screen') => {
+    setHelp(false); setBye(false); setDisplay(false);
+    const own = meta.roleViews?.[ui.role] ?? meta.navGroups[0][2];
+    setTour(kind === 'short' ? shortTour(ui.role) : kind === 'full' ? fullTour(ui.role, own) : screenTour(ui.role, frame.view));
+  };
   const View = SCREENS[frame.view] || Shift;
   const ownViews = meta.roleViews?.[ui.role] ?? meta.navGroups[0][2];
   const moreViews = meta.navGroups.flatMap(g => g[2]).filter(k => !ownViews.includes(k));
@@ -367,7 +384,7 @@ export default function App() {
             <button className="theme-btn" type="button" aria-pressed={isDark} onClick={() => set({ theme: isDark ? 'light' : 'dark' })}>{isDark ? t('nav.proto.light') : t('nav.proto.dark')}</button>
             {frame.mode === 'now' && <button className="theme-btn" type="button" onClick={() => app.seed()}>{t('nav.proto.seed')}</button>}
             {/* moved here from the sidebar (UX fix 5) so the Dashboard fits one screen; tasks and decisions are saved on the backend */}
-            <button className="theme-btn" type="button" title={t('nav.proto.resetTip')} onClick={() => { if (confirm(t('nav.proto.resetAsk'))) api.act('reset', {}).then(() => { set({ t: DEFAULT_UI.t, at: null, view: 'dashboard' }); setRev(x => x + 1); }); }}>{t('nav.proto.reset')}</button>
+            <button className="theme-btn" type="button" title={t('nav.proto.resetTip')} onClick={() => { if (confirm(t('nav.proto.resetAsk'))) api.act('reset', {}).then(() => { set({ t: DEFAULT_UI.t, at: null, view: 'dashboard', tourSeen: {} }); setRev(x => x + 1); }); }}>{t('nav.proto.reset')}</button>
             <button className="theme-btn" type="button" aria-expanded="true" onClick={() => set({ protoHidden: true })}>{t('nav.proto.hide')}</button>
           </div>
           <div className="clock">
@@ -392,7 +409,7 @@ export default function App() {
             {mode !== 'now' && <span className={`tl-mode ${mode}`}>{mode === 'past' ? t('nav.lookingBack') : t('nav.projection')}</span>}
             <span className="tl-time num" aria-live="polite">{when(vt)}</span>
             {loading && <span className="tl-loading" role="status" aria-label={t('nav.loadingHour')} title={t('nav.loadingHour')} />}
-            <button type="button" className="tl-btn" aria-expanded={ui.tlOpen} aria-controls="tl-panel" onClick={() => set({ tlOpen: !ui.tlOpen })}>
+            <button type="button" className="tl-btn" data-tour="replay" aria-expanded={ui.tlOpen} aria-controls="tl-panel" onClick={() => set({ tlOpen: !ui.tlOpen })}>
               <Icon n="replay" size={16} /> {t('nav.replay')}</button>
             <button type="button" className="tl-btn help-btn" aria-expanded={help} aria-controls="help-panel" aria-label={t('nav.helpAria')} onClick={() => setHelp(h => !h)}>?</button>
             {!display && <AskButton />}
@@ -410,14 +427,7 @@ export default function App() {
             <div title={t('nav.tl.keys')}><Timeline tl={fr!.timeline} at={ui.at} mode={mode} onSet={setAt} onDrag={onScrub} /></div>
           </div>
         )}
-        {help && (
-          <div className="help-panel" id="help-panel" role="region" aria-label={t('nav.help.label')}>
-            <h2>{t('nav.replay')}</h2>
-            <p>{t('nav.help.p1a')} <b>{t('nav.replay')}</b> {t('nav.help.p1b')}</p>
-            <p><b>{t('nav.help.keysH')}</b> {t('nav.help.keys')}</p>
-            <button type="button" className="btn sm" onClick={() => setHelp(false)}>{t('common.close')}</button>
-          </div>
-        )}
+        {help && <Help onClose={() => setHelp(false)} onTour={startTour} />}
         <div className={`loadbar${loading ? ' on' : ''}`} aria-hidden="true" />
       </header>
       {mode === 'past' && <div className="replay-banner" role="status"><div><b>{t('nav.banner.past', { when: when(vt) })}</b> {t('nav.banner.pastNote')}
@@ -426,7 +436,7 @@ export default function App() {
         {meta.projViews.includes(ui.view) ? t('nav.banner.dashed') : t('nav.banner.noProj')}
         <button type="button" className="btn sm" onClick={() => setAt(null)}>{t('nav.backNow')}</button></div></div>}
 
-      <div className={`shell${frame.view === 'dashboard' ? ' dash-shell' : ''}${ui.asstOpen && !display ? ' asst-on' : ''}`}>
+      <div className={`shell${frame.view === 'dashboard' ? ' dash-shell' : ''}${ui.asstOpen && !display && !touring ? ' asst-on' : ''}`}>
         <nav className="side" aria-label={t('nav.screens')}>
           {/* UX fix 11: the role's own screens first (Home first, no headings), then the rest under "More", collapsed until opened */}
           <ul className="nlist" id="ng-mine" aria-label={t('nav.groups.mine')}>{ownViews.map(k => <li key={k}>{navItem(meta.views.find(v => v[0] === k)!)}</li>)}</ul>
@@ -441,7 +451,7 @@ export default function App() {
             <View />
           </div>
         </main>
-        {!display && <Assistant />}   {/* UX fix 15e: a third column from 1280 px (the page moves over); narrower, slides over the page */}
+        {!display && !touring && <Assistant />}   {/* UX fix 15e: a third column from 1280 px (the page moves over); narrower, slides over the page */}
       </div>
 
       {dlg?.kind === 'approve' && <ApproveDialog c={dlg.c} t={ui.t} meta={meta} onClose={() => setDlg(null)} onSubmit={b => act('approve', { key: dlg.c.key, ...b })} />}
@@ -458,6 +468,14 @@ export default function App() {
           <AppCtx.Provider value={{ ...app, frame: dashT, go: () => undefined }}><Dashboard big /></AppCtx.Provider>
         </DisplayMode>
       )}
+
+      {/* UX fix 12: the welcome card (first log-in per role), the tour, and Pallet Pal's goodbye after a skip */}
+      {welcome && !display && <Welcome role={ui.role} roleName={t(`login.roles.${ui.role}.name`)} dark={isDark}
+        onTake={() => { set({ tourSeen: { ...(ui.tourSeen || {}), [ui.role]: 'seen' } }); startTour('short'); }}
+        onSkip={() => { set({ tourSeen: { ...(ui.tourSeen || {}), [ui.role]: 'skipped' } }); setBye(true); }} />}
+      {tour && <Tour key={JSON.stringify(tour.chapters.map(c => c.steps.map(s => s.id)))} run={tour} dark={isDark} view={frame.view} loading={loading} go={app.go}
+        onEnd={how => { setTour(null); if (how === 'skip') setBye(true); }} />}
+      {bye && !tour && <Bye dark={isDark} onClose={() => setBye(false)} />}
 
       <div className="toast" role="status" aria-live="polite" hidden={!toast}>
         <span>{tx(toast?.msg)}</span>
