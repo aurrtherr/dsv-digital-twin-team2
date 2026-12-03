@@ -299,8 +299,8 @@ export default function App() {
       meta, frame: fr, ui, set, canAct,
       go: (to: string) => {
         const tab = WORK_TAB[to], view = tab ? 'work' : to;
-        const grp = meta.navGroups.find(g => g[2].includes(view));
-        set({ view, navOpen: grp ? { ...ui.navOpen, [grp[0]]: true } : ui.navOpen, ...(tab ? { workTab: { ...(ui.workTab || {}), [ui.role]: tab } } : {}) });
+        const own = meta.roleViews?.[ui.role] ?? meta.navGroups[0][2];   // UX fix 11: a screen under "More" opens More
+        set({ view, navOpen: own.includes(view) ? ui.navOpen : { ...ui.navOpen, more: true }, ...(tab ? { workTab: { ...(ui.workTab || {}), [ui.role]: tab } } : {}) });
         window.scrollTo({ top: 0 });
       },
       jump: (t: number) => { set({ t, at: null }); window.scrollTo({ top: 0 }); },
@@ -350,6 +350,9 @@ export default function App() {
   const step = (dm: number) => setT(ui.t + dm);
   const isDark = ui.theme === 'dark';
   const View = SCREENS[frame.view] || Shift;
+  const ownViews = meta.roleViews?.[ui.role] ?? meta.navGroups[0][2];
+  const moreViews = meta.navGroups.flatMap(g => g[2]).filter(k => !ownViews.includes(k));
+  const moreOpen = ui.navOpen.more === true || moreViews.includes(ui.view);   // remembered in whtwin.ui.v1; always open on a More screen
   const navItem = ([k, n]: [string, string]) => (
     <button type="button" onClick={() => app.go(k)} aria-current={ui.view === k ? 'page' : undefined}>
       {t(`nav.views.${k}`, { defaultValue: n })}{k === 'work' && (frame.workBadge ?? 0) > 0 && <span className="badge" aria-label={t('nav.workBadge', { n: fmt(frame.workBadge ?? 0) })}>{fmt(frame.workBadge ?? 0)}</span>}
@@ -425,20 +428,15 @@ export default function App() {
 
       <div className={`shell${frame.view === 'dashboard' ? ' dash-shell' : ''}${ui.asstOpen && !display ? ' asst-on' : ''}`}>
         <nav className="side" aria-label={t('nav.screens')}>
-          {meta.navGroups.map(([g, lab, keys]) => {
-            const open = ui.navOpen[g] !== false;
-            return (
-              <Fragment key={g}>
-                <button type="button" className="ngrp" aria-expanded={open} aria-controls={`ng-${g}`} onClick={() => set({ navOpen: { ...ui.navOpen, [g]: !open } })}>
-                  <span>{t(`nav.groups.${g}`, { defaultValue: lab })}{keys.includes('work') && (frame.workBadge ?? 0) > 0 && !open && <span className="gcount"> · {t('nav.toDo', { n: fmt(frame.workBadge ?? 0) })}</span>}</span><span className="chev" aria-hidden="true"><Icon n="chevron-down" size={16} /></span>
-                </button>
-                <ul className="nlist" id={`ng-${g}`} hidden={!open}>{keys.map(k => <li key={k}>{navItem(meta.views.find(v => v[0] === k)!)}</li>)}</ul>
-              </Fragment>
-            );
-          })}
+          {/* UX fix 11: the role's own screens first (Home first, no headings), then the rest under "More", collapsed until opened */}
+          <ul className="nlist" id="ng-mine" aria-label={t('nav.groups.mine')}>{ownViews.map(k => <li key={k}>{navItem(meta.views.find(v => v[0] === k)!)}</li>)}</ul>
+          <button type="button" className="ngrp nmore" aria-expanded={moreOpen} aria-controls="ng-more" onClick={() => set({ navOpen: { ...ui.navOpen, more: !moreOpen } })}>
+            <span>{t('nav.groups.more')} <span className="gcount">({moreViews.length})</span></span><span className="chev" aria-hidden="true"><Icon n="chevron-down" size={16} /></span>
+          </button>
+          <ul className="nlist" id="ng-more" hidden={!moreOpen}>{moreViews.map(k => <li key={k}>{navItem(meta.views.find(v => v[0] === k)!)}</li>)}</ul>
         </nav>
         <main id="main">
-          <div className="mobile-nav" aria-label={t('nav.screens')}>{meta.views.map(v => <Fragment key={v[0]}>{navItem(v)}</Fragment>)}</div>
+          <div className="mobile-nav" aria-label={t('nav.screens')}>{[...ownViews, ...moreViews].map(k => <Fragment key={k}>{navItem(meta.views.find(v => v[0] === k)!)}</Fragment>)}</div>
           <div id="view" ref={viewEl} aria-busy={loading} data-vt={frame.at ?? frame.t}>
             <View />
           </div>

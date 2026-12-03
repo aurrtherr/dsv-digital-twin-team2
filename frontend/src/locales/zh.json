@@ -1690,7 +1690,9 @@
       "home": "首页",
       "floor": "现场",
       "analyse": "分析",
-      "setup": "数据与规则"
+      "setup": "数据与规则",
+      "more": "更多",
+      "mine": "您的页面"
     },
     "views": {
       "dashboard": "仪表板",
