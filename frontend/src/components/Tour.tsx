@@ -101,7 +101,7 @@ export function Tour({ run, dark, view, loading, go, onEnd }: {
   const nextEl = useRef<HTMLButtonElement>(null);
   const back = useRef<Element | null>(null);
   const ch = run.chapters[ci], step = ch.steps[si];
-  const full = run.kind === 'full', lastCh = ci === run.chapters.length - 1, lastStep = si === ch.steps.length - 1;
+  const full = run.kind === 'full' || run.kind === 'all', lastCh = ci === run.chapters.length - 1, lastStep = si === ch.steps.length - 1;
   const end = step.id === 'done';
   const counted = ch.steps.filter(s => s.counted !== false);
   const n = counted.indexOf(step) + 1;
@@ -192,6 +192,7 @@ export function Tour({ run, dark, view, loading, go, onEnd }: {
         {full && <p className="tour-ch">{tt('chapter', { n: ci + 1, of: run.chapters.length, name: chName(ch) })}</p>}
         <h2 id="tour-h">{head}</h2>
         <p id="tour-p">{body}</p>
+        {!brk && step.more && <p className="small tour-more">{tt('underMore')}</p>}
         {g && !g.found && step.target && !brk && <p className="muted small">{tt('notHere')}</p>}
         {!brk && !end && (
           <div className="tour-prog">
