@@ -42,13 +42,13 @@ def migrate_cfg(cfg: dict) -> bool:
 CFG_CHOICES = {"prodDays": [[5, "Weekdays (Mon–Fri)"], [7, "All 7 days (Mon–Sun)"]]}
 # key, label, unit, used by, min, max, step
 CFG_META = [
-    ["cut", "Escalation cut-off on the planned day", "h (24 h clock)", "OUT-03", 12, 23, 1],
+    ["cut", "Escalation cut-off on the planned day (assumption: forwarder cut-offs not confirmed)", "h (24 h clock)", "OUT-03", 12, 23, 1],
     ["created", "Late-created hour on the planned day", "h", "OUT-02", 8, 18, 1],
     ["fwd", "Overdue orders per forwarder", "orders", "OUT-04", 5, 100, 5],
     ["ctry", "Overdue orders per country", "orders", "OUT-05", 10, 200, 10],
     ["milk", "Milkrun carton with no order after", "minutes", "IN-04", 30, 480, 30],
     ["hvWait", "High-value delivery waiting longer than", "h", "IN-02", 1, 24, 1],
-    ["ontime", "On-time target for a planned day", "%", "MGR-01 and KPIs", 50, 100, 5],
+    ["ontime", "On-time target for a planned day (assumption, not confirmed)", "%", "MGR-01 and KPIs", 50, 100, 5],
     ["fwdLate", "Forwarder late share worth a review", "%", "MGR-02", 50, 100, 5],
     ["fwdMin", "Minimum orders for that forwarder review", "orders", "MGR-02", 10, 200, 10],
     ["zone", "Share of receipts to SEQ / HBS zones", "%", "MGR-03", 10, 60, 5],
