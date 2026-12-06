@@ -41,7 +41,8 @@ def avg(xs):
 #   ok   = OK        (at or better than usual)
 #   info = Info      (context, no good or bad direction)
 # The rules that decide a status are unchanged; only the names shown are.
-STATE_WORD = {"act": M("common.st.act", "Act now"), "soon": M("common.st.soon", "Coming up"), "ok": "OK", "info": M("common.st.info", "Info")}
+STATE_WORD = {"act": M("common.st.act", "Act now"), "soon": M("common.st.soon", "Coming up"), "ok": "OK", "info": M("common.st.info", "Info"),
+              "review": M("common.st.review", "Review")}
 def SEV_LAB(c: dict) -> list:
     """Card severity → badge (I34): red Act now = already late; amber Act next = not late yet.
     "Coming up" is kept only for the Coming up today section (predictions)."""
@@ -78,7 +79,8 @@ def confirm_text(done: str | None) -> str:
     return CONFIRM.get(done, done[:1].lower() + done[1:])
 
 
-STAT = {"ok": ["✓", "OK"], "soon": ["●", M("common.st.soon", "Coming up")], "act": ["▲", M("common.st.act", "Act now")], "info": ["", M("common.st.info", "Info")]}
+STAT = {"ok": ["✓", "OK"], "soon": ["●", M("common.st.soon", "Coming up")], "act": ["▲", M("common.st.act", "Act now")], "info": ["", M("common.st.info", "Info")],
+        "review": ["", M("common.st.review", "Review")]}   # DSV 4 Dec: past the planned day only, blue, never red
 
 
 ROLE_INFO = {
@@ -223,6 +225,8 @@ def kpi_status(ctx: Ctx, k: dict, v: float) -> str:
         return "ok" if v >= k["target"] else "soon" if v >= k["target"] - 10 else "act"
     if k.get("mode") == "review":
         return "soon" if v > 0 else "ok"
+    if k.get("mode") == "remind":   # DSV 4 Dec: past the planned day alone is not an alert, so grey "Review", never red
+        return "ok" if v == 0 else "review"
     if k.get("mode") == "info" or k.get("base") is None:
         return "info"
     if k.get("dir") == "up":
@@ -362,16 +366,16 @@ def role_kpis(ctx: Ctx, snap: Snap, pick: list[str] | None = None, view: str | N
 
     wk = lambda k: D.in_lines_day.get(k, 0) + D.out_lines_day.get(k, 0)
     yl = mdayn(y) if y is not None else ""
-    past_k = hour_kpi("past", lab=M("common.kpi.past", "Open orders past planned day"), **{"def": M("common.kpi.pastDef", "Not yet handed over, and the planned day has passed.")}, go="outbound", goLab=M("common.kpi.seeOrders", "See orders"))
+    past_k = hour_kpi("past", mode="remind", lab=M("common.kpi.past", "Open orders past planned day"), **{"def": M("common.kpi.pastDef", "Not yet handed over, and the planned day has passed.")}, go="outbound", goLab=M("common.kpi.seeOrders", "See orders"))
     np_k = hour_kpi("notPacked", lab=M("common.kpi.notPacked", "Due today, not fully packed"), **{"def": M("common.kpi.notPackedDef", "Planned for today with cartons still to pack.")}, go="outbound", goLab=M("common.kpi.seeOrders", "See orders"))
-    top_g = lambda: hour_kpi("topGroup", lab=M("common.kpi.largest", "Largest group past planned day"), **{"def": M("common.kpi.largestDef", "Most orders past their planned day for one country and forwarder. One pickup clears it.")}, go="outbound", goLab=M("common.kpi.seeGroups", "See groups"))
+    top_g = lambda: hour_kpi("topGroup", mode="remind", lab=M("common.kpi.largest", "Largest group past planned day"), **{"def": M("common.kpi.largestDef", "Most orders past their planned day for one country and forwarder. One pickup clears it.")}, go="outbound", goLab=M("common.kpi.seeGroups", "See groups"))
     due_k = lambda go: hour_kpi("due", lab=M("common.kpi.due", "Orders due today"), mode="info", **{"def": M("common.kpi.dueDef", "Planned for today and not yet handed over.")}, go=go, goLab=M("common.kpi.seePacking", "See packing priorities") if go == "atrisk" else M("common.kpi.seeOrders", "See orders"))
     packed_k = lambda: hour_kpi("packedDue", lab=M("common.kpi.packed", "Due today already packed"), pct=True, dir="up", **{"def": M("common.kpi.packedDef", "Share of today’s orders ready for pickup.")})
     dock_k = lambda: hour_kpi("dock", lab=M("common.kpi.dock", "Deliveries waiting at the dock"), **{"def": M("common.kpi.dockDef", "Docked but not yet received.")}, go="inbound", goLab=M("common.kpi.seeDeliveries", "See deliveries"))
     over_k = lambda: hour_kpi("dockOver", lab=M("common.kpi.overUsual", "Waiting longer than usual"), **{"def": M("common.kpi.overUsualDef", "Over the usual dock-to-receipt time for their type (90% finish within it).")}, go="inbound", goLab=M("common.kpi.seeDeliveries", "See deliveries"))
     lines_in = lambda: lines(lambda k: D.in_lines_day.get(k, 0), M("common.kpi.lines", f"Lines received {yl}", yl=yl), M("common.kpi.linesDef", "Inbound lines received that day."), "info")
     stuck_k = lambda d=M("common.kpi.dqDef", "Almost certainly a data issue, not a real wait. Sent to the data owner."), goLab=M("common.kpi.seeChecks", "See data checks"): hour_kpi("stuck", lab=M("common.kpi.dock5", "At the dock over 5 days"), mode="review", **{"def": d}, go="checks", goLab=goLab)
-    fwd_k = lambda lab, d: hour_kpi("fwd20", lab=lab, **{"def": d}, go="outbound", goLab=M("common.kpi.seeFwds", "See forwarders"))
+    fwd_k = lambda lab, d: hour_kpi("fwd20", mode="remind", lab=lab, **{"def": d}, go="outbound", goLab=M("common.kpi.seeFwds", "See forwarders"))
     work_k = lambda: lines(wk, M("common.kpi.workload", f"Workload {yl} (lines)", yl=yl), M("common.kpi.workloadDef", f"Inbound + outbound lines. Over {js_num(cfg['load'])}× the week average means plan extra people.", lim=cfg['load']), "down")
     noplan_k = lambda: hour_kpi("noPlan", lab=M("common.kpi.noPlan", "Open orders with no planned date"), mode="review", **{"def": M("common.kpi.noPlanDef", "Internal movements (Milkrun to ABC, Scrap): not judged against a planned day.")}, go="checks", goLab=M("common.kpi.review", "Review"))
     early_k = lambda: hour_kpi("early", lab=M("common.kpi.planBefore", "Planned before they were created"), mode="review", **{"def": M("common.kpi.planBeforeDef", "They look past their planned day the moment they appear. Label them; don’t delete.")}, go="checks", goLab=M("common.kpi.review", "Review"))
