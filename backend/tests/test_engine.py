@@ -611,7 +611,7 @@ def test_likely_late_is_a_lookup_on_other_days():
     assert all(likely_late(i, t) is None for i in s.past[:200])          # already past their planned day
     i, x = next((i, x) for i, x in shown if x)
     assert x["text"] == f"{round(x['pct'])}% · {x['n']} similar" or x["text"].endswith(f"· {x['n']} similar")
-    assert "similar orders were late" in x["why"] and not re.search(r"\b(will|because|AI)\b", x["why"])
+    assert "similar orders went past their planned day" in x["why"] and not re.search(r"\b(will|because|AI)\b", x["why"])
     # the groups are built from the other weekdays only: Friday's own orders are never counted
     tot = sum(n for n, _ in _similar(t).values())
     other = 0
@@ -706,4 +706,4 @@ def test_time_to_limit(store, monkeypatch):
                 assert x["rule"] in own and re.match(r"^(\d\d:\d\d|midnight)$", x["at"])
                 assert x["at"] == "midnight" or x["at"] > f"{(t % 1440) // 60:02d}:{t % 60:02d}"
     out = time_to_limit(Ctx(store=store, t=19 * 1440 + 14 * 60, role="out"), snapshot(19 * 1440 + 14 * 60))
-    assert all("weighted by how often similar orders were late" in x["text"] for x in out)
+    assert all("weighted by how often similar orders went past their planned day" in x["text"] for x in out)

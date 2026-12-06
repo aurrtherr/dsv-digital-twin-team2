@@ -373,9 +373,9 @@ def likely_late(i: int, t: int, excl: tuple = ()) -> dict | None:
         return None
     pct = 100 * late / n
     kind = "weekend days" if day in WEEKEND else "weekdays"
-    why = M("proj.likely", f"{late} of {n} similar orders were late on the other {kind}: same forwarder ({D.fwds[D.o_fwd[i]]}), "
+    why = M("proj.likely", f"{late} of {n} similar orders went past their planned day on the other {kind}: same forwarder ({D.fwds[D.o_fwd[i]]}), "
             f"created {'before' if early else 'after'} 12:00, {'packed' if packed else 'not packed'} by {hhmm(t)}, "
-            f"due on their own day. Late = released after the planned day.",
+            f"due on their own day. After planned day = handed over after the planned day.",
             late=late, n=n, kind=M("proj.weekendDays" if day in WEEKEND else "proj.weekdays", kind), fwd=D.fwds[D.o_fwd[i]],
             ba=M("proj.before" if early else "proj.after", "before" if early else "after"),
             pk=M("proj.packed" if packed else "proj.notPacked", "packed" if packed else "not packed"), at=Hm(t))

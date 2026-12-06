@@ -67,8 +67,8 @@
     "whatMeans": "What does “{{w}}” mean?",
     "glossary": {
       "late": {
-        "w": "Late",
-        "def": "Handed over on a later calendar day than planned."
+        "w": "After planned day",
+        "def": "Handed over on a later calendar day than planned. The data has no collection day, so this is a signal to review, not proof of lateness."
       },
       "planned": {
         "w": "Planned day",
@@ -186,7 +186,10 @@
       "decidedBy": "Decided by",
       "when": "When",
       "notes": "Notes",
-      "decides": "{{who}} decides"
+      "decides": "{{who}} decides",
+      "followUp": "Follow up",
+      "followUpTo": "Follow up with {{to}}",
+      "markKnown": "Mark as known"
     },
     "proj": {
       "result": "Result",
@@ -198,7 +201,7 @@
       "ifNothing": "If nothing ships. {{method}}",
       "pastAt": "Past planned day at {{at}}",
       "dueAt": "Due today, still open at {{at}}",
-      "dueFoot": "Projected. {{n}} are open now; anything still open at midnight becomes late. {{method}}",
+      "dueFoot": "Projected. {{n}} are open now; anything still open at midnight is past its planned day. {{method}}",
       "cutoff": "Cut-off {{h}}:00",
       "aboutPct": "about {{v}}%",
       "ontimeLab": "On time today, by midnight",
@@ -247,7 +250,7 @@
     "confirm": {
       "handed": "the orders are handed over",
       "handedOrNew": "the orders are handed over or get a new date",
-      "drops": "the overdue count drops",
+      "drops": "the count past planned day drops",
       "packed": "the orders are packed before pickup",
       "linked": "each carton is linked to an order",
       "receipt": "the receipt is posted",
@@ -257,11 +260,11 @@
       "reviewedIn": "it is reviewed with the inbound supervisor",
       "todayOnTime": "today’s on-time figure is in",
       "nextOnTime": "next week’s on-time figure is in",
-      "nextLate": "next week’s late rate for these forwarders is in",
+      "nextLate": "next week’s share after planned day for these forwarders is in",
       "everyone": "everyone has ticked their part"
     },
     "intro": {
-      "out": "Get today’s orders out the door. Start with the biggest overdue groups below.",
+      "out": "Get today’s orders out the door. Start with the biggest groups past their planned day below.",
       "plan": "Plan today’s packing and pickups. Send your suggestions to the outbound supervisor to approve.",
       "in": "Keep deliveries moving from the dock to the shelves. Start with the ones waiting longest.",
       "mgr": "See how the week is going against target, and decide where the team needs help.",
@@ -328,8 +331,8 @@
       "seeOrders": "See orders",
       "notPacked": "Due today, not fully packed",
       "notPackedDef": "Planned for today with cartons still to pack.",
-      "largest": "Largest overdue group",
-      "largestDef": "Most past-due orders for one country and forwarder. One pickup clears it.",
+      "largest": "Largest group past planned day",
+      "largestDef": "Most orders past their planned day for one country and forwarder. One pickup clears it.",
       "seeGroups": "See groups",
       "due": "Orders due today",
       "dueDef": "Planned for today and not yet handed over.",
@@ -350,14 +353,14 @@
       "workload": "Workload {{yl}} (lines)",
       "workloadDef": "Inbound + outbound lines. Over {{lim}}× the week average means plan extra people.",
       "noPlan": "Open orders with no planned date",
-      "noPlanDef": "Internal movements (Milkrun to ABC, Scrap): not judged late.",
+      "noPlanDef": "Internal movements (Milkrun to ABC, Scrap): not judged against a planned day.",
       "review": "Review",
       "planBefore": "Planned before they were created",
-      "planBeforeDef": "They look overdue the moment they appear. Label them; don’t delete.",
-      "fwdOver": "Forwarders with {{n}}+ overdue",
-      "fwdOverDef": "Forwarders holding {{n}} or more overdue orders. Worth a call.",
-      "fwd20": "Forwarders with 20+ overdue",
-      "fwd20Def": "Forwarders holding 20 or more overdue orders. Worth a call.",
+      "planBeforeDef": "They look past their planned day the moment they appear. Label them; don’t delete.",
+      "fwdOver": "Forwarders with {{n}}+ past planned day",
+      "fwdOverDef": "Forwarders holding {{n}} or more orders past their planned day. Worth a check with the Shipping team.",
+      "fwd20": "Forwarders with 20+ past planned day",
+      "fwd20Def": "Forwarders holding 20 or more orders past their planned day. Worth a check with the Shipping team.",
       "dock5Def": "Docked weeks ago with no receipt. Confirm or close the record."
     },
     "page": {
@@ -370,13 +373,13 @@
       "allPacked": "Everything due today is packed.",
       "noDock": "No deliveries waiting at the dock.",
       "dockSub": "Deliveries waiting at the dock, longest wait first.",
-      "lateSub": "Late rate by planned day (weekdays). On-time target 70% = late at most 30%; red bars miss it.",
+      "lateSub": "Share handed over after the planned day, by planned day (weekdays). On-time target 70% = at most 30% after; red bars miss it.",
       "dq02": "DQ-02 · no planned date",
       "dq01": "DQ-01 · planned before created",
       "dq03": "DQ-03 · docked over 5 days",
       "dqSub": "Open suspect records by data check, at this hour.",
       "pastSub": "Open orders past their planned day, by country · forwarder",
-      "noPast": "No past-due orders at this time."
+      "noPast": "No orders past their planned day at this time."
     },
     "order": {
       "notCreated": "Not created yet",
@@ -387,7 +390,7 @@
       "later": "Planned later"
     },
     "likely": {
-      "note": "Likely late = the late share of similar orders on the other days of this week (same forwarder, created before or after 12:00, packed or not by now). Shown for orders due today with at least {{n}} similar orders."
+      "note": "Likely after planned day = the share of similar orders handed over after their planned day on the other days of this week (same forwarder, created before or after 12:00, packed or not by now). Shown for orders due today with at least {{n}} similar orders."
     },
     "table": {
       "showing": "Showing {{cap}} of {{n}}, oldest planned day first."
@@ -465,7 +468,7 @@
       "zonesDef2": "Where today’s receipts go, by quantity received and putaway zone (from the receipt, not when putaway finished). Non-AS = HBS + SEQ. Usual = this week’s other weekdays at the same hour.",
       "atMidnight": "at midnight",
       "around": "around {{u}}",
-      "limFwd": "{{name}}: about {{pj}} overdue projected {{when}}, over the {{lim}}-order limit ({{now}} now; today’s open orders weighted by how often similar orders were late)",
+      "limFwd": "{{name}}: about {{pj}} past planned day projected {{when}}, over the {{lim}}-order limit ({{now}} now; today’s open orders weighted by how often similar orders went past their planned day)",
       "limDock": "The dock queue is projected to go above usual {{when}}",
       "limPack": "About {{n}} orders projected still unpacked at the 12:00 check",
       "limOntime": "Today’s on time is projected to end around {{v}}% at midnight, under the {{tg}}% target",
@@ -476,7 +479,7 @@
       "projHandedBy": "Projected handed over by {{at}}",
       "handedBy": "handed over by {{at}}",
       "limitOut04": "Limit {{v}} (OUT-04)",
-      "overdueBy": "Overdue by country and forwarder",
+      "overdueBy": "Past planned day by country and forwarder",
       "noPast": "No orders are past their planned day",
       "openNotPacked": "Open, not packed",
       "openNotPackedDef": "Orders created and not yet packed.",
@@ -543,7 +546,7 @@
       "projOntimeMid": "Projected on time by midnight (today)",
       "ontimeMidToday": "on time by midnight (today)",
       "limitOut04b": "Limit {{v}} (OUT-04)",
-      "fwdsByOverdue": "Forwarders by overdue orders",
+      "fwdsByOverdue": "Forwarders by orders past planned day",
       "inDocked": "Inbound · docked today",
       "inReceived": "Inbound · received today",
       "inReceivedDef": "Goods receipt since midnight.",
@@ -625,9 +628,9 @@
     "packSubOpen": "by country and forwarder, biggest first",
     "packSub": "by country and forwarder",
     "nothing": "Nothing needs your decision at {{hh}}.",
-    "alreadyLate": "already late",
+    "alreadyLate": "already past planned day",
     "actNext": "Act next",
-    "notLateYet": "not late yet",
+    "notLateYet": "not past planned day yet",
     "goalBar": {
       "noProj": "No projection yet",
       "ok": "On track",
@@ -833,8 +836,8 @@
   "outbound": {
     "job": "Outbound: get today’s orders handed over on their planned day.",
     "tbl": {
-      "likelyHead": "Similar orders were late",
-      "lateShare": "Late share",
+      "likelyHead": "Similar orders went past planned day",
+      "lateShare": "Share after planned day",
       "order": "Order",
       "country": "Country",
       "fwd": "Forwarder",
@@ -843,7 +846,7 @@
       "packed": "Packed",
       "lines": "Lines",
       "cartons": "Cartons",
-      "likely": "Likely late",
+      "likely": "Likely after planned day",
       "notYet": "not yet",
       "dashNote": "“–” = not due today, or too few similar orders.",
       "lookPh": "Order key or ASN",
@@ -854,24 +857,24 @@
       "passes": "Passes usual time",
       "noPass": "No delivery now at the dock passes its usual time before {{at}}.",
       "how": "How: {{m}}",
-      "lanes": "Groups that join the overdue list at midnight if not picked up:"
+      "lanes": "Groups that go past their planned day at midnight if not picked up:"
     },
     "leadEnd": "Open any order to see its lines and cartons.",
-    "where": "Where the overdue orders sit",
+    "where": "Where the orders past their planned day sit",
     "whereSub": "Sorted by orders past their planned day. Pick a row to see its orders.",
     "pastPlanned": "Past planned day",
     "dueToday": "Due today",
     "taskOpen_one": "{{n}} task open",
     "taskOpen_other": "{{n}} tasks open",
     "openAt": "{{n}} open orders at {{hh}}",
-    "waited": "How long the overdue orders have waited",
-    "matrixH": "Overdue orders by forwarder and country",
+    "waited": "How long orders have been past their planned day",
+    "matrixH": "Orders past planned day by forwarder and country",
     "pickCell": "Pick a cell to see that lane’s orders below.",
     "total": "Total",
     "noneOverdue": "No orders are past their planned day.",
     "nOpen": "({{n}} open)",
     "drill": "Order → lines → cartons: open an order key.",
-    "dueGroup": "Due today in this group, most likely late first",
+    "dueGroup": "Due today in this group, most likely to go past planned day first",
     "allGroup": "All open orders in this group, oldest planned day first",
     "show": "Show {{what}}",
     "qtyH": "Shipped quantity (handed over to forwarder)",
@@ -880,11 +883,11 @@
     "share": "Share",
     "noneYet": "Nothing has been handed over yet this week.",
     "b": {
-      "mxTip": "{{lab}} · {{ctry}}: {{n}} overdue, {{pct}}% of all overdue",
+      "mxTip": "{{lab}} · {{ctry}}: {{n}} past planned day, {{pct}}% of all past planned day",
       "other": "Other ({{n}})",
       "other2": "Other ({{n}})",
-      "mxSub": " is the largest cell: {{top}} of {{total}} overdue orders ({{pct}}%).",
-      "mxNote": "The named forwarders and countries cover {{shown}} of {{total}} overdue orders; the rest are in Other, so every total adds up. Stronger red = more orders. A count, not a late rate: a busy lane can be large without being worse.",
+      "mxSub": " is the largest cell: {{top}} of {{total}} orders past planned day ({{pct}}%).",
+      "mxNote": "The named forwarders and countries cover {{shown}} of {{total}} orders past planned day; the rest are in Other, so every total adds up. Stronger red = more orders. A count, not a rate: a busy lane can be large without being worse.",
       "tileFoot": "{{orders}} orders, {{lines}} order lines{{foot}}",
       "other3": "Other ({{n}})",
       "soFar": "so far",
@@ -901,18 +904,18 @@
       "leftOut": "{{n}} lines with conflicting quantities are left out.",
       "noConflict": "No line has conflicting quantities.",
       "noneOverdue": "No orders are past their planned day.",
-      "d1": "1 day late",
-      "d2": "2 days late",
-      "d3": "3–6 days late",
-      "d7": "7+ days late",
+      "d1": "1 day after",
+      "d2": "2 days after",
+      "d3": "3–6 days after",
+      "d7": "7+ days after",
       "ageSub": "Days past their planned day, at {{t}}. ",
       "ageOld": " have waited 3 days or more: chase these first.",
       "ageNone": "None has waited more than 2 days.",
       "groupsNote": "Top {{top}} of {{rows}} groups. “Not packed” = due today with cartons still to pack.",
       "cards": "Outbound cards",
-      "foot": "{{n}} open orders with no planned date are left out of past-due and due-today counts (DQ-02).",
-      "holds": " holds the most overdue orders ({{n}}).",
-      "holdsPacked": " holds the most overdue orders ({{n}}, all packed: the hold-up is the pickup).",
+      "foot": "{{n}} open orders with no planned date are left out of past-planned-day and due-today counts (DQ-02).",
+      "holds": " holds the most orders past planned day ({{n}}).",
+      "holdsPacked": " holds the most orders past planned day ({{n}}, all packed: the hold-up is the pickup).",
       "qtyAssume": "Assumption, to confirm with the client: Qty Shipped is the total of an order line and repeats on each of its carton rows, so it is counted once per order line. The report gives no unit of measure and the total adds up different products, so use it for size and shares, not as a count of pieces. "
     }
   },
@@ -1023,8 +1026,8 @@
   "trends": {
     "job": "Look back over the week, find what keeps going wrong and why, and decide what to change.",
     "lateBy": {
-      "forwarder": "Late orders by forwarder",
-      "country": "Late orders by country"
+      "forwarder": "Orders after planned day by forwarder",
+      "country": "Orders after planned day by country"
     },
     "lateOf": "{{late}} of {{n}}",
     "noEnough": {
@@ -1040,16 +1043,16 @@
     "wholeWeek": "Whole week",
     "flow": "Flow",
     "all": "All",
-    "lateMeans": "Late means",
+    "lateMeans": "After planned day means",
     "tabsA": "On time views",
     "byDay": "By planned day",
     "byFwd": "By forwarder",
     "byCtry": "By country",
-    "overdueNow": "Overdue now",
-    "pickLate": "Show the late orders",
+    "overdueNow": "Past planned day now",
+    "pickLate": "Show the orders after planned day",
     "ctryNote": "Countries with enough orders in the range. A ranking, not a cause.",
-    "mxNote": "Orders overdue at {{at}}, planned in the range. Pick a cell to open that lane on Outbound. A count, not a late rate.",
-    "noneOverdue": "Nothing is overdue at this time.",
+    "mxNote": "Orders past planned day at {{at}}, planned in the range. Pick a cell to open that lane on Outbound. A count, not a rate.",
+    "noneOverdue": "Nothing is past its planned day at this time.",
     "tabsB": "Inbound views",
     "waits": "Dock waits by type",
     "receipts": "Receipts per day",
@@ -1129,7 +1132,7 @@
       "a": {
         "chart": "On-time share by planned day ({{defl}})",
         "target": "Target {{tgt}}% on time (Settings)",
-        "fwdNote": "Forwarders with {{min}}+ orders planned in the range and handed over by {{t}}. Flagged = {{late}}%+ late (MGR-02). A ranking, not a cause."
+        "fwdNote": "Forwarders with {{min}}+ orders planned in the range and handed over by {{t}}. Flagged = {{late}}%+ after planned day (MGR-02). A ranking, not a cause."
       },
       "theTarget": "the target",
       "nAsns": "{{n}} ASNs",
@@ -1180,18 +1183,18 @@
       "card": {
         "target": "Target {{tgt}}% on time",
         "reviewPickup": "Review pickup windows for the days under {{tgt}}% on time ({{d}} lowest)",
-        "fwdLim": "{{late}}%+ late, {{min}}+ orders",
+        "fwdLim": "{{late}}%+ after planned day, {{min}}+ orders",
         "fwdReview": "Set up a weekly review with {{fwd}}",
         "znLim": "SEQ / HBS share above {{z}}% of received lines",
         "changeLimit": "Change limit",
         "znCheck": "Check SEQ / HBS space after {{d}}",
         "loadLim": "{{x}}× the weekday average workload",
         "openWhatif": "Open What-if",
-        "call": "Call {{name}} about overdue orders that repeat",
-        "putFirst": "Put {{name}} first in the plan while overdue orders repeat"
+        "call": "Ask the Shipping team about {{name}}: orders past planned day keep repeating",
+        "putFirst": "Check holds for {{name}} with Shipping Admin: orders past planned day keep repeating"
       },
       "dr": {
-        "late": "Late orders planned {{v}}",
+        "late": "Orders after planned day, planned {{v}}",
         "handed": "Orders handed over {{v}}",
         "noPlan": "Orders created {{v}} with no planned date (DQ-02)",
         "otherChecks": "The other checks count rows, not orders: open Data checks for them.",
@@ -1205,8 +1208,8 @@
       "ansA1_one": "On time {{met}} of {{n}} weekday; {{day}} at {{v}}% (target {{tg}}%)",
       "ansA1_other": "On time {{met}} of {{n}} weekdays; {{day}} at {{v}}% (target {{tg}}%)",
       "noComplete": "No complete day in this range yet",
-      "ansAFwd_one": ". {{n}} forwarder left {{late}}%+ late, most late orders: {{fwd}} ({{v}})",
-      "ansAFwd_other": ". {{n}} forwarders left {{late}}%+ late, most late orders: {{fwd}} ({{v}})",
+      "ansAFwd_one": ". {{n}} forwarder handed over {{late}}%+ after planned day, most such orders: {{fwd}} ({{v}})",
+      "ansAFwd_other": ". {{n}} forwarders handed over {{late}}%+ after planned day, most such orders: {{fwd}} ({{v}})",
       "dot": ".",
       "mixList": "{{items}}",
       "mixZone": "{{z}} {{v}}%",
@@ -1227,23 +1230,23 @@
       "laterHidden": " · later days are hidden until the replay reaches them",
       "f1": "On time missed the {{tg}}% target on {{miss}} of {{n}} weekdays{{defl}}: {{days}}.",
       "dayPct": "{{day}} {{v}}%",
-      "f2": "{{flag}} of {{elig}} forwarders hold {{pct}}% of late orders{{defl}}. Biggest: {{fwd}} ({{late}} of {{n}} late).",
-      "f2od": "{{flag}} of {{elig}} forwarders hold {{pct}}% of late orders{{defl}}. Biggest: {{fwd}} ({{late}} of {{n}} late; {{od}} overdue at {{at}}).",
+      "f2": "{{flag}} of {{elig}} forwarders hold {{pct}}% of orders after planned day{{defl}}. Biggest: {{fwd}} ({{late}} of {{n}} after planned day).",
+      "f2od": "{{flag}} of {{elig}} forwarders hold {{pct}}% of orders after planned day{{defl}}. Biggest: {{fwd}} ({{late}} of {{n}} after planned day; {{od}} past planned day at {{at}}).",
       "f3_one": "SEQ / HBS share was above {{z}}% on {{n}} day; highest {{day}} at {{v}}% ({{k}} of {{all}} lines).",
       "f3_other": "SEQ / HBS share was above {{z}}% on {{n}} days; highest {{day}} at {{v}}% ({{k}} of {{all}} lines).",
       "f4_one": "Workload was above {{x}}× the weekday average on {{n}} day; highest {{day}} at {{r}}× ({{lines}} lines, ≈ {{need}} people for {{staff}}).",
       "f4_other": "Workload was above {{x}}× the weekday average on {{n}} days; highest {{day}} at {{r}}× ({{lines}} lines, ≈ {{need}} people for {{staff}}).",
       "lim": {
-        "forwarder": "{{lim}}+ overdue orders per forwarder",
-        "country": "{{lim}}+ overdue orders per country"
+        "forwarder": "{{lim}}+ orders past planned day per forwarder",
+        "country": "{{lim}}+ orders past planned day per country"
       },
       "rep": {
-        "forwarder_one": "{{n}} forwarder had {{lim}}+ overdue orders at the end of 2 or more days. Most often: {{name}} on {{v}} of {{days}} days (most {{max}}, {{day}}).",
-        "forwarder_other": "{{n}} forwarders had {{lim}}+ overdue orders at the end of 2 or more days. Most often: {{name}} on {{v}} of {{days}} days (most {{max}}, {{day}}).",
-        "country_one": "{{n}} country had {{lim}}+ overdue orders at the end of 2 or more days. Most often: {{name}} on {{v}} of {{days}} days (most {{max}}, {{day}}).",
-        "country_other": "{{n}} countries had {{lim}}+ overdue orders at the end of 2 or more days. Most often: {{name}} on {{v}} of {{days}} days (most {{max}}, {{day}})."
+        "forwarder_one": "{{n}} forwarder had {{lim}}+ orders past planned day at the end of 2 or more days. Most often: {{name}} on {{v}} of {{days}} days (most {{max}}, {{day}}).",
+        "forwarder_other": "{{n}} forwarders had {{lim}}+ orders past planned day at the end of 2 or more days. Most often: {{name}} on {{v}} of {{days}} days (most {{max}}, {{day}}).",
+        "country_one": "{{n}} country had {{lim}}+ orders past planned day at the end of 2 or more days. Most often: {{name}} on {{v}} of {{days}} days (most {{max}}, {{day}}).",
+        "country_other": "{{n}} countries had {{lim}}+ orders past planned day at the end of 2 or more days. Most often: {{name}} on {{v}} of {{days}} days (most {{max}}, {{day}})."
       },
-      "defl": " (late = definition {{d}})",
+      "defl": " (after planned day = definition {{d}})",
       "pqw": {
         "handed": "handed over by 18:00",
         "due": "orders still open at the 18:00 cut-off",
@@ -1468,7 +1471,7 @@
       "min": "{{v}} min",
       "after": "after {{h}}:00",
       "orders": "{{v}}+ orders",
-      "late": "{{v}}%+ late",
+      "late": "{{v}}%+ after planned day",
       "usual": "usual time",
       "base20": "over 20 people"
     },
@@ -1483,9 +1486,9 @@
       "ontimeDef": "Share of orders planned for a day that were handed over on that calendar day",
       "ontimeWho": "Outbound sup., Ops manager",
       "ontimeTarget": "Target {{v}}% (proposed)",
-      "lateDef": "Handed over on a later calendar day than the Planned Post Date (working definition WA-05)",
+      "lateDef": "Handed over on a later calendar day than the Planned Post Date. The planned day stands in for the collection day (assumption WA-05), so it is a signal to review, not proof of lateness",
       "all": "All",
-      "lateTarget": "Waits on the client (PC-01)",
+      "lateTarget": "Client: not a lateness signal on its own (Round 2, 4 Dec)",
       "past": "Past planned day",
       "pastDef": "Open orders whose planned day has passed",
       "pastWho": "Outbound sup., Planner, Ops manager",
@@ -1520,12 +1523,12 @@
         "rule": "OUT-02"
       },
       "fwd": {
-        "lab": "Overdue orders per forwarder",
+        "lab": "Orders past planned day per forwarder (reminder)",
         "unit": "orders",
         "rule": "OUT-04"
       },
       "ctry": {
-        "lab": "Overdue orders per country",
+        "lab": "Orders past planned day per country (reminder)",
         "unit": "orders",
         "rule": "OUT-05"
       },
@@ -1545,7 +1548,7 @@
         "rule": "MGR-01 and KPIs"
       },
       "fwdLate": {
-        "lab": "Forwarder late share worth a review",
+        "lab": "Forwarder share after planned day worth a review",
         "unit": "%",
         "rule": "MGR-02"
       },
@@ -1693,8 +1696,8 @@
         "ok": "Within its limit or target.",
         "info": "For information; no limit applies."
       },
-      "lateH": "What Late means",
-      "late": "An order released after its planned date is a signal to review, not proof that it is late.",
+      "lateH": "What After planned day means",
+      "late": "An order handed over after its planned date is a signal to review, not proof that it is late: the data has no collection day.",
       "keysTitle": "Keyboard keys",
       "tourKeysH": "In a tour:",
       "tourKeys": "→, Enter or Space: next · ←: back · Esc: leave the tour.",
@@ -1787,7 +1790,10 @@
       "atFire": "When it would fire ({{when}})",
       "check": "The twin will check: {{done}}",
       "records_one": "{{n}} record",
-      "records_other": "{{n}} records"
+      "records_other": "{{n}} records",
+      "followTitle": "Follow up",
+      "follow": "Send follow-up",
+      "followTo": "Send follow-up to {{to}}"
     },
     "dm": {
       "ok": "Dismiss card",
@@ -1795,7 +1801,8 @@
       "r0": "Already handled outside the twin",
       "r1": "Data issue, not a real problem",
       "r2": "Not a priority today",
-      "r3": "Other"
+      "r3": "Other",
+      "okKnown": "Mark as known"
     },
     "nt": {
       "title": "New task",
@@ -2076,14 +2083,14 @@
     "done": {
       "handed": "Order handed over",
       "handedOrNew": "Handed over or new date set",
-      "drops": "Overdue count drops",
+      "drops": "Count past planned day drops",
       "packedBefore": "Packed before pickup",
       "labelled": "Record labelled",
       "receipt": "Receipt posted",
       "linked": "Order linked to the carton",
       "nextOnTime": "Next week’s on-time figure",
       "floorTicks": "Floor team ticks the inspection",
-      "nextLateRate": "Next week’s late rate for these forwarders",
+      "nextLateRate": "Next week’s share after planned day for these forwarders",
       "reviewedIn": "Reviewed with the inbound supervisor",
       "reviewedStaff": "Reviewed in the staffing plan",
       "todayOnTime": "Today’s on-time figure"
@@ -2095,7 +2102,7 @@
     },
     "OUT-03": {
       "title": "{{n}} orders planned for today are not handed over yet",
-      "why": "It is past {{h}}:00. Without action these become late at midnight.",
+      "why": "It is past {{h}}:00. Without action these go past their planned day at midnight.",
       "action": "Escalate: ship tonight or set a new date."
     },
     "OUT-04": {
@@ -2131,13 +2138,13 @@
     },
     "DQ-01": {
       "title": "{{n}} open orders have a planned date before their order date",
-      "why": "They count as past due the moment they are created. Late figures on this screen keep them, labelled.",
+      "why": "They count as past their planned day the moment they are created. Figures on this screen keep them, labelled.",
       "action": "Label these records as likely urgent orders."
     },
     "DQ-02": {
       "title": "{{n}} open orders have no planned date",
-      "why": "Mostly Milkrun to ABC. They cannot be past due or due today, so they are left out of those counts.",
-      "action": "Label these records as internal movements: not judged late."
+      "why": "Mostly Milkrun to ABC. They cannot be past their planned day or due today, so they are left out of those counts.",
+      "action": "Label these records as internal movements: not judged against a planned day."
     },
     "DQ-04": {
       "title_one": "{{n}} Milkrun order: received and shipped contents differ",
@@ -2147,7 +2154,7 @@
     },
     "MGR-01": {
       "title": "On-time for orders planned {{day}} was {{pct}}%",
-      "why": "{{late}} of {{n}} orders left on a later day than planned. Target: {{target}}% or better.",
+      "why": "{{late}} of {{n}} orders left on a later day than planned. Target: {{target}}% or better. The planned day stands in for the collection day (assumption).",
       "action": "Review pickup windows with the slowest forwarders."
     },
     "IN-02": {
@@ -2282,8 +2289,8 @@
     "range10other": " Range: 10th to 90th percentile of the other days.",
     "rangeHw": " Range: ± {{v}}, the error that 8 in 10 past guesses like this at this hour stayed within.",
     "lowConf": " Low confidence: on past days the actual landed inside a range like this only {{pct}}% of the time.",
-    "backlog": "Backlog: {{now}} overdue now, of which usually {{pct}}% clear by {{at}} on the other days.",
-    "backlogMid": "Backlog: {{now}} overdue now, of which usually {{pct}}% clear by {{at}} on the other days, plus today’s open orders weighted by how often similar orders were late (about {{joins}} join at midnight).",
+    "backlog": "Backlog: {{now}} past planned day now, of which usually {{pct}}% clear by {{at}} on the other days.",
+    "backlogMid": "Backlog: {{now}} past planned day now, of which usually {{pct}}% clear by {{at}} on the other days, plus today’s open orders weighted by how often similar orders went past their planned day (about {{joins}} join at midnight).",
     "tail": " On past days this was the most accurate guess at this hour.",
     "tailMae": " On past days this was the most accurate guess at this hour (off by about {{e}} on average, against {{ep}} for the scaled projection).",
     "usual": "The usual {{lab}} at {{at}} on the other days ({{v}}).",
@@ -2291,7 +2298,7 @@
     "staysIssues": "Stays as now ({{v}}) unless records are labelled.",
     "about": "about {{v}} ({{lo}}–{{hi}})",
     "aboutLow": "about {{v}} ({{lo}}–{{hi}}) · low confidence",
-    "likely": "{{late}} of {{n}} similar orders were late on the other {{kind}}: same forwarder ({{fwd}}), created {{ba}} 12:00, {{pk}} by {{at}}, due on their own day. Late = released after the planned day.",
+    "likely": "{{late}} of {{n}} similar orders went past their planned day on the other {{kind}}: same forwarder ({{fwd}}), created {{ba}} 12:00, {{pk}} by {{at}}, due on their own day. After planned day = handed over after the planned day.",
     "weekdays": "weekdays",
     "weekendDays": "weekend days",
     "before": "before",
@@ -2465,7 +2472,7 @@
         },
         "diagnose": {
           "h": "Diagnose: where it is stuck",
-          "p": "Overdue orders by country and forwarder. Red bars are over the limit; click one for its orders."
+          "p": "Orders past their planned day by country and forwarder. Red bars are over the limit; click one for its orders."
         },
         "predict": {
           "h": "Predict: the 18:00 cut-off",
@@ -2508,8 +2515,8 @@
           "p": "The share of orders handed over on their planned day this week, against the 70% target."
         },
         "diagnose": {
-          "h": "Diagnose: forwarders with the most overdue orders",
-          "p": "Which forwarders hold the most overdue orders, biggest first. Red means over the limit."
+          "h": "Diagnose: forwarders with the most orders past planned day",
+          "p": "Which forwarders hold the most orders past their planned day, biggest first. Red means over the limit."
         },
         "predict": {
           "h": "Predict: on time by midnight",
@@ -2562,7 +2569,7 @@
       },
       "outbound": {
         "h": "Outbound",
-        "p": "Get today’s orders handed over on their planned day: what is open, late or at risk."
+        "p": "Get today’s orders handed over on their planned day: what is open, past its planned day or at risk."
       },
       "inbound": {
         "h": "Inbound",

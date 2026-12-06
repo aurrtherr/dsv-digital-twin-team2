@@ -78,9 +78,10 @@ export function ApproveDialog({ c, t, meta, onClose, onSubmit }: { c: Card; t: n
   const [changing, setChanging] = useState(false);
   const names = c.assign.map(a => (meta.assign[a] ? i18n.t(`common.teams.${a}.short`) : a));
   const to = list(names);
-  const ok = early ? (changing ? tr('ap.early') : tr('ap.earlyFor', { to })) : (changing ? tr('ap.send') : tr('ap.sendTo', { to }));
+  const remind = c.sev === 'remind';   // reminders: a follow-up, not an approval
+  const ok = early ? (changing ? tr('ap.early') : tr('ap.earlyFor', { to })) : remind ? (changing ? tr('ap.follow') : tr('ap.followTo', { to })) : (changing ? tr('ap.send') : tr('ap.sendTo', { to }));
   return (
-    <FormDialog title={<>{early ? tr('ap.prevent') : tr('ap.title')} · {c.rule}</>} ok={ok} onClose={onClose}
+    <FormDialog title={<>{early ? tr('ap.prevent') : remind ? tr('ap.followTitle') : tr('ap.title')} · {c.rule}</>} ok={ok} onClose={onClose}
       onSubmit={fd => {
         const assign = fd.getAll('a') as string[];
         if (!assign.length) return tr('err.tick');
@@ -110,7 +111,7 @@ const DISMISS = ['Already handled outside the twin', 'Data issue, not a real pro
 
 export function DismissDialog({ c, onClose, onSubmit }: { c: Card; onClose: () => void; onSubmit: (reason: string, details: string) => Promise<string | void> }) {
   return (
-    <FormDialog title={<>{i18n.t('common.card.dismiss')} · {c.rule}</>} ok={tr('dm.ok')} onClose={onClose}
+    <FormDialog title={<>{c.sev === 'remind' ? i18n.t('common.card.markKnown') : i18n.t('common.card.dismiss')} · {c.rule}</>} ok={c.sev === 'remind' ? tr('dm.okKnown') : tr('dm.ok')} onClose={onClose}
       onSubmit={fd => {
         const r = fd.get('r') as string, d = ((fd.get('d') as string) || '').trim();
         if (r === 'Other' && !d) return tr('err.why');

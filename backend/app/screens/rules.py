@@ -31,7 +31,7 @@ def v_rules(ctx: Ctx, snap: Snap, p: dict) -> dict:
         live[c["rule"]] = live.get(c["rule"], 0) + 1
     j = js_num
     lim = {"IN-02": f"{j(cfg['hvWait'])} h", "IN-04": M("rules.lim.min", f"{j(cfg['milk'])} min", v=j(cfg['milk'])), "OUT-02": M("rules.lim.after", f"after {j(cfg['created'])}:00", h=j(cfg['created'])), "OUT-03": f"{j(cfg['cut'])}:00",
-           "OUT-04": M("rules.lim.orders", f"{j(cfg['fwd'])}+ orders", v=j(cfg['fwd'])), "OUT-05": M("rules.lim.orders", f"{j(cfg['ctry'])}+ orders", v=j(cfg['ctry'])), "MGR-01": f"< {j(cfg['ontime'])}%", "MGR-02": M("rules.lim.late", f"{j(cfg['fwdLate'])}%+ late", v=j(cfg['fwdLate'])),
+           "OUT-04": M("rules.lim.orders", f"{j(cfg['fwd'])}+ orders", v=j(cfg['fwd'])), "OUT-05": M("rules.lim.orders", f"{j(cfg['ctry'])}+ orders", v=j(cfg['ctry'])), "MGR-01": f"< {j(cfg['ontime'])}%", "MGR-02": M("rules.lim.late", f"{j(cfg['fwdLate'])}%+ after planned day", v=j(cfg['fwdLate'])),
            "MGR-03": f"> {j(cfg['zone'])}%", "MGR-04": f"> {j(cfg['load'])}×",  "MGR-05": M("rules.lim.base20", "over 20 people"), "IN-01": M("rules.lim.usual", "usual time"), "DQ-03": "120 h"}
     grp = [["in", M("rules.grp.in", "Inbound · inbound supervisor approves")], ["out", M("rules.grp.out", "Outbound · outbound supervisor approves, planner proposes")],
            ["dq", M("rules.grp.dq", "Data checks · labels only, no floor alert")], ["mgr", M("rules.grp.mgr", "Manager reviews · operations manager decides")]]
@@ -39,7 +39,7 @@ def v_rules(ctx: Ctx, snap: Snap, p: dict) -> dict:
     firing = len(live)
     kpi_reg = [
         [M("rules.kpi.ontime", "On time"), M("rules.kpi.ontimeDef", "Share of orders planned for a day that were handed over on that calendar day"), M("rules.kpi.ontimeWho", "Outbound sup., Ops manager"), M("rules.kpi.ontimeTarget", f"Target {j(cfg['ontime'])}% (proposed)", v=j(cfg['ontime']))],
-        [M("common.glossary.late.w", "Late"), M("rules.kpi.lateDef", "Handed over on a later calendar day than the Planned Post Date (working definition WA-05)"), M("rules.kpi.all", "All"), M("rules.kpi.lateTarget", "Waits on the client (PC-01)")],
+        [M("common.glossary.late.w", "After planned day"), M("rules.kpi.lateDef", "Handed over on a later calendar day than the Planned Post Date. The planned day stands in for the collection day (assumption WA-05), so it is a signal to review, not proof of lateness"), M("rules.kpi.all", "All"), M("rules.kpi.lateTarget", "Client: not a lateness signal on its own (Round 2, 4 Dec)")],
         [M("rules.kpi.past", "Past planned day"), M("rules.kpi.pastDef", "Open orders whose planned day has passed"), M("rules.kpi.pastWho", "Outbound sup., Planner, Ops manager"), M("rules.kpi.baseline", "Baseline: week average at that hour")],
         [M("rules.kpi.notPacked", "Due today, not packed"), M("rules.kpi.notPackedDef", "Planned for today with cartons still to pack"), M("rules.kpi.notPackedWho", "Outbound sup., Planner"), M("rules.kpi.baseline", "Baseline: week average at that hour")],
         [M("rules.kpi.wait", "Waiting longer than usual"), M("rules.kpi.waitDef", "Docked, not received, past the time 90% of that delivery type finish within"), M("common.teams.in.short", "Inbound sup."), M("rules.kpi.baseline", "Baseline: week average at that hour")],
