@@ -61,7 +61,8 @@
       "soon": "即将到来",
       "ok": "正常",
       "info": "信息",
-      "remind": "提醒 · 已过计划日"
+      "remind": "提醒 · 已过计划日",
+      "review": "复核"
     },
     "checkMenu": "{{label}}：{{chosen}}。更改",
     "whatMeans": "“{{w}}”是什么意思？",

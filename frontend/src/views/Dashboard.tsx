@@ -13,7 +13,7 @@ const td = (k: string, o?: Record<string, unknown>) => i18n.t(`dashboard.${k}`, 
 // pipeline, and the top 3 items from Priorities as links. Every element opens its detail. Layout only: the numbers,
 // statuses and words come from backend/app/screens/dashboard.py.
 // Colour rule: grey and navy by default; red / amber only for values outside their limit, always with an icon and a word.
-const COLOURED = (st: string) => st === 'act' || st === 'soon';   // colour only for values outside their limit (Fix 5)
+const COLOURED = (st: string) => st === 'act' || st === 'soon' || st === 'review';   // colour only for values outside their limit (Fix 5)
 const State = ({ st, word }: { st: string; word: string }) => <Status s={st} bare>{word}</Status>;
 
 // Hover detail (UX fix 5d): a button or block with the shared hover box. The box adds detail; every printed label stays.
@@ -79,7 +79,7 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
                     <span className="sb-track"><span className="sb-fill" style={{ width: `${(100 * r.frac).toFixed(1)}%` }} />
                       {s.limitFrac != null && <span className="sb-lim" style={{ left: `${(100 * s.limitFrac).toFixed(1)}%` }} />}</span>
                     <span className="sb-n num">{r.nText}</span>
-                    {r.over && r.st ? <State st={r.st} word={i18n.t(r.st === 'act' ? 'common.st.act' : 'common.st.soon')} /> : <span className="sb-ok" />}
+                    {r.over && r.st ? <State st={r.st} word={i18n.t(`common.st.${r.st}`)} /> : <span className="sb-ok" />}
                   </TipBtn>
                   {lims.filter(l => limRow(l) === i).map((l, k) => <LimitLine key={k} l={l} />)}
                 </li>

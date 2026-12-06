@@ -280,7 +280,7 @@ def test_dashboard_per_role(store, monkeypatch):
             assert len(d["tiles"]) == 4, role
             for k in d["tiles"]:
                 assert k["bullet"]["now"] is not None and k["bullet"]["target"] is not None, (role, k["lab"])
-                assert k["word"] and (k["st"] in ("ok", "info") or k["word"] in ("Coming up", "Act now")), (role, k["lab"])
+                assert k["word"] and (k["st"] in ("ok", "info") or k["word"] in ("Coming up", "Act now", "Review")), (role, k["lab"])
             c = d["chart"]
             assert c["actual"] and c["proj"] and (c["usual"] or c["target"] is not None), role
             ns = [r["n"] for r in d["stuck"]["rows"]]

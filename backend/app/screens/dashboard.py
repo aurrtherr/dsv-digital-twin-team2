@@ -43,13 +43,15 @@ def _bullet(val: float, ref: float | None, mx: float | None = None, kind: str = 
 
 
 def _tile(lab: str, val: float, text: str, st: str, cmp: str, defn: str, bullet: dict, go: str | None,
-          ref: float | None = None, ref_name: str = M("dashboard.b.ref.usual", "usual"), f=lambda x: fmt(js_round(x)), tip: dict | None = None) -> dict:
+          ref: float | None = None, ref_name: str = M("dashboard.b.ref.usual", "usual"), f=lambda x: fmt(js_round(x)), tip: dict | None = None,
+          word: str | None = None) -> dict:
     """tip: hover detail (UX fix 5d); by default the value, the reference (ref, called ref_name) and the difference."""
     if tip is None:
         rows = [trow(M("common.chart.now", "Now"), text)] + ([trow(M(getattr(ref_name, "key", "dashboard.b.ref") + "Cap", ref_name.capitalize(), **getattr(ref_name, "params", {})), f(ref))] if ref is not None else [])
         tip = tipd(lab, rows, tip_cmp(val, ref, ref_name, f, ratio=True) if ref is not None else (cmp or None))
-    return {"lab": lab, "valText": text, "st": st, "word": ST_WORD[st], "cmp": cmp, "def": defn, "bullet": bullet, "go": go,
-            "aria": M("dashboard.b.tileAria", f"{lab}: {text}. {cmp}. {ST_WORD[st]}.", lab=lab, text=text, cmp=cmp, word=ST_WORD[st]), "tip": tip}
+    word = word or ST_WORD[st]
+    return {"lab": lab, "valText": text, "st": st, "word": word, "cmp": cmp, "def": defn, "bullet": bullet, "go": go,
+            "aria": M("dashboard.b.tileAria", f"{lab}: {text}. {cmp}. {word}.", lab=lab, text=text, cmp=cmp, word=word), "tip": tip}
 
 
 def _from_kpi(ctx: Ctx, k: dict, snap: Snap, go: str | None = None) -> dict:
@@ -60,7 +62,7 @@ def _from_kpi(ctx: Ctx, k: dict, snap: Snap, go: str | None = None) -> dict:
         b = _bullet(k["val"], k["target"], 100, "target")
     else:
         b = _bullet(k["val"], k.get("base"), 100 if k.get("pct") else None)
-    return _tile(c["lab"], k["val"], c["valText"], st, c["cmp"], c["def"], b, go or k.get("go"), tip=c["tip"])
+    return _tile(c["lab"], k["val"], c["valText"], st, c["cmp"], c["def"], b, go or k.get("go"), tip=c["tip"], word=c["word"])
 
 
 def _cmp(v: float, base: float | None, f=lambda x: fmt(js_round(x)), lab: str = M("dashboard.b.ref.usual", "usual")) -> str:
@@ -373,7 +375,7 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                       measure=M("dashboard.b.handedBy", f"handed over by {hhmm(cut_t)}", at=Hm(cut_t)))
         g = group_by(snap.past, lambda i: f"{D.o_country[i]}|{D.o_fwd[i]}")
         stuck = _bars([(lane(ids[0]), len(ids), fmt(len(ids))) for _, ids in g], cfg["fwd"],
-                      M("dashboard.b.limitOut04", f"Limit {js_num(cfg['fwd'])} (OUT-04)", v=cfg['fwd']), M("dashboard.b.overdueBy", "Past planned day by country and forwarder"), "orders", "outbound",
+                      M("dashboard.b.limitOut04", f"Limit {js_num(cfg['fwd'])} (OUT-04)", v=cfg['fwd']), M("dashboard.b.overdueBy", "Past planned day by country and forwarder"), "orders", "outbound", worse="review",
                       empty=M("dashboard.b.noPast", "No orders are past their planned day"))
         pipe = [_stage(M("dashboard.b.openNotPacked", "Open, not packed"), len(snap.open) - waiting_pack(snap), _usual(snap, lambda s: len(s.open) - waiting_pack(s), t),
                        M("dashboard.b.openNotPackedDef", "Orders created and not yet packed."), "outbound", True, ctx),
@@ -498,7 +500,7 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                            for y, v, pr in [(y, v, None) for y, v in actual] + [(y, v, 1) for y, v in proj]]}
         g = group_by(snap.past, lambda i: int(D.o_fwd[i]))
         stuck = _bars([(D.fwds[k], len(ids), fmt(len(ids))) for k, ids in g], cfg["fwd"],
-                      M("dashboard.b.limitOut04b", f"Limit {js_num(cfg['fwd'])} (OUT-04)", v=cfg['fwd']), M("dashboard.b.fwdsByOverdue", "Forwarders by orders past planned day"), "orders", "outbound",
+                      M("dashboard.b.limitOut04b", f"Limit {js_num(cfg['fwd'])} (OUT-04)", v=cfg['fwd']), M("dashboard.b.fwdsByOverdue", "Forwarders by orders past planned day"), "orders", "outbound", worse="review",
                       empty=M("dashboard.b.noPast", "No orders are past their planned day"))
         pipe = [_stage(M("dashboard.b.inDocked", "Inbound · docked today"), docked_today(snap), _usual(snap, docked_today, t), M("dashboard.b.dockedTodayDef", "Deliveries docked since midnight."), "inbound"),
                 _stage(M("dashboard.b.inReceived", "Inbound · received today"), received_today(snap), _usual(snap, received_today, t), M("dashboard.b.inReceivedDef", "Goods receipt since midnight."), "inbound"),

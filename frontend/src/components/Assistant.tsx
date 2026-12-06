@@ -308,7 +308,7 @@ function Answer({ a, viewName, goNumber, canAct, onTask, onSettings }: {
       {(a.tiles ?? []).length > 0 && (   // the same KPI tiles as the Dashboard (backend copies them); red / amber only outside the limit
         <div className="asst-tiles">
           {a.tiles!.map(k => {
-            const col = k.st === 'act' || k.st === 'soon';
+            const col = k.st === 'act' || k.st === 'soon' || k.st === 'review';
             return (
               <button key={k.lab} type="button" className={`dtile${col ? ` st-${k.st}` : ''}`} aria-label={k.aria} onClick={() => k.go && goNumber(k.go, '')}>
                 <span className="dt-top"><span className="dt-lab">{k.lab}</span><Status s={k.st} bare>{k.word}</Status></span>
