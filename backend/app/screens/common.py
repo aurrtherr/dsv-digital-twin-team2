@@ -47,6 +47,8 @@ def SEV_LAB(c: dict) -> list:
     "Coming up" is kept only for the Coming up today section (predictions)."""
     if c["sev"] == "late":
         return ["act", M("common.st.act", "Act now")]
+    if c["sev"] == "remind":   # DSV 4 Dec: past the planned day only, a reminder, not an alert (neutral colour)
+        return ["info", M("common.st.remind", "Reminder · past planned day")]
     if c.get("tier") == "prevent":
         return ["soon", M("common.st.soon", "Coming up")]
     return ["soon", M("priorities.actNext", "Act next")]
@@ -546,7 +548,7 @@ def hindsight(ctx: Ctx, snap: Snap) -> dict:
 
 
 # ================================================================ shared pieces
-SEV_RANK = {"late": 0, "due": 1, "dq": 2}   # I15 / WA-21: overdue first, then due soon, then data checks
+SEV_RANK = {"late": 0, "due": 1, "dq": 2, "remind": 3}   # I15 / WA-21: overdue first, then due soon, then data checks
 
 
 def urgency(c: dict) -> tuple:
@@ -567,7 +569,7 @@ def recs(ctx: Ctx, snap: Snap, mine_c: list[dict]) -> dict:
         cs = sorted([c for c in mine_c if c.get("tier") == k], key=urgency)
         if not cs:
             continue
-        tiers.append({"k": k, "name": TIERS[k][0], "sub": TIERS[k][1], "n": len(cs), "open": k != "review" or ctx.role == "mgr",
+        tiers.append({"k": k, "name": TIERS[k][0], "sub": TIERS[k][1], "n": len(cs), "open": k not in ("review", "remind") or (k == "review" and ctx.role == "mgr"),
                       "shown": [card_view(ctx, c, snap) for c in cs[:3]], "rest": [card_view(ctx, c, snap) for c in cs[3:]]})
     return {"kind": "tiers", "tiers": tiers}
 

@@ -60,7 +60,8 @@
       "act": "Act now",
       "soon": "Coming up",
       "ok": "OK",
-      "info": "Info"
+      "info": "Info",
+      "remind": "Reminder · past planned day"
     },
     "checkMenu": "{{label}}: {{chosen}}. Change",
     "whatMeans": "What does “{{w}}” mean?",
@@ -1440,11 +1441,11 @@
       "in03note": "Checked: 0 of 36,533 lines flagged this week",
       "in04": "Milkrun carton, no order",
       "in05": "Returns (RMA) received",
-      "out01": "Past planned day (top group)",
+      "out01": "Reminder: 2+ days past planned day (top group)",
       "out02": "Created late on its planned day",
       "out03": "Not handed over by the cut-off",
-      "out04": "Forwarder with many overdue",
-      "out05": "Country with many overdue",
+      "out04": "Reminder: forwarder with many 2+ days past planned day",
+      "out05": "Reminder: country with many 2+ days past planned day",
       "out06": "Due today, not fully packed (planner proposes)",
       "dq01": "Planned before created",
       "dq02": "No planned date",
@@ -1457,10 +1458,11 @@
       "dq07": "Missing fields",
       "dq07note": "Counts on Data checks",
       "mgr01": "On-time below target",
-      "mgr02": "Forwarder with a high late share",
+      "mgr02": "Reminder: forwarder with a high share after the planned day",
       "mgr03": "Receipts to SEQ / HBS above limit",
       "mgr04": "Workload above limit",
-      "mgr05": "Extra people needed tomorrow (day before)"
+      "mgr05": "Extra people needed tomorrow (day before)",
+      "off": "Off: client advice (4 Dec), the planned date alone is not a lateness signal"
     },
     "lim": {
       "min": "{{v}} min",
@@ -2051,9 +2053,9 @@
   "cards": {
     "all": "All",
     "OUT-01": {
-      "title": "{{n}} orders to {{c}} with {{f}} are past their planned day",
-      "why": "The largest past-due group right now. {{share}} are already packed, so the hold-up is the pickup, not packing.",
-      "action": "Book one extra pickup slot with {{f}} for {{c}}."
+      "title": "{{n}} orders to {{c}} with {{f}} are still in the warehouse {{d}}+ days after their planned day",
+      "why": "The largest such group. {{share}} are already packed. {{note}}",
+      "action": "Check with Shipping Admin that collection is arranged. If the order is on hold, the Shipping team reminds the customer."
     },
     "doer": {
       "transportBooks": "Transport desk books the pickup",
@@ -2068,7 +2070,8 @@
       "mgrWithIn": "Operations manager with the inbound supervisor",
       "mgrWithPlan": "Operations manager with the planner",
       "transportConfirms": "Transport desk confirms pickups",
-      "mgrWithOut": "Operations manager with the outbound supervisor"
+      "mgrWithOut": "Operations manager with the outbound supervisor",
+      "outWithShipping": "Transport desk (Shipping team), through the outbound supervisor"
     },
     "done": {
       "handed": "Order handed over",
@@ -2096,14 +2099,14 @@
       "action": "Escalate: ship tonight or set a new date."
     },
     "OUT-04": {
-      "title_one": "{{n}} forwarder has {{lim}} or more overdue orders",
-      "title_other": "{{n}} forwarders have {{lim}} or more overdue orders",
-      "action": "Call these forwarders about their overdue orders."
+      "title_one": "{{n}} forwarder has {{lim}} or more orders still here {{d}}+ days after their planned day",
+      "title_other": "{{n}} forwarders have {{lim}} or more orders still here {{d}}+ days after their planned day",
+      "action": "Ask the Shipping team whether these forwarders have collections booked."
     },
     "OUT-05": {
-      "title_one": "{{n}} country has {{lim}} or more overdue orders",
-      "title_other": "{{n}} countries have {{lim}} or more overdue orders",
-      "action": "Put these countries first in today’s plan."
+      "title_one": "{{n}} country has {{lim}} or more orders still here {{d}}+ days after their planned day",
+      "title_other": "{{n}} countries have {{lim}} or more orders still here {{d}}+ days after their planned day",
+      "action": "Check with Shipping Admin whether these customers asked for a hold, and remind them to collect."
     },
     "OUT-06": {
       "title": "{{n}} orders due today are not fully packed",
@@ -2159,10 +2162,10 @@
       "action": "Inspect these returns before putaway."
     },
     "MGR-02": {
-      "title_one": "{{n}} forwarder left {{lim}}%+ of their orders late this week",
-      "title_other": "{{n}} forwarders left {{lim}}%+ of their orders late this week",
-      "action": "Raise their pickup windows in the weekly review.",
-      "why": "Top: {{items}}. A ranking, not a cause: check pickup windows first.",
+      "title_one": "{{n}} forwarder handed over {{lim}}%+ of their orders after the planned day this week",
+      "title_other": "{{n}} forwarders handed over {{lim}}%+ of their orders after the planned day this week",
+      "action": "In the weekly review, ask the Shipping team whether these were holds or late collections.",
+      "why": "Top: {{items}}. A ranking, not a cause. The planned day stands in for the collection day (assumption).",
       "item": "{{name}} ({{late}} of {{n}})"
     },
     "MGR-03": {
@@ -2199,7 +2202,9 @@
       "prevent": "Coming up today",
       "preventSub": "Will happen if nothing changes",
       "review": "Review this week",
-      "reviewSub": "Patterns over days · 1 week of data"
+      "reviewSub": "Patterns over days · 1 week of data",
+      "remind": "Reminders",
+      "remindSub": "Still in the warehouse 2+ days after the planned day · not an alert"
     },
     "P-OUT-03": {
       "why": "Orders still open at {{h}}:00 need escalation then; the projection below says how many that usually leaves.",
@@ -2231,7 +2236,9 @@
       "why": "{{exp}} cartons are already ordered for tomorrow, against {{avg}} at this time before an average weekday ({{per}} cartons per person if 20 people handle an average day; assumption). All zones counted the same.",
       "action": "Check tomorrow’s collections with Shipping Admin, then book the extra people.",
       "done": "Extra people booked"
-    }
+    },
+    "remindNote": "The data has no collection day, so the planned day is used (assumption). Not proof of lateness.",
+    "remindWhy": "{{top}} {{note}}"
   },
   "proj": {
     "m": {

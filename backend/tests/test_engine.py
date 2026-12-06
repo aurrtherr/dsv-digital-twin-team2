@@ -27,7 +27,9 @@ def test_snapshot_fri_0900():
 def test_cards_fri_0900(store):
     cards = all_cards(Ctx(store=store, t=FRI_0900), snapshot(FRI_0900))
     titles = {c["rule"]: c["title"] for c in cards if c.get("tier") != "prevent"}
-    assert titles["OUT-01"] == "313 orders to HK with FORWARDER 013 are past their planned day"
+    # Client 4 Dec: a reminder from 2+ days after the planned day (the 313 HK orders are only 1 day past, so not shown)
+    assert titles["OUT-01"] == "119 orders to US with FORWARDER 080 are still in the warehouse 2+ days after their planned day"
+    assert {c["rule"]: c["sev"] for c in cards}["OUT-01"] == "remind" and "OUT-02" not in titles
     assert titles["MGR-01"] == "On-time for orders planned Thu 20 Aug was 61.1%"
     assert [c["rule"] for c in cards].count("MGR-01") == 2   # yesterday's review + today's prevent card
 
