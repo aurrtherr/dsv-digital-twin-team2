@@ -453,6 +453,30 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
 .tp-hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:var(--fs-sm)}
 @media (max-width:1100px){.tasks-with-panel{grid-template-columns:minmax(0,1fr)}.tpanel{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);max-height:none;border-radius:0;z-index:15;box-shadow:0 0 0 100vmax rgba(5,12,28,.35)}}
 @media (max-width:800px){.trow{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}.trow .tr-title{grid-column:1/-1}.tr-prog{grid-column:1/-1}}
+/* UX fix 18: Tasks is the main page. Its shell is wider, so the content area reaches 1100 px from a 1440 px window */
+.shell.work-shell{max-width:1440px}
+/* the slim goal bar: one block about 64 px tall (title and status on one row, the bar, one line of legend) */
+.goal.slim{padding:5px 14px 6px;display:flex;flex-direction:column;gap:2px}
+.goal.slim .goal-head{flex-wrap:nowrap;margin:0;gap:10px}
+.goal.slim .goal-head h2{flex:1 1 auto;min-width:0;font-size:var(--fs-base);line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.goal.slim .goal-head .st{flex:none;white-space:nowrap;padding:1px 10px;line-height:18px}
+.goal.slim .bullet-track{height:10px}
+.goal.slim .bullet-now{top:2px;height:6px}
+.goal.slim .bullet-target{top:-3px;bottom:-3px}
+.goal.slim .bullet-proj{top:0;width:10px;height:10px;margin-left:-5px}
+.goal.slim .bullet-key{flex-wrap:nowrap;gap:16px;margin-top:3px;font-size:var(--fs-xs);line-height:15px;white-space:nowrap;overflow:hidden}
+.goal.slim .bullet-key span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.goal.slim .bullet-key span:last-child{flex:1 1 0}
+@media (max-width:800px){.goal.slim .goal-head{flex-wrap:wrap}.goal.slim .goal-head .st{white-space:normal}}
+/* cards and task rows: 2 columns when the content area is at least 1100 px wide, otherwise 1 */
+.wpanel .cards,.wpanel .trows{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;column-gap:12px}
+.wpanel .trows>h3{grid-column:1/-1;margin-bottom:0}
+@container page (min-width:1100px){
+  .wpanel .cards,.wpanel .trows{grid-template-columns:repeat(auto-fill,minmax(min(520px,100%),1fr))}
+  /* a task row in a half-width column: title on top, the facts on one line under it */
+  .wpanel .trow{grid-template-columns:auto minmax(0,1fr) auto auto minmax(0,1fr);row-gap:6px}
+  .wpanel .trow .tr-title{grid-column:1/-1}
+}
 
 /* ---------- Dashboard (UX fix 5): one screen at 1440 x 900; grey and navy, colour only for out-of-limit states */
 .shell.dash-shell{padding-bottom:12px}

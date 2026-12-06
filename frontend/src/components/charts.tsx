@@ -22,7 +22,7 @@ const Lab = ({ x, W, children, al }: { x: number; W: number; children: ReactNode
 
 /** Where the hovered thing is, in screen pixels. h: place the box beside it (left or right) only. */
 type Anchor = { l: number; r: number; t: number; b: number };
-type Hit = { i: number; tip: Tip; a: Anchor; h?: boolean; on?: number };
+type Hit = { i: number; tip: Tip; a: Anchor; h?: boolean; on?: number; below?: boolean };   // below: always under the anchor (UX fix 18)
 const BOUND = '.panel, .dpanel, .kpi, .dash, .prio-goal, main';
 const GAP = 10;
 const inDisplay = (el: Element | null) => !!el?.closest('.display');
@@ -55,6 +55,11 @@ function TipBox({ hit, host }: { hit: Hit | null; host: RefObject<HTMLElement | 
       { x: cl(midX, B.l, B.r - w), y: a.t - GAP - ht, ok: a.t - GAP - ht >= B.t },      // above
       { x: cl(midX, B.l, B.r - w), y: a.b + GAP, ok: a.b + GAP + ht <= B.b },          // below
     ];
+    if (hit.below) {   // UX fix 18: under the anchor, never moved up over what sits above it (the goal bar's status)
+      el.style.left = `${Math.round(cl(midX, 4, window.innerWidth - 4 - w))}px`;
+      el.style.top = `${Math.round(a.b + GAP)}px`;
+      return;
+    }
     const order = hit.h ? c : [c[2], c[3], c[0], c[1]];
     const room = [B.r - a.r, a.l - B.l, a.t - B.t, B.b - a.b];
     const pick = order.find(o => o.ok) ?? c[room.indexOf(Math.max(...room))];
@@ -125,14 +130,16 @@ export function useChartTip(o: { n: number; pick: (cx: number, cy: number) => Hi
 
 /** The same box for one element (a KPI tile, a bar, a pipeline step): hover, tap, keyboard focus, Esc.
  *  Spread props on the element and render box inside it. skip: a selector inside the element that has its own box. */
-export function useHoverTip(tip: Tip | null | undefined, skip?: string) {
+export function useHoverTip(tip: Tip | null | undefined, skip?: string, below?: boolean) {
   const ref = useRef<HTMLElement | null>(null);
   const setRef = useRef((el: HTMLElement | null) => { if (el) ref.current = el; }).current;   // stable, so the box can always find its element
   const [hit, setHit] = useState<Hit | null>(null);
   const swallow = useRef(false);
   const show = (h: Hit | null) => { if (h && inDisplay(ref.current)) h = null; setHit(h); };
   const own = (e: { target: EventTarget }) => !(skip && (e.target as Element).closest?.(skip));
-  const at = (): Hit | null => { const r = ref.current?.getBoundingClientRect(); return tip && r ? { i: 0, tip, a: { l: r.left, r: r.right, t: r.top, b: r.bottom } } : null; };
+  const at = (): Hit | null => { const r = ref.current?.getBoundingClientRect(); return tip && r ? { i: 0, tip, a: { l: r.left, r: r.right, t: r.top, b: r.bottom }, below } : null; };
+  // below: the box goes under the whole element, at the pointer's x (UX fix 18)
+  const ptAt = (x: number, y: number): Hit => { const r = ref.current?.getBoundingClientRect(); return below && r ? { i: 0, tip: tip!, a: { l: x, r: x, t: r.top, b: r.bottom }, below } : { i: 0, tip: tip!, a: pt(x, y) }; };
   useEffect(() => {
     if (!hit) return;
     const off = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setHit(null); };
@@ -141,12 +148,12 @@ export function useHoverTip(tip: Tip | null | undefined, skip?: string) {
   }, [hit]);
   const props = {
     ref: setRef,
-    onPointerMove: (e: RPointerEvent) => { if (tip && e.pointerType !== 'touch') show(own(e) ? { i: 0, tip, a: pt(e.clientX, e.clientY) } : null); },
+    onPointerMove: (e: RPointerEvent) => { if (tip && e.pointerType !== 'touch') show(own(e) ? ptAt(e.clientX, e.clientY) : null); },
     onPointerLeave: (e: RPointerEvent) => { if (e.pointerType !== 'touch') show(null); },
     onPointerDown: (e: RPointerEvent) => {
       if (!tip || e.pointerType !== 'touch' || !own(e)) return;
       swallow.current = !hit;                       // the first tap only shows the box; the next one opens the detail
-      show({ i: 0, tip, a: pt(e.clientX, e.clientY) });
+      show(ptAt(e.clientX, e.clientY));
     },
     onClickCapture: (e: RMouseEvent) => { if (swallow.current) { swallow.current = false; e.stopPropagation(); e.preventDefault(); } },
     onFocus: (e: RFocusEvent) => { if (e.target === e.currentTarget && (e.currentTarget as HTMLElement).matches(':focus-visible')) show(at()); },
@@ -410,12 +417,12 @@ export function SvgBars({ spec, onPick, pickLabel }: { spec: BarsSpec; onPick?: 
 
 /** Bullet graph (Few): bar = value now, tick = target, diamond = projection, band = projection range.
  *  Positions come from the backend as 0–100 along the scale. */
-export function BulletGraph({ g, compact, st, label }: { g: GoalBar | BulletSpec; compact?: boolean; st?: string; label?: string }) {
+export function BulletGraph({ g, compact, st, label, note, below }: { g: GoalBar | BulletSpec; compact?: boolean; st?: string; label?: string; note?: string; below?: boolean }) {
   const at = (v: number) => `${v.toFixed(1)}%`;
   const full = !compact && 'nowText' in g ? (g as GoalBar) : null;
   // the goal bar's own hover box (UX fix 5d); compact bullets sit in a tile or step that has its box already
   const tp = useHoverTip(full ? { head: full.sentence, rows: [{ name: tc('nowWhat', { what: full.nowWhat }), val: full.nowText, col: 'var(--primary)' },
-    { name: tc('targetWhat', { what: full.targetWhat }), val: full.targetText, col: 'var(--ink)' }, { name: `${i18n.t(full.projDone ? 'common.proj.result' : full.projFallback ? 'common.proj.usual' : 'common.proj.projected')} ${full.projWhat}`, val: full.projText, col: 'var(--due)', proj: true }], note: full.projMethod ?? undefined } : null);
+    { name: tc('targetWhat', { what: full.targetWhat }), val: full.targetText, col: 'var(--ink)' }, { name: `${i18n.t(full.projDone ? 'common.proj.result' : full.projFallback ? 'common.proj.usual' : 'common.proj.projected')} ${full.projWhat}`, val: full.projText, col: 'var(--due)', proj: true }], cmp: note ?? null, note: full.projMethod ?? undefined } : null, undefined, below);
   return (
     <div {...(full ? { ...tp.props, tabIndex: 0 } : {})} className={`bullet${compact ? ' compact' : ''}${st ? ` st-${st}` : ''}`} role="img" aria-label={label ?? (full ? full.sentence : '')}>
       <div className="bullet-track">
