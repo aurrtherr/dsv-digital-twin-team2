@@ -14,7 +14,7 @@ DEFAULT_TEAM: dict[str, list[str]] = {
     "OUT-01": ["transport"], "OUT-02": ["plan"], "OUT-03": ["out"], "OUT-04": ["transport"],
     "OUT-05": ["plan"], "OUT-06": ["packing"],
     "DQ-01": ["dq"], "DQ-02": ["dq"], "DQ-03": ["dq", "in"], "DQ-04": ["dq"],
-    "MGR-01": ["mgr"], "MGR-02": ["mgr"], "MGR-03": ["mgr", "in"], "MGR-04": ["mgr", "plan"],
+    "MGR-01": ["mgr"], "MGR-02": ["mgr"], "MGR-03": ["mgr", "in"], "MGR-04": ["mgr", "plan"], "MGR-05": ["mgr"],
 }
 
 
