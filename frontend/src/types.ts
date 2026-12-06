@@ -7,7 +7,7 @@ export type Txt = string | Msg;
 export type Rich = [string, boolean][];
 export type Tag = [string, string]; // [css class, text]
 export type Mode = 'now' | 'past' | 'next';
-export type Status = 'ok' | 'soon' | 'act' | 'info';   // UX fix 8: OK, Coming up, Act now, Info
+export type Status = 'ok' | 'soon' | 'act' | 'info' | 'review';   // UX fix 8: OK, Coming up, Act now, Info; Review = past planned day only (I46)
 
 export interface Role { name: string; short: string }
 
