@@ -707,3 +707,83 @@ def test_time_to_limit(store, monkeypatch):
                 assert x["at"] == "midnight" or x["at"] > f"{(t % 1440) // 60:02d}:{t % 60:02d}"
     out = time_to_limit(Ctx(store=store, t=19 * 1440 + 14 * 60, role="out"), snapshot(19 * 1440 + 14 * 60))
     assert all("weighted by how often similar orders went past their planned day" in x["text"] for x in out)
+
+
+def test_tasks_is_the_main_page(store, monkeypatch):
+    """UX fix 18: the Work page is called Tasks and comes first in every role's sidebar."""
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    m = svc.meta()
+    assert dict(m["views"])["work"] == "Tasks" and m["views"][0][0] == "work"
+    assert all(own[0] == "work" for own in m["roleViews"].values())
+    assert svc.frame(FRI_0900, None, "out", "work", {})["data"]["title"].startswith("Tasks · ")
+
+
+def test_next_day_projection_never_reads_tomorrow(monkeypatch):
+    """UX fix 20: tomorrow's projection (and its range) is the same whatever tomorrow's actual lines are."""
+    from app import forecast as F
+    from app.dataset import get_dataset
+    from app.fmt import dkey
+    D = get_dataset()
+    for day in range(16, 23):
+        k = dkey(day + 1)
+        F._next_raw.cache_clear()
+        before = F.next_day(day)
+        monkeypatch.setitem(D.in_lines_day, k, 10 ** 7)
+        monkeypatch.setitem(D.out_lines_day, k, 10 ** 7)
+        F._next_raw.cache_clear()
+        after = F.next_day(day)
+        monkeypatch.undo()
+        assert (after["value"], after["low"], after["high"]) == (before["value"], before["low"], before["high"]), day
+        assert day + 1 not in after["days"]
+    F._next_raw.cache_clear()
+
+
+def test_next_day_backtest():
+    """UX fix 20: scored on every day with a next day (Mon 17 → Tue 18 … Sun 23 → Mon 24); it beats both benchmarks."""
+    from app.forecast import next_day_backtest
+    b = next_day_backtest(15)
+    assert [(r["from"], r["to"]) for r in b["rows"]] == [(d, d + 1) for d in range(16, 23)]
+    assert b["mae"] < b["maeSame"] and b["mae"] < b["maeUsual"] and b["beats"]
+    assert (round(b["mae"]), round(b["maeSame"]), round(b["maeUsual"]), sum(r["inside"] for r in b["rows"])) == (1694, 3012, 2095, 4)
+
+
+def test_mgr05_lend_never_exceeds_the_high_end():
+    """UX fix 20: people that can be lent never exceed 20 minus the people the HIGH end of the range needs, and a booking
+    is only made when the middle needs more than 20."""
+    from app.rules_staffing import staffing
+    from app.state import CFG_DEF
+    for prod_days in (5, 7):
+        for hour in range(12, 22):
+            for day in range(16, 23):
+                s = staffing(day, {**CFG_DEF, "prodDays": prod_days, "staffHour": hour})
+                assert s["peopleLow"] <= s["people"] <= s["peopleHigh"]
+                assert 0 <= s["lend"] <= max(0, 20 - s["peopleHigh"])
+                assert (s["lend"] > 0) <= (s["kind"] == "lend") and (s["kind"] == "lend") == (s["peopleHigh"] < 20)
+                assert (s["kind"] == "book") == (s["people"] > 20) and s["extra"] == max(0, s["people"] - 20)
+    assert staffing(23, CFG_DEF) is None          # Mon 24: tomorrow is outside the extract
+
+
+def test_mgr05_card(store, monkeypatch):
+    """UX fix 20: MGR-05 shows from the staffing check hour (15:00) for the next day: book on Mon 17, lend on Thu 20 and
+    Fri 21, nothing on Tue 18 (20 people cover Wed 19); approving it closes it for the day."""
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    def card(t, role="mgr"):
+        d = svc.frame(t, None, role, "work", {})["data"]
+        return next((c for g in d["pri"]["groups"] for c in g["cards"] if c["rule"] == "MGR-05"), None)
+    mon, tue, thu, fri = 16 * 1440, 17 * 1440, 19 * 1440, 20 * 1440
+    assert card(mon + 14 * 60 + 59) is None and card(mon + 16 * 60, "out") is None
+    c = card(mon + 16 * 60)
+    assert c["title"] == ("Tomorrow (Tue 18): about 13,000 lines (10,900–15,200), about 22 people (19–26). "
+                          "Book 2 extra from another warehouse; about S$184 at S$92 per person-day.")
+    assert "not a staffing plan" in c["why"] and c["proj"]["method"] and c["statusWord"] == "For tomorrow"
+    assert card(tue + 16 * 60) is None
+    assert card(thu + 16 * 60)["title"] == "Tomorrow (Fri 21): at most 17 people needed. Up to 3 can be lent if another warehouse asks; keep 17."
+    assert card(fri + 16 * 60)["title"] == "Tomorrow (Sat 22): at most 14 people needed. Up to 6 can be lent if another warehouse asks; keep 14."
+    # the Dashboard's Recommendations for the operations manager list it
+    assert "MGR-05" in [x["rule"] for x in svc.frame(mon + 16 * 60, None, "mgr", "dashboard", {})["data"]["need"]["items"]]
+    # Settings: a later check hour moves the card
+    svc.save_cfg(mon + 16 * 60, "mgr", {"staffHour": 17})
+    assert card(mon + 16 * 60) is None and card(mon + 17 * 60) is not None
+    # approving closes it for the rest of the day
+    svc.approve(mon + 17 * 60, "mgr", card(mon + 17 * 60)["key"], ["mgr"], None)
+    assert card(mon + 18 * 60) is None
