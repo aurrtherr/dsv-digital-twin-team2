@@ -484,3 +484,125 @@ def p_late(i: int, t: int) -> float:
     """Chance an open order due today ends late: its likely-late rate, or the general rate when too few are similar."""
     lk = likely_late(i, t)
     return lk["pct"] / 100 if lk else clearance(t, (t // 1440 + 1) * 1440)[1]
+
+
+# ---------------------------------------------------------------- tomorrow's workload (UX fix 20, rule MGR-05)
+# Inbound + outbound lines for the next day, made at the staffing check hour (Settings, default 15:00) the day before:
+#   outbound = lines on orders already planned for tomorrow at the check hour ÷ (1 − the share of a day's outbound lines
+#              that was usually not yet on the books at that hour the day before, mostly created on the day itself);
+#              when that share is over 90% (weekends: almost nothing is planned ahead), the usual number of those later
+#              lines is added instead, because dividing by a share near 0 would blow up a handful of known lines
+#   inbound  = the usual inbound lines for that kind of day
+# History = the other days of the same kind as TOMORROW (weekday or weekend day); tomorrow itself is always left out,
+# so the projection never reads tomorrow's actual lines. Range = value ± the 80th percentile of the backtest errors on
+# the other days. A day's lines are counted as everywhere else (What-if, MGR-04): inbound lines by receipt day,
+# outbound order lines by handover day.
+STAFF_HOUR = 15                          # default "Staffing check hour" (Settings key "staffHour")
+NEXT_DAYS = list(range(17, 24))          # days a next-day projection can be scored on: Tue 18 … Mon 24 (made the day before)
+SHARE_MAX = 0.9                          # above this "not yet on the books" share, add the usual later lines instead
+
+
+def _lines_on(d: int) -> int | None:
+    """Inbound + outbound lines on day d (the same count as the What-if and MGR-04); None outside the extract."""
+    from .fmt import dkey
+    D = get_dataset()
+    k = dkey(d)
+    if k not in D.in_lines_day and k not in D.out_lines_day:
+        return None
+    return D.in_lines_day.get(k, 0) + D.out_lines_day.get(k, 0)
+
+
+def _planned_lines(day: int, t: int) -> int:
+    """Outbound lines on orders planned for `day` that already exist at time t."""
+    D = get_dataset()
+    return int(D.o_lines[D.o_has_plan & (D.o_planned == day) & (D.o_created <= t)].sum())
+
+
+@lru_cache(maxsize=4096)
+def _next_raw(X: int, hour: int, excl: tuple = ()) -> dict | None:
+    """The projection for day X, made at `hour` on day X − 1, from the other days of X's kind (not X, not `excl`)."""
+    from .fmt import dkey
+    D = get_dataset()
+    t = (X - 1) * 1440 + hour * 60
+    known = _planned_lines(X, t)
+    hist = []
+    for Y in history_days(X, False, excl):
+        out = D.out_lines_day.get(dkey(Y), 0)
+        if _lines_on(Y) is None or out <= 0:
+            continue
+        k = _planned_lines(Y, (Y - 1) * 1440 + hour * 60)
+        hist.append((Y, 1 - k / out, D.in_lines_day.get(dkey(Y), 0), _lines_on(Y), out - k))
+    if not hist:
+        return None
+    share = sum(h[1] for h in hist) / len(hist)
+    later = sum(h[4] for h in hist) / len(hist)
+    add = share > SHARE_MAX
+    out_p = known + later if add else known / (1 - share)
+    in_u = sum(h[2] for h in hist) / len(hist)
+    return {"X": X, "t": t, "known": known, "share": share, "later": later, "add": add, "out": out_p, "in": in_u, "value": out_p + in_u,
+            "usual": sum(h[3] for h in hist) / len(hist), "days": [h[0] for h in hist], "weekend": X in WEEKEND}
+
+
+def _next_err(X: int, hour: int, excl: tuple = ()) -> float | None:
+    r, a = _next_raw(X, hour, excl), _lines_on(X)
+    return None if r is None or a is None else abs(r["value"] - a)
+
+
+def _next_hw(X: int, hour: int) -> float | None:
+    """Range half-width for day X: the 80th percentile of the backtest errors on the other days (each of them also made
+    without X), so the range never uses X's own outcome."""
+    errs = [e for Y in NEXT_DAYS if Y != X and (e := _next_err(Y, hour, (X,))) is not None]
+    return _pct(errs, RANGE_Q) if errs else None
+
+
+def next_day(day: int, hour: int = STAFF_HOUR) -> dict | None:
+    """Tomorrow's inbound + outbound lines, projected at `hour` today (UX fix 20): value, low, high and the method."""
+    X = day + 1
+    r = _next_raw(X, hour)
+    if r is None:
+        return None
+    hw = _next_hw(X, hour)
+    v = r["value"]
+    lo, hi = (max(0.0, v - hw), v + hw) if hw is not None else (v, v)
+    n = len(r["days"])
+    kind = M("proj.otherWeekend" if r["weekend"] else "proj.otherWeekday", f"{n} other {'weekend day' if r['weekend'] else 'weekday'}{'s' if n != 1 else ''}", count=n, n=n)
+    one = M("proj.aWeekendDay" if r["weekend"] else "proj.aWeekday", "a weekend day" if r["weekend"] else "a weekday")
+    pct = round(100 * r["share"])
+    hw_txt = fmt(round(hw)) if hw is not None else "–"
+    if r["add"]:
+        method = M("proj.nextDayAdd", f"{fmt(r['known'])} outbound lines are on orders already planned for {day_n(X)} at {hour:02d}:00 the day before; "
+                   f"on {kind} {pct}% of a day’s outbound lines came in after that hour (most are created on the day itself), so the "
+                   f"usual {fmt(round(r['later']))} later lines are added (outbound about {fmt(round(r['out']))}), plus the usual "
+                   f"{fmt(round(r['in']))} inbound lines for {one}; range ± {hw_txt}, the error that 8 in 10 next-day projections on the "
+                   f"other days stayed within.",
+                   known=r["known"], day=DayS(X), hh=f"{hour:02d}:00", days=kind, pct=pct, later=round(r["later"]), out=round(r["out"]),
+                   inn=round(r["in"]), one=one, hw=hw_txt)
+    else:
+        method = M("proj.nextDay", f"{fmt(r['known'])} outbound lines are on orders already planned for {day_n(X)} at {hour:02d}:00 the day before; "
+                   f"on {kind} {pct}% of a day’s outbound lines were not yet on the books at that hour (most are created on the day "
+                   f"itself), so outbound is about {fmt(round(r['out']))}, plus the usual {fmt(round(r['in']))} inbound lines for {one}; "
+                   f"range ± {hw_txt}, the error that 8 in 10 next-day projections on the other days stayed within.",
+                   known=r["known"], day=DayS(X), hh=f"{hour:02d}:00", days=kind, pct=pct, out=round(r["out"]), inn=round(r["in"]), one=one, hw=hw_txt)
+    return {**r, "day": day, "hour": hour, "low": lo, "high": hi, "hw": hw, "method": method}
+
+
+@lru_cache(maxsize=24)
+def next_day_backtest(hour: int = STAFF_HOUR) -> dict:
+    """UX fix 20: the next-day projection on every day that has a next day in the data (Mon 17 → Tue 18 … Sun 23 → Mon 24),
+    against what happened and two benchmarks: "same as today" (today's lines) and "usual for that kind of day"
+    (the other days of tomorrow's kind). Coverage: how often the actual landed inside the range made without that day."""
+    rows = []
+    for X in NEXT_DAYS:
+        r, a, today = _next_raw(X, hour), _lines_on(X), _lines_on(X - 1)
+        if r is None or a is None or today is None:
+            continue
+        hw = _next_hw(X, hour)
+        err = r["value"] - a
+        rows.append({"from": X - 1, "to": X, "proj": r["value"], "actual": a, "err": err, "errSame": today - a, "errUsual": r["usual"] - a,
+                     "low": max(0.0, r["value"] - hw) if hw is not None else None, "high": r["value"] + hw if hw is not None else None,
+                     "inside": hw is not None and abs(err) <= hw})
+    m_ = lambda k: sum(abs(x[k]) for x in rows) / len(rows) if rows else None
+    cov = sum(x["inside"] for x in rows) / len(rows) if rows else None
+    mae, same, usual = m_("err"), m_("errSame"), m_("errUsual")
+    return {"rows": rows, "mae": mae, "maeSame": same, "maeUsual": usual, "coverage": cov, "n": len(rows),
+            "beats": mae is not None and mae < same and mae < usual}

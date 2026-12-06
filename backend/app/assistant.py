@@ -20,7 +20,7 @@ from typing import Any
 
 from . import service as svc
 from .i18n import M
-from .fmt import hhmm, when
+from .fmt import day_label, fmt, hhmm, when
 
 # Providers and the models offered for each (Settings > Assistant). Gemini: Flash-Lite only (team decision, 2 Dec).
 PROVIDERS: dict[str, dict] = {
@@ -78,6 +78,10 @@ TOOLS = [
          "measure": {"type": "string", "enum": ["handed", "past", "due", "packed", "ontime", "dock", "inusual", "issues", "lines"]},
          "at": {"type": "string", "description": "Target time today, 'HH:MM' or 'midnight'."}},
          "required": ["measure", "at"], "additionalProperties": False}, "strict": True},
+    {"name": "get_staffing_tomorrow", "description": "Rule MGR-05: tomorrow's projected inbound + outbound lines and people needed "
+     "(made at the staffing check hour today), with the range, the people to book from another warehouse or that could be lent, the "
+     "method, and how the next-day projection did on the other days of the week (backtest).",
+     "input_schema": {"type": "object", "properties": {}, "additionalProperties": False}, "strict": True},
     {"name": "lookup", "description": "Look up one order key or ASN number and return its record (dates, status, lines, cartons).",
      "input_schema": {"type": "object", "properties": {"number": {"type": "string"}}, "required": ["number"],
                       "additionalProperties": False}, "strict": True},
@@ -178,6 +182,33 @@ def tool_get_projection(ctx: dict, measure: str, at: str) -> dict:
             "method": f["method"], "lowConfidence": bool(f.get("lowConf")), "screen": "dashboard"}
 
 
+def tool_get_staffing_tomorrow(ctx: dict) -> dict:
+    """UX fix 20: MGR-05's numbers, the same ones the card shows (rules_staffing.staffing), and the next-day backtest."""
+    from .forecast import next_day_backtest
+    from .rules_staffing import staffing
+    t = int(ctx.get("at") or ctx["t"])
+    day = t // 1440
+    cfg = svc.get_store().cfg
+    s = staffing(day, cfg)
+    if s is None:
+        return {"rule": "MGR-05", "result": "No projection: tomorrow is outside the data (it ends Mon 24 Aug).", "screen": "work"}
+    b = next_day_backtest(s["hour"])
+    madeAt = f"{s['hour']:02d}:00"
+    out = {"rule": "MGR-05", "tomorrow": day_label(s["tomorrow"]), "made at": madeAt + (" (not yet: the card shows from then)" if t < day * 1440 + s["hour"] * 60 else ""),
+           "projected lines": f"about {fmt(round(s['lines']))} ({fmt(round(s['low']))}–{fmt(round(s['high']))})",
+           "people needed": f"about {s['people']} ({s['peopleLow']}–{s['peopleHigh']})", "people on shift today": s["staff"],
+           "lines per person": round(s["perPerson"]), "card": s["text"] if s["kind"] != "ok" else "no card",
+           "status": s["text"], "method": s["method"], "note": f"A simple ratio from {s['staff']} people, not a staffing plan.",
+           "backtest": {"days": b["n"], "average error (lines)": round(b["mae"]), "same as today": round(b["maeSame"]),
+                        "usual for that kind of day": round(b["maeUsual"]), "inside range": f"{round(100 * b['coverage'])}%"},
+           "screen": "work"}
+    if s["kind"] == "book":
+        out.update({"book extra": s["extra"], "cost": f"S${fmt(s['cost'])} at S${s['rate']} per person-day"})
+    elif s["kind"] == "lend":
+        out.update({"can be lent": s["lend"], "keep": s["keep"]})
+    return out
+
+
 def tool_lookup(ctx: dict, number: str) -> dict:
     hit = svc.get_lookup(number)
     if not hit.get("kind"):
@@ -197,6 +228,8 @@ def run_tool(ctx: dict, name: str, args: dict) -> dict:
             return tool_get_kpis(ctx)
         if name == "get_projection":
             return tool_get_projection(ctx, args.get("measure", ""), args.get("at", ""))
+        if name == "get_staffing_tomorrow":
+            return tool_get_staffing_tomorrow(ctx)
         if name == "lookup":
             return tool_lookup(ctx, str(args.get("number", "")))
     except svc.ActionError as e:

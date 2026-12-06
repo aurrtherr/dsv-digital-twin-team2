@@ -177,7 +177,7 @@ export default function Trends() {
         )}
       </section>
 
-      <ProjQuality q={d.projQuality} />
+      <ProjQuality q={d.projQuality} nd={d.nextDay} />
 
       <details className="others" style={{ marginTop: 20 }}>
         <summary>{tt('more')}</summary>
@@ -199,7 +199,7 @@ function DrillAsns({ rows }: { rows: any[] }) {
 }
 
 // UX fix 14d / 14i: every projection the screens make, scored against what happened, both ways, against two benchmarks
-function ProjQuality({ q }: { q: any }) {
+function ProjQuality({ q, nd }: { q: any; nd?: any }) {
   const cell = (c: any) => !c.n ? <td colSpan={5} className="muted">{tt('pq.noEarlier')}</td> : <>
     <td className="r num">{c.proj}</td><td className="r num">{c.usual}</td><td className="r num">{c.now}</td>
     <td>{c.method}</td><td className="r num">{c.coverage}{c.low && <span className="muted"> · {tt('pq.low')}</span>}</td></>;
@@ -219,6 +219,21 @@ function ProjQuality({ q }: { q: any }) {
         ))}</tbody>
       </table></div>
       <p className="muted small" style={{ margin: '10px 0 0' }}>{tt('pq.foot')} {q.note}</p>
+      {nd && <>   {/* UX fix 20: the next-day projection behind MGR-05 */}
+        <h3 className="tier-h" style={{ marginTop: 18 }}>{nd.h}</h3>
+        <p className="tr-ans">{nd.answer}</p>
+        <div className="tbl-wrap"><table className="pq">
+          <thead><tr><th>{tt('nd.days')}</th><th className="r">{tt('nd.proj')}</th><th className="r">{tt('nd.actual')}</th><th className="r">{tt('nd.err')}</th>
+            <th className="r">{tt('nd.same')}</th><th className="r">{tt('nd.usual')}</th><th className="r">{tt('nd.range')}</th><th>{tt('nd.inside')}</th></tr></thead>
+          <tbody>{nd.rows.map((r: any, i: number) => (
+            <tr key={i}><td className="num">{r.pair}</td><td className="r num">{r.proj}</td><td className="r num">{r.actual}</td><td className="r num">{r.err}</td>
+              <td className="r num">{r.same}</td><td className="r num">{r.usual}</td><td className="r num">{r.range}</td><td>{r.inside ? tt('nd.yes') : tt('nd.no')}</td></tr>
+          ))}
+            <tr><td><b>{tt('nd.avg')}</b></td><td /><td /><td className="r num"><b>{nd.avg.err}</b></td><td className="r num"><b>{nd.avg.same}</b></td>
+              <td className="r num"><b>{nd.avg.usual}</b></td><td /><td className="num"><b>{nd.avg.cov}</b></td></tr></tbody>
+        </table></div>
+        <p className="muted small" style={{ margin: '10px 0 0' }}>{nd.note}</p>
+      </>}
     </section>
   );
 }

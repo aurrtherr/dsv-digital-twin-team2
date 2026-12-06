@@ -581,6 +581,21 @@ One forecast engine powers every projection in the app, each shown with a range 
 - The accuracy panel lists every projection with its error, range coverage and benchmark result; at least the outbound cut-off projection beats both benchmarks, or the screen falls back to "usual".
 - A tester answers "How many orders will still be here at 18:00, and how sure is that?" in under 15 seconds.
 
+**Backtest results: tomorrow's lines (added 6 Dec with UX fix 20, rule MGR-05).** The one projection that looks past midnight: inbound + outbound lines for the next day, made at 15:00 the day before (the "Staffing check hour" on Settings). Outbound = lines on orders already planned for tomorrow ÷ (1 − the share of a day's outbound lines usually not yet on the books at that hour, from the other days of tomorrow's kind); when that share is over 90% (weekends) the usual number of those later lines is added instead. Inbound = the usual level for that kind of day. Tomorrow is always left out, so the projection never reads tomorrow's actual lines (test). Range = ± the 80th percentile of the errors on the other days.
+
+| Made → for | Projected | Actual | Error | "Same as today" error | "Usual" error | Range | Inside? |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Mon 17 → Tue 18 | 13,021 | 15,349 | −2,328 | −944 | −4,108 | 10,892–15,151 | no |
+| Tue 18 → Wed 19 | 9,411 | 9,236 | +175 | +6,113 | +3,533 | 6,808–12,015 | yes |
+| Wed 19 → Thu 20 | 12,379 | 10,407 | +1,972 | −1,171 | +2,069 | 9,955–14,803 | yes |
+| Thu 20 → Fri 21 | 8,280 | 10,915 | −2,635 | −508 | +1,434 | 6,423–10,138 | no |
+| Fri 21 → Sat 22 | 5,731 | 4,643 | +1,088 | +6,272 | +1,091 | 3,149–8,313 | yes |
+| Sat 22 → Sun 23 | 4,646 | 5,734 | −1,088 | −1,091 | −1,091 | 2,064–7,228 | yes |
+| Sun 23 → Mon 24 | 13,291 | 10,722 | +2,569 | −4,988 | +1,340 | 10,964–15,619 | no |
+| **Average error (lines)** | | | **1,694** | **3,012** | **2,095** | | **4 of 7** |
+
+It beats both benchmarks on average, but not on every day: a benchmark is closer on 4 of the 7 (made Mon 17, Wed 19 and Thu 20: "same as today"; made Thu 20 and Sun 23: "usual"). Range coverage is 4 of 7, below the 8 in 10 target: with 7 days the range comes from only 6 errors, and the weekend days have one other weekend day to learn from. The card therefore shows the range and says it is "a simple ratio from 20 people, not a staffing plan". Shown on Trends › "How good are our projections?".
+
 ## Fix 15: Ask Dymos assistant panel
 
 A panel on the right answers questions about the twin from the twin's own data. It quotes numbers, links to the screen or records behind them and names the rule that applies, but it never invents a number, a cause or a recommendation of its own.

@@ -19,7 +19,7 @@ STATE_FILE = Path(os.environ.get("TWIN_STATE_FILE", Path(__file__).parent.parent
 
 CFG_DEF = {"cut": 18, "created": 12, "fwd": 20, "ctry": 50, "milk": 120, "hvWait": 4,
            "ontime": 70, "fwdLate": 90, "fwdMin": 30, "zone": 25, "load": 1.25, "dayRate": 92, "prodDays": 5,
-           "atRisk": 5, "team": {}}   # who is in charge per rule, set on Settings: {rule: assign key}; empty = defaults (see teams.py)
+           "atRisk": 5, "staffHour": 15, "team": {}}   # who is in charge per rule, set on Settings: {rule: assign key}; empty = defaults (see teams.py)
 # The old "wage" setting (S$ a month) became "dayRate" (S$ per person-day, UX fix 7). The old cost worked a month out as
 # 52 weeks × 44 h ÷ 12 months ÷ 8 h a day = 23.83 working days, so the daily rate is the monthly wage ÷ that.
 OLD_WORK_DAYS_PER_MONTH = 52 * 44 / 12 / 8
@@ -56,6 +56,7 @@ CFG_META = [
     ["dayRate", "Cost of one extra person for a day (assumption)", "S$ / person-day", "Staffing what-if", 20, 1000, 1],
     ["prodDays", "Base productivity on", "", "Staffing what-if", 5, 7, 2],
     ["atRisk", "Goal bar: at risk when the projection misses the target by up to", "points (count goals: items, or 10% of the target if larger)", "Priorities goal bar", 1, 20, 1],
+    ["staffHour", "Staffing check hour: tomorrow’s people are projected from this hour (assumption)", "h (24 h clock)", "MGR-05", 12, 21, 1],   # UX fix 20
 ]
 
 

@@ -129,6 +129,8 @@ def card_view(ctx: Ctx, c: dict, snap: Snap) -> dict:
     sev = SEV_LAB(c)
     if not early and c.get("tier") == "review":
         tier_tag = [sev[0], M("common.tier.weekly", "For weekly review")]   # I34: keeps the card's colour (red = already late, amber = not late yet)
+        if c["rule"] == "MGR-05":   # UX fix 20: tomorrow's staffing is decided today, not in the weekly review
+            tier_tag = [sev[0], M("common.tier.tomorrow", "For tomorrow")]
     state = tier_tag[0] if tier_tag else sev[0]
     return {"key": c["key"], "rule": c["rule"], "sev": c["sev"], "state": state, "sevCls": sev[0], "sevLab": sev[1], "tier": c.get("tier"),
             "tierTag": tier_tag, "ownerName": ROLES[c["owner"]]["name"], "notes": notes, "title": c["title"], "why": c["why"],
