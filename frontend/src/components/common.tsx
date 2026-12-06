@@ -23,7 +23,7 @@ export const Icon = ({ n, size = 24 }: { n: IconName; size?: number }) => (
   <span className="ico" aria-hidden="true" style={{ width: Math.max(16, size), height: Math.max(16, size), ['--ico' as string]: `url("${asset(`icons/ink/${n}`)}")` }} />
 );
 
-export type StatusName = 'ok' | 'action' | 'warn' | 'pending' | 'low-confidence';
+export type StatusName = 'ok' | 'action' | 'warn' | 'pending' | 'low-confidence' | 'review';
 /** Coloured status icon for the current theme. Always put a text label next to it. */
 export const StatusIcon = ({ s, size = 16 }: { s: StatusName; size?: number }) => (
   <>
@@ -33,14 +33,15 @@ export const StatusIcon = ({ s, size = 16 }: { s: StatusName; size?: number }) =
 );
 
 /** Pallet pal, only for empty states ('empty') and onboarding or help ('carry'). Never in alerts, errors, late or at-risk orders, charts, tables or status chips. */
-/** UX fix 8: the one status vocabulary. Act now (red), Coming up (amber), OK (green), Info (grey, no icon).
- *  Classes .st-act / .st-soon / .st-ok / .st-info are the only status classes in the app. */
-export type St = 'act' | 'soon' | 'ok' | 'info';
-const ST_ICONS: Record<string, StatusName | undefined> = { act: 'action', soon: 'warn', ok: 'ok' };
+/** UX fix 8: the one status vocabulary. Act now (red), Coming up (amber), OK (green), Info (grey, no icon),
+ *  Review (blue, blue clock icon: past the planned day only, which DSV said is not an alert on its own, 4 Dec).
+ *  Classes .st-act / .st-soon / .st-ok / .st-info / .st-review are the only status classes in the app. */
+export type St = 'act' | 'soon' | 'ok' | 'info' | 'review';
+const ST_ICONS: Record<string, StatusName | undefined> = { act: 'action', soon: 'warn', ok: 'ok', review: 'review' };
 const stLab = (s: St) => i18n.t(`common.st.${s}`);
-export const ST_LABEL = { get act() { return stLab('act'); }, get soon() { return stLab('soon'); }, get ok() { return stLab('ok'); }, get info() { return stLab('info'); } } as Record<St, string>;
+export const ST_LABEL = { get act() { return stLab('act'); }, get soon() { return stLab('soon'); }, get ok() { return stLab('ok'); }, get info() { return stLab('info'); }, get review() { return stLab('review'); } } as Record<St, string>;
 export function Status({ s, children, bare }: { s: string; children?: ReactNode; bare?: boolean }) {
-  const st = (['act', 'soon', 'ok', 'info'].includes(s) ? s : 'info') as St;
+  const st = (['act', 'soon', 'ok', 'info', 'review'].includes(s) ? s : 'info') as St;
   const ic = ST_ICONS[st];
   return <span className={`st st-${st}${bare ? ' bare' : ''}`}>{ic && <StatusIcon s={ic} />}{children ?? ST_LABEL[st]}</span>;
 }
