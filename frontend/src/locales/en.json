@@ -1459,14 +1459,16 @@
       "mgr01": "On-time below target",
       "mgr02": "Forwarder with a high late share",
       "mgr03": "Receipts to SEQ / HBS above limit",
-      "mgr04": "Workload above limit"
+      "mgr04": "Workload above limit",
+      "mgr05": "Extra people needed tomorrow (day before)"
     },
     "lim": {
       "min": "{{v}} min",
       "after": "after {{h}}:00",
       "orders": "{{v}}+ orders",
       "late": "{{v}}%+ late",
-      "usual": "usual time"
+      "usual": "usual time",
+      "base20": "over 20 people"
     },
     "grp": {
       "in": "Inbound · inbound supervisor approves",
@@ -2223,7 +2225,13 @@
       "proj": "Projected on time by midnight"
     },
     "top": "Top: {{items}}.",
-    "topItem": "{{name}} ({{n}})"
+    "topItem": "{{name}} ({{n}})",
+    "MGR-05": {
+      "title": "Extra people to book for tomorrow from the other warehouse: {{n}}",
+      "why": "{{exp}} cartons are already ordered for tomorrow, against {{avg}} at this time before an average weekday ({{per}} cartons per person if 20 people handle an average day; assumption). All zones counted the same.",
+      "action": "Check tomorrow’s collections with Shipping Admin, then book the extra people.",
+      "done": "Extra people booked"
+    }
   },
   "proj": {
     "m": {
