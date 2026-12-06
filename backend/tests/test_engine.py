@@ -27,7 +27,9 @@ def test_snapshot_fri_0900():
 def test_cards_fri_0900(store):
     cards = all_cards(Ctx(store=store, t=FRI_0900), snapshot(FRI_0900))
     titles = {c["rule"]: c["title"] for c in cards if c.get("tier") != "prevent"}
-    assert titles["OUT-01"] == "313 orders to HK with FORWARDER 013 are past their planned day"
+    # Client 4 Dec: a reminder from 2+ days after the planned day (the 313 HK orders are only 1 day past, so not shown)
+    assert titles["OUT-01"] == "119 orders to US with FORWARDER 080 are still in the warehouse 2+ days after their planned day"
+    assert {c["rule"]: c["sev"] for c in cards}["OUT-01"] == "remind" and "OUT-02" not in titles
     assert titles["MGR-01"] == "On-time for orders planned Thu 20 Aug was 61.1%"
     assert [c["rule"] for c in cards].count("MGR-01") == 2   # yesterday's review + today's prevent card
 
@@ -609,7 +611,7 @@ def test_likely_late_is_a_lookup_on_other_days():
     assert all(likely_late(i, t) is None for i in s.past[:200])          # already past their planned day
     i, x = next((i, x) for i, x in shown if x)
     assert x["text"] == f"{round(x['pct'])}% · {x['n']} similar" or x["text"].endswith(f"· {x['n']} similar")
-    assert "similar orders were late" in x["why"] and not re.search(r"\b(will|because|AI)\b", x["why"])
+    assert "similar orders went past their planned day" in x["why"] and not re.search(r"\b(will|because|AI)\b", x["why"])
     # the groups are built from the other weekdays only: Friday's own orders are never counted
     tot = sum(n for n, _ in _similar(t).values())
     other = 0
@@ -704,4 +706,4 @@ def test_time_to_limit(store, monkeypatch):
                 assert x["rule"] in own and re.match(r"^(\d\d:\d\d|midnight)$", x["at"])
                 assert x["at"] == "midnight" or x["at"] > f"{(t % 1440) // 60:02d}:{t % 60:02d}"
     out = time_to_limit(Ctx(store=store, t=19 * 1440 + 14 * 60, role="out"), snapshot(19 * 1440 + 14 * 60))
-    assert all("weighted by how often similar orders were late" in x["text"] for x in out)
+    assert all("weighted by how often similar orders went past their planned day" in x["text"] for x in out)

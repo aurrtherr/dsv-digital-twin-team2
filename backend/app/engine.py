@@ -126,6 +126,15 @@ def _key(c: dict, prefix: str = "") -> str:
     return prefix + c["rule"] + "|" + ",".join(str(i) for i in c["ids"][:3]) + "|" + str(len(c["ids"]))
 
 
+# DSV 4 Dec (Round 2, Q1a, Q7a, Q8b): the Planned Post Date alone does not prove a shipment is late, and alerts should
+# not fire only because it has passed. The reports do not show the collection day Shipping Admin arranges, so the planned
+# day stands in for it (assumption). Rules that look only at the planned date are therefore reminders, not alerts:
+# they show orders still in the warehouse REMIND_DAYS or more days after their planned day (most cartons leave within
+# about 3 days, DSV Q4b), in their own Reminders section, never in Act now.
+REMIND_DAYS = 2
+OFF = {"OUT-02"}   # switched off (DSV 4 Dec); the code stays so the team can switch it back on
+
+
 def rules(ctx: Ctx, snap: Snap) -> list[dict]:
     ck = ("rules", snap.t)
     if ck in ctx._cache:
@@ -144,15 +153,19 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
         n = sum(1 for i in ids if D.o_has_ready[i] and D.o_ready[i] <= t)
         return M("cards.all", "All") if n == len(ids) else to_fixed(pct(n, len(ids)), 1) + "%"
 
-    # OUT-01 · largest past-due group (country × forwarder)
-    gs = group_by(free("OUT-01", snap.past), lambda i: f"{D.o_country[i]}|{D.o_fwd[i]}")
+    # Reminders use only orders REMIND_DAYS or more days past their planned day (see REMIND_DAYS above)
+    old = [i for i in snap.past if D.o_planned[i] <= day - REMIND_DAYS]
+    note = M("cards.remindNote", "The data has no collection day, so the planned day is used (assumption). Not proof of lateness.")
+    # OUT-01 · reminder: largest group (country × forwarder) still in the warehouse 2+ days after its planned day
+    gs = group_by(free("OUT-01", old), lambda i: f"{D.o_country[i]}|{D.o_fwd[i]}")
     if gs:
         k, ids = gs[0]
         c, f = cc(ids[0]), fw(ids[0])
-        cards.append(dict(rule="OUT-01", grp="OUT-01|" + k, sev="late", owner="out", kind="orders", check="shipped",
-                          assign=["transport"], title=M("cards.OUT-01.title", f"{fmt(len(ids))} orders to {c} with {f} are past their planned day", n=len(ids), c=c, f=f),
-                          why=M("cards.OUT-01.why", f"The largest past-due group right now. {packed_share(ids)} are already packed, so the hold-up is the pickup, not packing.", share=packed_share(ids)),
-                          action=M("cards.OUT-01.action", f"Book one extra pickup slot with {f} for {c}.", f=f, c=c), doer=M("cards.doer.transportBooks", "Transport desk books the pickup"),
+        cards.append(dict(rule="OUT-01", grp="OUT-01|" + k, sev="remind", owner="out", kind="orders", check="shipped",
+                          assign=["transport"], title=M("cards.OUT-01.title", f"{fmt(len(ids))} orders to {c} with {f} are still in the warehouse {REMIND_DAYS}+ days after their planned day", n=len(ids), c=c, f=f, d=REMIND_DAYS),
+                          why=M("cards.OUT-01.why", f"The largest such group. {packed_share(ids)} are already packed. {note}", share=packed_share(ids), note=note),
+                          action=M("cards.OUT-01.action", "Check with Shipping Admin that collection is arranged. If the order is on hold, the Shipping team reminds the customer."),
+                          doer=M("cards.doer.outWithShipping", "Transport desk (Shipping team), through the outbound supervisor"),
                           ids=ids, done=M("cards.done.handed", "Order handed over")))
     # OUT-02 · created after the late-created hour on its planned day
     ids = free("OUT-02", [i for i in snap.due if D.o_created[i] >= day * 1440 + cfg["created"] * 60])
@@ -168,28 +181,31 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
         if ids:
             cards.append(dict(rule="OUT-03", sev="late", owner="out", kind="orders", check="shipped", assign=["out"],
                               title=M("cards.OUT-03.title", f"{fmt(len(ids))} orders planned for today are not handed over yet", n=len(ids)),
-                              why=M("cards.OUT-03.why", f"It is past {js_num(cfg['cut'])}:00. Without action these become late at midnight.", h=cfg['cut']),
+                              why=M("cards.OUT-03.why", f"It is past {js_num(cfg['cut'])}:00. Without action these go past their planned day at midnight.", h=cfg['cut']),
                               action=M("cards.OUT-03.action", "Escalate: ship tonight or set a new date."), doer=M("cards.doer.outEscalates", "Outbound supervisor escalates"),
                               ids=ids, done=M("cards.done.handedOrNew", "Handed over or new date set")))
-    # OUT-04 · forwarders with many past-due orders
-    gs = [g for g in group_by(free("OUT-04", snap.past), fw) if len(g[1]) >= cfg["fwd"]]
+    # OUT-04 · reminder: forwarders with many orders still in the warehouse 2+ days after their planned day
+    gs = [g for g in group_by(free("OUT-04", old), fw) if len(g[1]) >= cfg["fwd"]]
     if gs:
         ids = [i for g in gs for i in g[1]]
         n = len(gs)
-        cards.append(dict(rule="OUT-04", sev="late", owner="out", kind="orders", check="shipped", assign=["transport"],
-                          title=M("cards.OUT-04.title", f"{n} forwarder{'s have' if n > 1 else ' has'} {js_num(cfg['fwd'])} or more overdue orders", count=n, n=n, lim=cfg['fwd']),
-                          why=M("cards.top", "Top: " + ", ".join(f"{g[0]} ({fmt(len(g[1]))})" for g in gs[:3]) + ".", items=[M("cards.topItem", f"{g[0]} ({fmt(len(g[1]))})", name=g[0], n=len(g[1])) for g in gs[:3]]),
-                          action=M("cards.OUT-04.action", "Call these forwarders about their overdue orders."), doer=M("cards.doer.transportCalls", "Transport desk calls the forwarder"),
-                          ids=ids, done=M("cards.done.drops", "Overdue count drops")))
-    # OUT-05 · countries with many past-due orders
-    gs = [g for g in group_by(free("OUT-05", snap.past), cc) if len(g[1]) >= cfg["ctry"]]
+        top = M("cards.top", "Top: " + ", ".join(f"{g[0]} ({fmt(len(g[1]))})" for g in gs[:3]) + ".", items=[M("cards.topItem", f"{g[0]} ({fmt(len(g[1]))})", name=g[0], n=len(g[1])) for g in gs[:3]])
+        cards.append(dict(rule="OUT-04", sev="remind", owner="out", kind="orders", check="shipped", assign=["transport"],
+                          title=M("cards.OUT-04.title", f"{n} forwarder{'s have' if n > 1 else ' has'} {js_num(cfg['fwd'])} or more orders still here {REMIND_DAYS}+ days after their planned day", count=n, n=n, lim=cfg['fwd'], d=REMIND_DAYS),
+                          why=M("cards.remindWhy", f"{top} {note}", top=top, note=note),
+                          action=M("cards.OUT-04.action", "Ask the Shipping team whether these forwarders have collections booked."), doer=M("cards.doer.outWithShipping", "Transport desk (Shipping team), through the outbound supervisor"),
+                          ids=ids, done=M("cards.done.handed", "Order handed over")))
+    # OUT-05 · reminder: countries with many orders still in the warehouse 2+ days after their planned day
+    gs = [g for g in group_by(free("OUT-05", old), cc) if len(g[1]) >= cfg["ctry"]]
     if gs:
         ids = [i for g in gs for i in g[1]]
         n = len(gs)
-        cards.append(dict(rule="OUT-05", sev="late", owner="out", kind="orders", check="shipped", assign=["plan"],
-                          title=M("cards.OUT-05.title", f"{n} countr{'ies have' if n > 1 else 'y has'} {js_num(cfg['ctry'])} or more overdue orders", count=n, n=n, lim=cfg['ctry']),
-                          why=M("cards.top", "Top: " + ", ".join(f"{g[0]} ({fmt(len(g[1]))})" for g in gs[:3]) + ".", items=[M("cards.topItem", f"{g[0]} ({fmt(len(g[1]))})", name=g[0], n=len(g[1])) for g in gs[:3]]),
-                          action=M("cards.OUT-05.action", "Put these countries first in today’s plan."), doer=M("common.teams.plan.name", "Planner"), ids=ids, done=M("cards.done.drops", "Overdue count drops")))
+        top = M("cards.top", "Top: " + ", ".join(f"{g[0]} ({fmt(len(g[1]))})" for g in gs[:3]) + ".", items=[M("cards.topItem", f"{g[0]} ({fmt(len(g[1]))})", name=g[0], n=len(g[1])) for g in gs[:3]])
+        cards.append(dict(rule="OUT-05", sev="remind", owner="out", kind="orders", check="shipped", assign=["transport"],
+                          title=M("cards.OUT-05.title", f"{n} countr{'ies have' if n > 1 else 'y has'} {js_num(cfg['ctry'])} or more orders still here {REMIND_DAYS}+ days after their planned day", count=n, n=n, lim=cfg['ctry'], d=REMIND_DAYS),
+                          why=M("cards.remindWhy", f"{top} {note}", top=top, note=note),
+                          action=M("cards.OUT-05.action", "Check with Shipping Admin whether these customers asked for a hold, and remind them to collect."),
+                          doer=M("cards.doer.outWithShipping", "Transport desk (Shipping team), through the outbound supervisor"), ids=ids, done=M("cards.done.handed", "Order handed over")))
     # OUT-06 · due today, not fully packed (planner proposes, supervisor approves)
     ids = free("OUT-06", snap.notPacked)
     if ids:
@@ -233,14 +249,14 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
     if ids:
         cards.append(dict(rule="DQ-01", sev="dq", owner="dq", kind="orders", check="label", assign=["dq"],
                           title=M("cards.DQ-01.title", f"{fmt(len(ids))} open orders have a planned date before their order date", n=len(ids)),
-                          why=M("cards.DQ-01.why", "They count as past due the moment they are created. Late figures on this screen keep them, labelled."),
+                          why=M("cards.DQ-01.why", "They count as past their planned day the moment they are created. Figures on this screen keep them, labelled."),
                           action=M("cards.DQ-01.action", "Label these records as likely urgent orders."), doer=M("common.teams.dq.name", "Data owner"), ids=ids, done=M("cards.done.labelled", "Record labelled")))
     ids2 = free("DQ-02", snap.noPlan)
     if ids2:
         cards.append(dict(rule="DQ-02", sev="dq", owner="dq", kind="orders", check="label", assign=["dq"],
                           title=M("cards.DQ-02.title", f"{fmt(len(ids2))} open orders have no planned date", n=len(ids2)),
-                          why=M("cards.DQ-02.why", "Mostly Milkrun to ABC. They cannot be past due or due today, so they are left out of those counts."),
-                          action=M("cards.DQ-02.action", "Label these records as internal movements: not judged late."), doer=M("common.teams.dq.name", "Data owner"), ids=ids2, done=M("cards.done.labelled", "Record labelled")))
+                          why=M("cards.DQ-02.why", "Mostly Milkrun to ABC. They cannot be past their planned day or due today, so they are left out of those counts."),
+                          action=M("cards.DQ-02.action", "Label these records as internal movements: not judged against a planned day."), doer=M("common.teams.dq.name", "Data owner"), ids=ids2, done=M("cards.done.labelled", "Record labelled")))
     
         # DQ-04 · Milkrun contents mismatch: received vs shipped by SKU + lot, shown once the order has been handed over
     ids4 = free("DQ-04", sorted(i for i in D.cm if D.o_hand[i] <= t))
@@ -259,7 +275,7 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
         if n >= 100 and on < cfg["ontime"] and y not in ctx.covered("MGR-01", t):
             cards.append(dict(rule="MGR-01", sev="late", owner="mgr", kind="days", check="review", assign=["mgr"],
                               title=M("cards.MGR-01.title", f"On-time for orders planned {day_label(y)} was {to_fixed(on, 1)}%", day=Day(y), pct=Fix(on, 1)),
-                              why=M("cards.MGR-01.why", f"{fmt(late)} of {fmt(n)} orders left on a later day than planned. Target: {js_num(cfg['ontime'])}% or better.", late=late, n=n, target=cfg['ontime']),
+                              why=M("cards.MGR-01.why", f"{fmt(late)} of {fmt(n)} orders left on a later day than planned. Target: {js_num(cfg['ontime'])}% or better. The planned day stands in for the collection day (assumption).", late=late, n=n, target=cfg['ontime']),
                               action=M("cards.MGR-01.action", "Review pickup windows with the slowest forwarders."), doer=M("common.teams.mgr.name", "Operations manager"), ids=[y],
                               done=M("cards.done.nextOnTime", "Next week’s on-time figure")))
     # IN-02 · high-value delivery waiting longer than the limit
@@ -290,12 +306,12 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
                 key=lambda x: -x[1][1])
     if gs:
         n = len(gs)
-        cards.append(dict(rule="MGR-02", sev="late", owner="mgr", kind="fwds", check="review", assign=["mgr"],
-                          title=M("cards.MGR-02.title", f"{n} forwarder{'s' if n > 1 else ''} left {js_num(cfg['fwdLate'])}%+ of their orders late this week", count=n, n=n, lim=cfg['fwdLate']),
-                          why=M("cards.MGR-02.why", "Top: " + ", ".join(f"{D.fwds[f]} ({fmt(r[1])} of {fmt(r[0])})" for f, r in gs[:3]) + ". A ranking, not a cause: check pickup windows first.",
+        cards.append(dict(rule="MGR-02", sev="remind", owner="mgr", kind="fwds", check="review", assign=["mgr"],
+                          title=M("cards.MGR-02.title", f"{n} forwarder{'s' if n > 1 else ''} handed over {js_num(cfg['fwdLate'])}%+ of their orders after the planned day this week", count=n, n=n, lim=cfg['fwdLate']),
+                          why=M("cards.MGR-02.why", "Top: " + ", ".join(f"{D.fwds[f]} ({fmt(r[1])} of {fmt(r[0])})" for f, r in gs[:3]) + ". A ranking, not a cause. The planned day stands in for the collection day (assumption).",
                                 items=[M("cards.MGR-02.item", f"{D.fwds[f]} ({fmt(r[1])} of {fmt(r[0])})", name=D.fwds[f], late=r[1], n=r[0]) for f, r in gs[:3]]),
-                          action=M("cards.MGR-02.action", "Raise their pickup windows in the weekly review."), doer=M("common.teams.mgr.name", "Operations manager"),
-                          ids=[f for f, _ in gs], done=M("cards.done.nextLateRate", "Next week’s late rate for these forwarders")))
+                          action=M("cards.MGR-02.action", "In the weekly review, ask the Shipping team whether these were holds or late collections."), doer=M("common.teams.mgr.name", "Operations manager"),
+                          ids=[f for f, _ in gs], done=M("cards.done.nextLateRate", "Next week’s share after planned day for these forwarders")))
     # MGR-03 · share of yesterday's receipts going to SEQ / HBS zones
     y = day - 1
     if 16 <= y <= 23 and y not in ctx.covered("MGR-03", t):
@@ -325,6 +341,7 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
     if x and day not in ctx.covered("MGR-05", t):
         cards.append(x)
         
+    cards = [c for c in cards if c["rule"] not in OFF]
     for c in cards:
         c["key"] = _key(c)
     ctx._cache[ck] = cards
@@ -479,14 +496,17 @@ def outcome(ctx: Ctx, c: dict, t: int) -> dict:
 
 # ---------------------------------------------------------------- tiers and projections
 TIERS = {"now": [M("common.st.act", "Act now"), M("cards.tier.nowSub", "The problem exists now")], "prevent": [M("cards.tier.prevent", "Coming up today"), M("cards.tier.preventSub", "Will happen if nothing changes")],
-         "review": [M("cards.tier.review", "Review this week"), M("cards.tier.reviewSub", "Patterns over days · 1 week of data")]}
-TIER_ORDER = {"out": ["now", "prevent", "review"], "in": ["now", "prevent", "review"], "plan": ["prevent", "now", "review"],
-              "mgr": ["review", "now", "prevent"], "dq": ["now", "prevent", "review"]}
+         "review": [M("cards.tier.review", "Review this week"), M("cards.tier.reviewSub", "Patterns over days · 1 week of data")],
+         "remind": [M("cards.tier.remind", "Reminders"), M("cards.tier.remindSub", "Still in the warehouse 2+ days after the planned day · not an alert")]}
+TIER_ORDER = {"out": ["now", "prevent", "review", "remind"], "in": ["now", "prevent", "review", "remind"], "plan": ["prevent", "now", "review", "remind"],
+              "mgr": ["review", "now", "prevent", "remind"], "dq": ["now", "prevent", "review", "remind"]}
 
 
 def tier_of(c: dict, snap: Snap) -> dict:
     if c["rule"].startswith("MGR"):
         return {**c, "tier": "review"}
+    if c["sev"] == "remind":
+        return {**c, "tier": "remind"}
     if c["rule"] == "OUT-06" and snap.t % 1440 < 720:
         return {**c, "tier": "prevent", "trig": snap.day * 1440 + 720,
                 "title": M("cards.OUT-06.titleNoon", c["title"].replace("are not fully packed", "must be packed by 12:00"), **getattr(c["title"], "params", {}))}

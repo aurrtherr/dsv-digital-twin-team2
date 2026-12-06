@@ -15,7 +15,9 @@ export function RuleCard({ c }: { c: Card }) {
   const [open, setOpen] = useState(false);
   const ctl = c.controls;
   const t = i18n.t.bind(i18n);
-  const full = t(ctl.kind === 'owner' && ctl.early ? 'common.card.preventTo' : 'common.card.approveTo', { to: c.toText });
+  // Reminders (client advice 4 Dec): a follow-up, not an approval, so the buttons say what they do
+  const remind = c.sev === 'remind';
+  const full = t(ctl.kind === 'owner' && ctl.early ? 'common.card.preventTo' : remind ? 'common.card.followUpTo' : 'common.card.approveTo', { to: c.toText });
   let btns: ReactNode;
   switch (ctl.kind) {
     case 'outcome': btns = <div className="outcome">{ctl.text}</div>; break;
@@ -25,8 +27,8 @@ export function RuleCard({ c }: { c: Card }) {
     case 'owner': btns = (
       <>
         {/* short labels; the full action in the tooltip and for screen readers (the dialog still says "Send to: … · Change") */}
-        <button className="btn sm pri" type="button" title={full} aria-label={full} onClick={() => approve(c)}>{ctl.early ? t('common.st.act') : t('common.card.approve')}</button>
-        <button className="btn sm" type="button" onClick={() => dismiss(c)}>{t('common.card.dismiss')}</button>
+        <button className="btn sm pri" type="button" title={full} aria-label={full} onClick={() => approve(c)}>{ctl.early ? t('common.st.act') : remind ? t('common.card.followUp') : t('common.card.approve')}</button>
+        <button className="btn sm" type="button" onClick={() => dismiss(c)}>{remind ? t('common.card.markKnown') : t('common.card.dismiss')}</button>
       </>
     ); break;
     case 'viewOnly': btns = <span className="tag">{t('common.card.viewOnly', { who: ctl.who })}</span>; break;

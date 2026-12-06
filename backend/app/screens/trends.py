@@ -227,8 +227,8 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
                   met=len(met), count=len(done_days), n=len(done_days), day=DayS(lo[0]), v=Fix(lo[1], 1), tg=tgt)
     else:
         ans_a = M("trends.b.noComplete", "No complete day in this range yet")
-    ans_a = cat(ans_a, M("trends.b.ansAFwd", f". {len(flag)} forwarder{'s' if len(flag) != 1 else ''} left {js_num(cfg['fwdLate'])}%+ late, "
-                         f"most late orders: {D.fwds[flag[0][0]]} ({fmt(flag[0][1][1])})", count=len(flag), n=len(flag), late=cfg["fwdLate"],
+    ans_a = cat(ans_a, M("trends.b.ansAFwd", f". {len(flag)} forwarder{'s' if len(flag) != 1 else ''} handed over {js_num(cfg['fwdLate'])}%+ after planned day, "
+                         f"most such orders: {D.fwds[flag[0][0]]} ({fmt(flag[0][1][1])})", count=len(flag), n=len(flag), late=cfg["fwdLate"],
                          fwd=D.fwds[flag[0][0]], v=flag[0][1][1]) if flag else "", M("trends.b.dot", "."))
     fwd_rows = sorted(elig.items(), key=lambda x: -x[1][1])[:10]
     cl = late_by(D, f, t, day, D.o_country)
@@ -243,7 +243,7 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
                                 M("trends.b.a.target", f"Target {js_num(tgt)}% on time (Settings)", tgt=tgt), names=[M("rules.kpi.ontime", "On time")], ref_name=M("trends.b.theTarget", "the target"), pct=True),
              "fwd": [lr(k, r, D.fwds, "fw") for k, r in fwd_rows], "ctry": [lr(k, r, D.countries, "ct") for k, r in ctry_rows],
              "fwdNote": M("trends.b.a.fwdNote", f"Forwarders with {js_num(cfg['fwdMin'])}+ orders planned in the range and handed over by {mwhen(t)}. "
-                        f"Flagged = {js_num(cfg['fwdLate'])}%+ late (MGR-02). A ranking, not a cause.", min=cfg['fwdMin'], t=When(t), late=cfg['fwdLate']),
+                        f"Flagged = {js_num(cfg['fwdLate'])}%+ after planned day (MGR-02). A ranking, not a cause.", min=cfg['fwdMin'], t=When(t), late=cfg['fwdLate']),
              "matrix": overdue_matrix(D, past, None), "matrixAt": mwhen(t)}
 
     # ---- b. Is inbound keeping up?
@@ -453,7 +453,7 @@ def insight_cards(ctx: Ctx, snap: Snap, f: dict, done_days, flag, elig, all_late
     D, cfg, t, day = ctx.D, ctx.cfg, snap.t, snap.day
     days, out = f["days"], []
     tgt = cfg["ontime"]
-    defl = "" if f["late"] == "A" else M("trends.b.defl", f" (late = definition {f['late']})", d=f["late"])
+    defl = "" if f["late"] == "A" else M("trends.b.defl", f" (after planned day = definition {f['late']})", d=f["late"])
     miss = [x for x in done_days if x[1] < tgt]
     if miss:
         w = min(miss, key=lambda x: x[1])
@@ -470,11 +470,11 @@ def insight_cards(ctx: Ctx, snap: Snap, f: dict, done_days, flag, elig, all_late
         flate = sum(r[1] for _, r in flag)
         od = Counter(int(D.o_fwd[i]) for i in snap.past)
         n_od = od.get(top[0], 0)
-        out.append({"rule": "MGR-02", "limit": M("trends.b.card.fwdLim", f"{js_num(cfg['fwdLate'])}%+ late, {js_num(cfg['fwdMin'])}+ orders", late=cfg['fwdLate'], min=cfg['fwdMin']), "limitKey": "fwdLate",
+        out.append({"rule": "MGR-02", "limit": M("trends.b.card.fwdLim", f"{js_num(cfg['fwdLate'])}%+ after planned day, {js_num(cfg['fwdMin'])}+ orders", late=cfg['fwdLate'], min=cfg['fwdMin']), "limitKey": "fwdLate",
                     "finding": M("trends.b.f2od" if n_od else "trends.b.f2",
-                                 f"{len(flag)} of {len(elig)} forwarders hold {to_fixed(pct(flate, all_late), 0)}% of late orders{defl}. "
-                                 f"Biggest: {D.fwds[top[0]]} ({fmt(top[1][1])} of {fmt(top[1][0])} late"
-                                 + (f"; {fmt(n_od)} overdue at {mwhen(t)})." if n_od else ")."),
+                                 f"{len(flag)} of {len(elig)} forwarders hold {to_fixed(pct(flate, all_late), 0)}% of orders after planned day{defl}. "
+                                 f"Biggest: {D.fwds[top[0]]} ({fmt(top[1][1])} of {fmt(top[1][0])} after planned day"
+                                 + (f"; {fmt(n_od)} past planned day at {mwhen(t)})." if n_od else ")."),
                                  flag=len(flag), elig=len(elig), pct=Fix(pct(flate, all_late), 0), defl=defl, fwd=D.fwds[top[0]],
                                  late=top[1][1], n=top[1][0], od=n_od, at=When(t)),
                     "chart": _mini([(D.fwds[k].replace("FORWARDER ", ""), 100 * r[1] / r[0], f"{to_fixed(pct(r[1], r[0]), 0)}%", True) for k, r in flag[:8]],
@@ -511,13 +511,13 @@ def insight_cards(ctx: Ctx, snap: Snap, f: dict, done_days, flag, elig, all_late
         if rep:
             k, v = rep[0]
             dmax, nmax = max(v, key=lambda x: x[1])
-            out.append({"rule": rid, "limit": M(f"trends.b.lim.{unit}", f"{js_num(lim)}+ overdue orders per {unit}", lim=lim), "limitKey": lim_key,
-                        "finding": M(f"trends.b.rep.{unit}", f"{len(rep)} {unit if len(rep) == 1 else ('countries' if unit == 'country' else 'forwarders')} had {js_num(lim)}+ overdue orders at the end of 2 or more days. "
+            out.append({"rule": rid, "limit": M(f"trends.b.lim.{unit}", f"{js_num(lim)}+ orders past planned day per {unit}", lim=lim), "limitKey": lim_key,
+                        "finding": M(f"trends.b.rep.{unit}", f"{len(rep)} {unit if len(rep) == 1 else ('countries' if unit == 'country' else 'forwarders')} had {js_num(lim)}+ orders past planned day at the end of 2 or more days. "
                                      f"Most often: {names[k]} on {len(v)} of {len(days)} days (most {fmt(nmax)}, {mdayn(dmax)}).",
                                      count=len(rep), n=len(rep), lim=lim, name=names[k], v=len(v), days=len(days), max=nmax, day=DayS(dmax)),
                         "chart": _mini([(mwd(d), n, fmt(n), True) for d, n in v], lim, ""),
                         "action": {"kind": "task", "lab": M("dialogs.nt.ok", "Create task"),
-                                   "title": M("trends.b.card.call", f"Call {names[k]} about overdue orders that repeat", name=names[k]) if rid == "OUT-04" else M("trends.b.card.putFirst", f"Put {names[k]} first in the plan while overdue orders repeat", name=names[k]),
+                                   "title": M("trends.b.card.call", f"Ask the Shipping team about {names[k]}: orders past planned day keep repeating", name=names[k]) if rid == "OUT-04" else M("trends.b.card.putFirst", f"Check holds for {names[k]} with Shipping Admin: orders past planned day keep repeating", name=names[k]),
                                    "assign": ["transport"] if rid == "OUT-04" else ["plan"]}})
     return out
 
@@ -535,7 +535,7 @@ def drill(ctx: Ctx, snap: Snap, f: dict, sel: str) -> dict | None:
     om = order_mask(D, f)
     if kind in ("dl", "fw", "ct"):
         if kind == "dl":
-            ds, title = [v], M("trends.b.dr.late", f"Late orders planned {mday(v)}", v=Day(v))
+            ds, title = [v], M("trends.b.dr.late", f"Orders after planned day, planned {mday(v)}", v=Day(v))
             m = om & (D.o_planned == v)
         else:
             ds = [d for d in f["days"] if d < snap.day]
