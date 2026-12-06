@@ -176,6 +176,8 @@ def _my_rules(role: str) -> list[list[str]]:
     keep = {r[0] for r in RULES if r[2] == role and r[3] == "live"} | {r for r, d in DEFAULT_TEAM.items() if role in d}
     if role == "plan":
         keep.add("OUT-06")
+    from ..engine import OFF
+    keep -= OFF   # rules switched off (DSV 4 Dec) are not listed as on track
     return [[r[0], r[1]] for r in RULES if r[0] in keep]
 
 
@@ -188,7 +190,8 @@ def v_priorities(ctx: Ctx, snap: Snap, p: dict) -> dict:
     views = [(c, card_view(ctx, c, snap)) for c in cards]
     wait = [v for c, v in views if v["controls"]["kind"] in ("waitPropose", "viewOnly")]
     soon = [v for c, v in views if v not in wait and c.get("tier") == "prevent"]
-    now = [v for c, v in views if v not in wait and v not in soon]
+    remind = [v for c, v in views if v not in wait and (c.get("tier") == "remind" or c.get("sev") == "remind")]   # DSV 4 Dec: reminders, never Act now
+    now = [v for c, v in views if v not in wait and v not in soon and v not in remind]
     for v in soon:
         v["when"] = M("priorities.when.at", f"at {hhmm(v['trig'])}", at=Hm(v['trig'])) if v.get("trig") is not None and v["trig"] < (snap.day + 1) * 1440 else M("priorities.when.midnight", "at midnight")
     units = {"orders": ("order", "orders"), "asns": ("delivery", "deliveries"), "cartons": ("carton", "cartons"),
@@ -207,6 +210,7 @@ def v_priorities(ctx: Ctx, snap: Snap, p: dict) -> dict:
         {"k": "now", "name": M("common.st.act", "Act now"), "sub": M("cards.tier.nowSub", "The problem exists now"), "cards": now},
         {"k": "soon", "name": M("cards.tier.prevent", "Coming up today"), "sub": M("priorities.grp.soonSub", "Will become a problem today if nothing changes"), "cards": soon},
         {"k": "wait", "name": M("priorities.grp.wait", "Waiting on others"), "sub": M("priorities.grp.waitSub", "Proposals and cards someone else decides first"), "cards": wait},
+        {"k": "remind", "name": M("cards.tier.remind", "Reminders"), "sub": M("cards.tier.remindSub", "Still in the warehouse 2+ days after the planned day · not an alert"), "cards": remind},
     ]
     return {
         "title": M("priorities.title", f"Priorities · {ROLES[role]['name']}", role=ROLES[role]['name']),
