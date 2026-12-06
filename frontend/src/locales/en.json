@@ -61,7 +61,8 @@
       "soon": "Coming up",
       "ok": "OK",
       "info": "Info",
-      "remind": "Reminder · past planned day"
+      "remind": "Reminder · past planned day",
+      "review": "Review"
     },
     "checkMenu": "{{label}}: {{chosen}}. Change",
     "whatMeans": "What does “{{w}}” mean?",
