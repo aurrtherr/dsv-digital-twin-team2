@@ -613,7 +613,7 @@
       "ontimeAria": "On-time share by planned day: {{days}}; target {{tg}}%",
       "ontimeAriaProj": "On-time share by planned day: {{days}}; today projected {{p}}%; target {{tg}}%"
     },
-    "openWork": "Open Task"
+    "openWork": "Open Tasks"
   },
   "priorities": {
     "job": "Decide what to act on now.",
@@ -1732,7 +1732,7 @@
       "settings": "Settings",
       "tasks": "Tasks",
       "activity": "Recent activity",
-      "work": "Task"
+      "work": "Tasks"
     },
     "tlRange": {
       "p": {
@@ -2388,10 +2388,10 @@
     "cartons_other": "{{n}} cartons"
   },
   "work": {
-    "title": "Task · {{role}}",
+    "title": "Tasks · {{role}}",
     "cancelled": "Cancelled",
     "job": "Decide what to act on, then get it done and confirmed.",
-    "tabsAria": "Task",
+    "tabsAria": "Tasks",
     "tab": {
       "decide": "To decide",
       "progress": "In progress",
@@ -2462,7 +2462,7 @@
           "p": "Cards such as IN-01 say what to do and why. An Act now card is already a problem; approve it to send it to your team."
         },
         "act": {
-          "h": "Act: the Task page",
+          "h": "Act: the Tasks page",
           "p": "Your cards, ranked: Act now first, then Coming up. Approve one and it moves to In progress, on this page."
         }
       },
@@ -2484,7 +2484,7 @@
           "p": "Cards such as OUT-03 under Coming up say what to do before it becomes a problem. Approve one to hand it to your team."
         },
         "act": {
-          "h": "Act: the Task page",
+          "h": "Act: the Tasks page",
           "p": "Your cards, ranked: Act now first, then Coming up. Approve one and it moves to In progress, on this page."
         }
       },
@@ -2506,7 +2506,7 @@
           "p": "OUT-06 cards suggest what to pack first. You propose it; the outbound supervisor approves it."
         },
         "act": {
-          "h": "Act: the Task page",
+          "h": "Act: the Tasks page",
           "p": "The cards, ranked: Act now first, then Coming up with the packing groups. Propose one; once approved, it moves to In progress."
         }
       },
@@ -2528,7 +2528,7 @@
           "p": "MGR cards and People needed say where to act. Try a change in What-if before you decide."
         },
         "act": {
-          "h": "Act: the Task page",
+          "h": "Act: the Tasks page",
           "p": "Your MGR cards, ranked: Act now first, then Coming up. Approve one and it becomes a task under In progress."
         }
       },
@@ -2550,7 +2550,7 @@
           "p": "DQ cards say which records to label. Approve one and the records are labelled at once."
         },
         "act": {
-          "h": "Act: the Task page",
+          "h": "Act: the Tasks page",
           "p": "Your DQ cards, ranked: Act now first, then Coming up. Approve one and it moves to In progress, on this page."
         }
       }
@@ -2561,7 +2561,7 @@
         "p": "See how today is going: your key numbers, where work is stuck, the projection and what needs you."
       },
       "work": {
-        "h": "Task",
+        "h": "Tasks",
         "p": "Decide what to act on, then get it done and confirmed. Approved cards become tasks."
       },
       "workTabs": {

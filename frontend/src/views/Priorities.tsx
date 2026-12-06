@@ -10,15 +10,17 @@ const tp = (k: string, o?: Record<string, unknown>) => i18n.t(`priorities.${k}`,
 
 // Home · Priorities (UX fix 2): the role's goal, then what to act on, ranked by orders or deliveries affected.
 
-export function Goal({ g, compact }: { g: GoalBar; compact?: boolean }) {   // also used by Work (UX fix 17); compact: the note is a tooltip
+// also used by Tasks (UX fix 17). slim (UX fix 18): one block about 64 px tall (title and status on one row, the bar,
+// one line of legend); the note moves into the bar's hover box, which opens below the bar so it never covers the status
+export function Goal({ g, slim }: { g: GoalBar; slim?: boolean }) {
   return (
-    <section className="panel goal" aria-label={tp('goal')} title={compact ? g.note : undefined}>
+    <section className={`panel goal${slim ? ' slim' : ''}`} aria-label={tp('goal')}>
       <div className="goal-head">
-        <h2>{g.lab}</h2>
+        <h2 title={slim ? g.lab : undefined}>{g.lab}</h2>
         <Status s={g.st}>{g.statusText}</Status>
       </div>
-      <BulletGraph g={g} />
-      {!compact && <p className="muted small goal-note">{g.note}</p>}
+      <BulletGraph g={g} note={slim ? g.note : undefined} below={slim} />
+      {!slim && <p className="muted small goal-note">{g.note}</p>}
     </section>
   );
 }

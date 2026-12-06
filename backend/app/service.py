@@ -16,21 +16,21 @@ from .state import CFG_CHOICES, CFG_DEF, CFG_META, get_store, new_id
 from .screens import (TL_NEXT, TL_PAST, VIEWS, asn_detail, lookup, order_detail, timeline, tl_window, whatif, work_badge)
 
 NAV_GROUPS = [
-    ["home", "Home", ["dashboard", "work"]],   # UX fix 17: Priorities and Tasks are one Work page (their routes open it)   # UX fix 5: Dashboard replaces the Operations overview tiles (shift stays reachable by link only)
+    ["home", "Home", ["work", "dashboard"]],   # UX fix 18: Tasks first, Dashboard second. UX fix 17: Priorities and Tasks are one Work page (their routes open it)   # UX fix 5: Dashboard replaces the Operations overview tiles (shift stays reachable by link only)
     ["floor", "Floor", ["outbound", "inbound", "trace", "activity"]],
     ["analyse", "Analyse", ["trends", "whatif"]],
     ["setup", "Data & rules", ["checks", "rules", "settings"]],
 ]
 # UX fix 11: each role's own screens (Home first) at the top of the sidebar; the rest sit under a collapsed "More".
-# From the plan's role table, with Priorities + Tasks now one Work page (UX fix 17).
+# From the plan's role table, with Priorities + Tasks now one Work page (UX fix 17), shown as "Tasks" and first (UX fix 18).
 ROLE_VIEWS = {
-    "out": ["dashboard", "work", "outbound", "trace"],
-    "plan": ["dashboard", "work", "outbound", "whatif"],
-    "in": ["dashboard", "work", "inbound", "trace"],
-    "mgr": ["dashboard", "work", "trends", "whatif", "settings"],
-    "dq": ["dashboard", "work", "checks", "rules"],
+    "out": ["work", "dashboard", "outbound", "trace"],
+    "plan": ["work", "dashboard", "outbound", "whatif"],
+    "in": ["work", "dashboard", "inbound", "trace"],
+    "mgr": ["work", "dashboard", "trends", "whatif", "settings"],
+    "dq": ["work", "dashboard", "checks", "rules"],
 }
-VIEW_NAMES = [["dashboard", "Dashboard"], ["work", "Task"], ["outbound", "Outbound"], ["inbound", "Inbound"],
+VIEW_NAMES = [["work", "Tasks"], ["dashboard", "Dashboard"], ["outbound", "Outbound"], ["inbound", "Inbound"],
               ["trace", "Milkrun trace"], ["trends", "Trends"], ["whatif", "What-if"], ["checks", "Data checks"], ["rules", "Rules"],
               ["settings", "Settings"], ["activity", "Recent activity"]]
 PROJ_VIEWS = ["priorities", "work", "shift", "atrisk", "outbound", "inbound", "trends"]

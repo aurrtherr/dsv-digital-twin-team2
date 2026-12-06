@@ -46,7 +46,7 @@ const WORK_TAB: Record<string, string> = { priorities: 'decide', tasks: 'progres
 // UI preferences stay in this browser. Tasks, decisions and limits live on the backend.
 const KEY = 'whtwin.ui.v1';
 const DEFAULT_UI: UiState = {
-  t: 20 * 1440 + 540, at: null, role: 'out', view: 'dashboard', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', tlOpen: false, protoHidden: false, idleOn: true, idleMin: 2, inZone: null, trF: '16-23|all|||A', trSel: null, trTabA: 'day', trTabB: 'waits',
+  t: 20 * 1440 + 540, at: null, role: 'out', view: 'work', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', tlOpen: false, protoHidden: false, idleOn: true, idleMin: 2, inZone: null, trF: '16-23|all|||A', trSel: null, trTabA: 'day', trTabB: 'waits',
   navOpen: {}, othersOpen: false, obBy: 'lane', obSel: null, obCap: 15, arSel: null, traceQ: '0000031762', trWk: true, wi: 0, acH: 3,
 };
 // What-if opens at 0% unless this browser's user picked a value (UX fix 7): an older saved wi of 20 was only the default
@@ -339,7 +339,7 @@ export default function App() {
     };
   }, [meta, frame, fr, ui, set, act, showToast, i18.language]);
 
-  if (!user) return <Login last={lastRole()} lang={ui.lang || 'en'} onLang={l => set({ lang: l })} onLogin={u => { saveUser(u); setUser(u); setToast(null); set({ role: u.role, view: 'dashboard', at: null }); }} />;
+  if (!user) return <Login last={lastRole()} lang={ui.lang || 'en'} onLang={l => set({ lang: l })} onLogin={u => { saveUser(u); setUser(u); setToast(null); set({ role: u.role, view: 'work', at: null }); }} />;   // UX fix 18: Tasks opens after log-in
   const logout = () => { saveUser(null); setUser(null); setDlg(null); setToast(null); };
   const retry = () => { setErr(''); api.meta().then(setMeta).catch((e: Error) => setErr(String(e.message || e))); setRev(x => x + 1); };
   if (err && !frame) return (
@@ -384,7 +384,7 @@ export default function App() {
             <button className="theme-btn" type="button" aria-pressed={isDark} onClick={() => set({ theme: isDark ? 'light' : 'dark' })}>{isDark ? t('nav.proto.light') : t('nav.proto.dark')}</button>
             {frame.mode === 'now' && <button className="theme-btn" type="button" onClick={() => app.seed()}>{t('nav.proto.seed')}</button>}
             {/* moved here from the sidebar (UX fix 5) so the Dashboard fits one screen; tasks and decisions are saved on the backend */}
-            <button className="theme-btn" type="button" title={t('nav.proto.resetTip')} onClick={() => { if (confirm(t('nav.proto.resetAsk'))) api.act('reset', {}).then(() => { set({ t: DEFAULT_UI.t, at: null, view: 'dashboard', tourSeen: {} }); setRev(x => x + 1); }); }}>{t('nav.proto.reset')}</button>
+            <button className="theme-btn" type="button" title={t('nav.proto.resetTip')} onClick={() => { if (confirm(t('nav.proto.resetAsk'))) api.act('reset', {}).then(() => { set({ t: DEFAULT_UI.t, at: null, view: 'work', tourSeen: {} }); setRev(x => x + 1); }); }}>{t('nav.proto.reset')}</button>
             <button className="theme-btn" type="button" aria-expanded="true" onClick={() => set({ protoHidden: true })}>{t('nav.proto.hide')}</button>
           </div>
           <div className="clock">
@@ -436,7 +436,7 @@ export default function App() {
         {meta.projViews.includes(ui.view) ? t('nav.banner.dashed') : t('nav.banner.noProj')}
         <button type="button" className="btn sm" onClick={() => setAt(null)}>{t('nav.backNow')}</button></div></div>}
 
-      <div className={`shell${frame.view === 'dashboard' ? ' dash-shell' : ''}${ui.asstOpen && !display && !touring ? ' asst-on' : ''}`}>
+      <div className={`shell${frame.view === 'dashboard' ? ' dash-shell' : ''}${frame.view === 'work' ? ' work-shell' : ''}${ui.asstOpen && !display && !touring ? ' asst-on' : ''}`}>
         <nav className="side" aria-label={t('nav.screens')}>
           {/* UX fix 11: the role's own screens first (Home first, no headings), then the rest under "More", collapsed until opened */}
           <ul className="nlist" id="ng-mine" aria-label={t('nav.groups.mine')}>{ownViews.map(k => <li key={k}>{navItem(meta.views.find(v => v[0] === k)!)}</li>)}</ul>
