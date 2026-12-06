@@ -279,8 +279,8 @@ def time_to_limit(ctx: Ctx, snap: Snap) -> list[dict]:
             for k in set(due):
                 now_n, pj = past.get(k, 0), past.get(k, 0) * (1 - c) + due[k]
                 if now_n < lim <= pj:
-                    out.append(_lim(M("dashboard.b.limFwd", f"{names[k]}: about {fmt(round(pj))} overdue projected {when_(mid_t)}, over the {js_num(lim)}-order limit "
-                                    f"({fmt(now_n)} now; today’s open orders weighted by how often similar orders were late)", name=names[k], pj=round(pj), when=when_(mid_t), lim=lim, now=now_n), rid, mid_t, names[k]))
+                    out.append(_lim(M("dashboard.b.limFwd", f"{names[k]}: about {fmt(round(pj))} past planned day projected {when_(mid_t)}, over the {js_num(lim)}-order limit "
+                                    f"({fmt(now_n)} now; today’s open orders weighted by how often similar orders went past their planned day)", name=names[k], pj=round(pj), when=when_(mid_t), lim=lim, now=now_n), rid, mid_t, names[k]))
     elif role == "in":
         nxt = sorted((int(D.a_dock[i]) + ctx.usual_min(i), i) for i in snap.dock
                      if t < int(D.a_dock[i]) + ctx.usual_min(i) <= mid_t and t - int(D.a_dock[i]) <= DQ_WAIT)
@@ -373,7 +373,7 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                       measure=M("dashboard.b.handedBy", f"handed over by {hhmm(cut_t)}", at=Hm(cut_t)))
         g = group_by(snap.past, lambda i: f"{D.o_country[i]}|{D.o_fwd[i]}")
         stuck = _bars([(lane(ids[0]), len(ids), fmt(len(ids))) for _, ids in g], cfg["fwd"],
-                      M("dashboard.b.limitOut04", f"Limit {js_num(cfg['fwd'])} (OUT-04)", v=cfg['fwd']), M("dashboard.b.overdueBy", "Overdue by country and forwarder"), "orders", "outbound",
+                      M("dashboard.b.limitOut04", f"Limit {js_num(cfg['fwd'])} (OUT-04)", v=cfg['fwd']), M("dashboard.b.overdueBy", "Past planned day by country and forwarder"), "orders", "outbound",
                       empty=M("dashboard.b.noPast", "No orders are past their planned day"))
         pipe = [_stage(M("dashboard.b.openNotPacked", "Open, not packed"), len(snap.open) - waiting_pack(snap), _usual(snap, lambda s: len(s.open) - waiting_pack(s), t),
                        M("dashboard.b.openNotPackedDef", "Orders created and not yet packed."), "outbound", True, ctx),
@@ -498,7 +498,7 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
                            for y, v, pr in [(y, v, None) for y, v in actual] + [(y, v, 1) for y, v in proj]]}
         g = group_by(snap.past, lambda i: int(D.o_fwd[i]))
         stuck = _bars([(D.fwds[k], len(ids), fmt(len(ids))) for k, ids in g], cfg["fwd"],
-                      M("dashboard.b.limitOut04b", f"Limit {js_num(cfg['fwd'])} (OUT-04)", v=cfg['fwd']), M("dashboard.b.fwdsByOverdue", "Forwarders by overdue orders"), "orders", "outbound",
+                      M("dashboard.b.limitOut04b", f"Limit {js_num(cfg['fwd'])} (OUT-04)", v=cfg['fwd']), M("dashboard.b.fwdsByOverdue", "Forwarders by orders past planned day"), "orders", "outbound",
                       empty=M("dashboard.b.noPast", "No orders are past their planned day"))
         pipe = [_stage(M("dashboard.b.inDocked", "Inbound · docked today"), docked_today(snap), _usual(snap, docked_today, t), M("dashboard.b.dockedTodayDef", "Deliveries docked since midnight."), "inbound"),
                 _stage(M("dashboard.b.inReceived", "Inbound · received today"), received_today(snap), _usual(snap, received_today, t), M("dashboard.b.inReceivedDef", "Goods receipt since midnight."), "inbound"),

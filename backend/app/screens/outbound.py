@@ -39,7 +39,7 @@ def overdue_matrix(D, past, sel_k: str | None) -> dict | None:
             # square root, so one very large lane does not wash out the others
             out.append({"k": k, "text": fmt(n) if n else None, "shade": round(45 * (n / mx) ** 0.5, 1) if k else 0,
                         "sel": k is not None and k == sel_k,
-                        "tip": M("outbound.b.mxTip", f"{lab} · {D.countries[c]}: {fmt(n)} overdue, {to_fixed(pct(n, total), 1)}% of all overdue", lab=lab, ctry=D.countries[c], n=n, pct=Fix(pct(n, total), 1)) if n else ""})
+                        "tip": M("outbound.b.mxTip", f"{lab} · {D.countries[c]}: {fmt(n)} past planned day, {to_fixed(pct(n, total), 1)}% of all past planned day", lab=lab, ctry=D.countries[c], n=n, pct=Fix(pct(n, total), 1)) if n else ""})
         o = n_of(c_rest)
         return {"lab": lab, "cells": out, "other": fmt(o) if o else None, "total": fmt(n_of(cs) + o)}
 
@@ -51,9 +51,9 @@ def overdue_matrix(D, past, sel_k: str | None) -> dict | None:
     return {"cols": [D.countries[c] for c in cs], "otherCol": M("outbound.b.other2", f"Other ({len(c_rest)})", n=len(c_rest)) if c_rest else None, "rows": rows,
             "colTotals": [fmt(n) for _, n in c_all[:MX_CTRY]], "otherTotal": fmt(sum(n for _, n in c_all[MX_CTRY:])), "total": fmt(total),
             "sub": R((f"{D.countries[top_c]} · {D.fwds[top_f]}", True),
-                     M("outbound.b.mxSub", f" is the largest cell: {fmt(top_n)} of {fmt(total)} overdue orders ({to_fixed(pct(top_n, total), 1)}%).", top=top_n, total=total, pct=Fix(pct(top_n, total), 1))),
-            "note": M("outbound.b.mxNote", f"The named forwarders and countries cover {fmt(shown)} of {fmt(total)} overdue orders; the rest are in Other, so every total adds up. "
-                    "Stronger red = more orders. A count, not a late rate: a busy lane can be large without being worse.", shown=shown, total=total)}
+                     M("outbound.b.mxSub", f" is the largest cell: {fmt(top_n)} of {fmt(total)} orders past planned day ({to_fixed(pct(top_n, total), 1)}%).", top=top_n, total=total, pct=Fix(pct(top_n, total), 1))),
+            "note": M("outbound.b.mxNote", f"The named forwarders and countries cover {fmt(shown)} of {fmt(total)} orders past planned day; the rest are in Other, so every total adds up. "
+                    "Stronger red = more orders. A count, not a rate: a busy lane can be large without being worse.", shown=shown, total=total)}
 
 
 # I10: shipped quantity. Qty Shipped repeats on every carton row of a line, so it is counted once per Order Key + Line.
@@ -151,10 +151,10 @@ def v_outbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
         r0 = top[0]
         allpk = r0["pk"] == r0["past"]
         lead = R((r0["lab"], True), M("outbound.b.holdsPacked" if allpk else "outbound.b.holds",
-                                      f" holds the most overdue orders ({fmt(r0['past'])}{', all packed: the hold-up is the pickup' if allpk else ''}).", n=r0["past"]))
+                                      f" holds the most orders past planned day ({fmt(r0['past'])}{', all packed: the hold-up is the pickup' if allpk else ''}).", n=r0["past"]))
     else:
         lead = R(M("outbound.b.noneOverdue", "No orders are past their planned day."))
-    buckets = [[M("outbound.b.d1", "1 day late"), 1, 1], [M("outbound.b.d2", "2 days late"), 2, 2], [M("outbound.b.d3", "3–6 days late"), 3, 6], [M("outbound.b.d7", "7+ days late"), 7, 99]]
+    buckets = [[M("outbound.b.d1", "1 day after"), 1, 1], [M("outbound.b.d2", "2 days after"), 2, 2], [M("outbound.b.d3", "3–6 days after"), 3, 6], [M("outbound.b.d7", "7+ days after"), 7, 99]]
     b = [[l, sum(1 for i in snap.past if a <= snap.day - D.o_planned[i] <= z)] for l, a, z in buckets]
     old = b[2][1] + b[3][1]
     cap = int(p.get("obCap") or 15)
@@ -176,5 +176,5 @@ def v_outbound(ctx: Ctx, snap: Snap, p: dict) -> dict:
         "matrix": overdue_matrix(D, snap.past, sel["k"] if sel else None),
         "qty": shipped_quantity(D, _order_quantities(), t, snap.day, key_of, lab_of),
         "cards": page_cards(ctx, snap, lambda c: c["rule"].startswith("OUT"), M("outbound.b.cards", "Outbound cards")),
-        "foot": M("outbound.b.foot", f"{fmt(len(snap.noPlan))} open orders with no planned date are left out of past-due and due-today counts (DQ-02).", n=len(snap.noPlan)),
+        "foot": M("outbound.b.foot", f"{fmt(len(snap.noPlan))} open orders with no planned date are left out of past-planned-day and due-today counts (DQ-02).", n=len(snap.noPlan)),
     }
