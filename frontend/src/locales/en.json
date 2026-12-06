@@ -441,6 +441,7 @@
     "zone": "Putaway zone {{z}}",
     "zoneShare": "Share of quantity received today",
     "zoneAria": "{{z}} {{v}}: open Inbound for this zone",
+    "recs": "Recommendations ({{n}})",
     "need_one": "{{n}} needs you",
     "need_other": "{{n}} need you",
     "openPri": "Open Priorities",
