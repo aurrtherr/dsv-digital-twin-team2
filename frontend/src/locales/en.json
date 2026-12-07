@@ -48,7 +48,9 @@
       "m4": "Scanning LPNs…",
       "m5": "Lining up the Milkrun…",
       "m6": "Checking planned dates…",
-      "m7": "Almost there, stacking pallets…"
+      "m7": "Almost there, stacking pallets…",
+      "week": "Getting the week ready: {{n}} of {{of}} hours",
+      "weekNote": "This happens once. After it, moving the clock is instant."
     },
     "display": {
       "aria": "Display mode: the Dashboard, shown while nobody is using the app",
@@ -1688,7 +1690,9 @@
       "plus": "+1 h",
       "slider": "Simulated now (replay of the client’s data)",
       "play": "Play",
-      "pause": "Pause"
+      "pause": "Pause",
+      "weekLoading": "Loading the week: {{n}} / {{of}} h",
+      "weekReady": "Week ready: the clock moves instantly"
     },
     "tl": {
       "past": "Past · real data",

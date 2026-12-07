@@ -24,6 +24,7 @@ from .i18n import DayS, Fix, Hm, M, Msg
 from .dataset import NULL, T1, get_dataset
 from .engine import DQ_WAIT, WEEK, snapshot
 from .fmt import day_n, fmt, hhmm, to_fixed
+from .forecast_table import lookup as _table_lookup   # I51: pre-computed answers. After changing this file run: python -m app.forecast_table
 
 WEEKEND = [21, 22]                       # Sat 22, Sun 23 Aug
 WEEKDAYS = list(WEEK)                    # Mon 17 – Fri 21 (Mon 24 is the last, partial day of the extract)
@@ -289,6 +290,9 @@ def forecast(key: str, t: int, T: int, only_before: bool = False) -> dict:
     this hour", "same as now") had the lowest leave-one-day-out error for this measure and hour; the projected day is
     left out of every step. The method is always said in plain words."""
     t, T = int(t), int(T)
+    hit = _table_lookup(key, t, T, bool(only_before)) if _table_lookup else None   # I51
+    if hit is not None:
+        return hit
     raw = dict(_forecast(key, t, T, only_before))
     if only_before or raw.get("done") or raw["value"] is None:
         return raw
