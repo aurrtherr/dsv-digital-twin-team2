@@ -61,17 +61,25 @@ def meta() -> dict:
 FRAMES_MAX = 24   # hours per /api/frames request
 
 
-def frames(t: int, ats: list[int | None], role: str, view: str, params: dict) -> dict:
+def frames(t: int, ats: list[int | None], role: str, view: str, params: dict, ts: list[int] | None = None) -> dict:
     """Several hours of one screen in one response (UX fix 6b: the timeline pre-loads every visible hour).
-    Each entry is exactly what /api/frame returns for that hour; at = None means now."""
-    if len(ats) > FRAMES_MAX:
+    Each entry is exactly what /api/frame returns for that hour; at = None means now.
+    With ts (I51), each entry is that simulated now instead (at = now): the browser pre-loads the whole week."""
+    if len(ts or ats) > FRAMES_MAX:
         raise ActionError(M("svc.e.maxHours", f"At most {FRAMES_MAX} hours per request.", n=FRAMES_MAX))
+    if ts:
+        return {"frames": [frame(x, None, role, view, params) for x in ts]}
     return {"frames": [frame(t, a, role, view, params) for a in ats]}
 
 
 def parse_ats(s: str | None) -> list[int | None]:
     """'27720,now,27840' -> [27720, None, 27840]."""
     return [None if x in ("", "now", "null") else int(x) for x in (s or "").split(",") if x.strip() != ""] if s else []
+
+
+def parse_ts(s: str | None) -> list[int]:
+    """'27720,27780' -> [27720, 27780] (I51)."""
+    return [int(x) for x in (s or "").split(",") if x.strip() != ""]
 
 
 def frame(t: int, at: int | None, role: str, view: str, params: dict) -> dict:

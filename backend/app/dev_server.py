@@ -50,7 +50,7 @@ def _get(path: str, q: dict) -> dict:
         params["trWk"] = g("trWk") in ("true", "1")
         params["wi"] = _int(g("wi"), 20)
         params["acH"] = _int(g("acH"))
-        return svc.frames(int(g("t")), svc.parse_ats(g("ats")), g("role", "out"), g("view", "shift"), params)
+        return svc.frames(int(g("t")), svc.parse_ats(g("ats")), g("role", "out"), g("view", "shift"), params, svc.parse_ts(g("ts")))
     if path.startswith("/api/order/"):
         return svc.get_order(int(path.rsplit("/", 1)[1]), int(g("t")), _int(g("at")), g("role", "out"))
     if path.startswith("/api/asn/"):
