@@ -787,3 +787,19 @@ def test_mgr05_card(store, monkeypatch):
     # approving closes it for the rest of the day
     svc.approve(mon + 17 * 60, "mgr", card(mon + 17 * 60)["key"], ["mgr"], None)
     assert card(mon + 18 * 60) is None
+
+
+def test_dashboard_recommendations_match_tasks(store, monkeypatch):
+    """UX fix 19b: the Dashboard's "Recommendations (N)" is the Tasks page's To decide list: the same count (Act now,
+    Coming up today, Waiting on others, Reminders) and its first 3 cards in the same order; the rest as "+N more"."""
+    monkeypatch.setattr(svc, "get_store", lambda: store)
+    for t in (16 * 1440 + 16 * 60, 19 * 1440 + 16 * 60, 20 * 1440 + 16 * 60):   # Mon 17, Thu 20 and Fri 21 at 16:00
+        for role in ("out", "plan", "in", "mgr", "dq"):
+            w = svc.frame(t, None, role, "work", {})["data"]
+            need = svc.frame(t, None, role, "dashboard", {})["data"]["need"]
+            cards = [c for g in w["pri"]["groups"] for c in g["cards"]]
+            assert need["n"] == w["counts"]["decide"] == len(cards), (t, role)
+            assert [x["key"] for x in need["items"]] == [c["key"] for c in cards[:3]], (t, role)
+            assert need["more"] == max(0, len(cards) - 3), (t, role)
+    # the case that was reported: Outbound on Thu 20 has 5 to decide on Tasks, and the Dashboard said 1
+    assert svc.frame(19 * 1440 + 16 * 60, None, "out", "dashboard", {})["data"]["need"]["n"] == 5
