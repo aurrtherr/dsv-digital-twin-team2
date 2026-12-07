@@ -483,7 +483,7 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
 .dash{display:flex;flex-direction:column;gap:12px}
 .dash-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
 .dash-head h1{margin:0}
-.dash-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.dash-kpis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}   /* 3 or 4 tiles share the full width */
 .dtile{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;color:var(--ink);font:inherit;min-width:0}
 .dtile:hover,.pstage:hover:not(:disabled){border-color:var(--primary)}
 
@@ -510,6 +510,11 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
 .dchart{cursor:pointer}
 .dp-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .dp-head h2{margin:0;font-size:var(--fs-md)}
+.dcards{margin-top:8px;gap:6px}   /* Recommendations: the To decide card look, one line each */
+.dcard{display:flex;align-items:flex-start;gap:8px;width:100%;padding:8px 12px;text-align:left;font:inherit;font-size:var(--fs-sm);line-height:1.35;color:var(--text);cursor:pointer}
+.dcard:hover{background:var(--surface-2)}
+.dcard .dc-act{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* one line; the full sentence on hover */
+.dc-more{margin-top:6px;font-size:var(--fs-sm)}
 .dp-sub{margin:2px 0 8px;font-size:var(--fs-xs);color:var(--muted)}
 .dlegend{display:flex;gap:16px;flex-wrap:wrap;font-size:var(--fs-xs);color:var(--muted);margin:4px 0 2px}
 .dlegend b{color:var(--ink);margin-left:2px}
@@ -536,7 +541,7 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
 .nlinks{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
 .nlinks li{display:flex;flex-direction:column;gap:1px;min-width:0}
 .nlinks .lnk{text-align:left;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-@media (max-width:1100px){.dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-mid,.dash-bot{grid-template-columns:minmax(0,1fr)}
+@media (max-width:1100px){.dash-kpis{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}.dash-kpis>:last-child:nth-child(odd){grid-column:1 / -1}.dash-mid,.dash-bot{grid-template-columns:minmax(0,1fr)}
   .dash-z{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.dash-z>.dpanel{grid-column:auto;grid-row:auto}}
 @media (max-width:800px){.pipe{grid-auto-flow:row}.pipe li + li::before{display:none}}
 
@@ -790,7 +795,8 @@ dialog::backdrop{background:rgba(5,12,28,.55)}
 /* The page's narrow layouts by its own width, so they also apply while the panel takes a column
    (the same steps as the window breakpoints at 1100 and 1000 px: page width 830 and 730 px) */
 @container page (max-width:830px){
-  .dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dash-kpis{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dash-kpis>:last-child:nth-child(odd){grid-column:1 / -1}   /* an odd last tile takes the full row */
   .dash-mid,.dash-bot,.tr-grid,.tasks-with-panel{grid-template-columns:minmax(0,1fr)}
   .dash-z{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.dash-z>.dpanel{grid-column:auto;grid-row:auto}
 }

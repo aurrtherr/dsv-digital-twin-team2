@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, HTMLAttributes } from 'react';
 import { useApp } from '../ctx';
 import { BulletGraph, FlowChart, useHoverTip } from '../components/charts';
-import { JOB, Status } from '../components/common';
+import { JOB, Status, StatusIcon } from '../components/common';
 import { Proj } from '../components/Proj';
 import type { Dashboard as D, Tip } from '../types';
 import i18n from '../i18n';
@@ -63,14 +63,18 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
         <section className="panel dpanel dneed">
           <div className="dp-head"><h2>{td('recs', { n: fmt(d.need.n) })}</h2><button type="button" className="lnk" onClick={() => go('priorities')}>{td('openWork')}</button></div>
           {d.need.items.length === 0 ? <p className="muted small">{td('nothing')}</p> : (
-            <ul className="nlinks">
-              {d.need.items.map((x, i) => (
-                <li key={i}><button type="button" className="lnk" onClick={() => go('priorities')}>
-                  <span className="rid">{x.rule}</span> <span className="nl-t">{x.title}</span></button>
-                  <span className="muted small">{x.word}{x.affects ? ` · ${x.affects}` : ''}{x.when ? ` · ${x.when}` : ''}</span></li>
+            <div className="cards dcards">
+              {/* the To decide card look from Tasks (status colour and icon), only its one-line recommendation; the title on
+                  hover; deciding happens in Tasks, so the card opens it */}
+              {d.need.items.map(x => (
+                <button type="button" key={x.key} data-rule={x.rule} className={`card dcard st-${x.state}${x.early ? ' early' : ''}${x.mine ? '' : ' other'}`}
+                  title={`${x.title}\n${x.action}`} onClick={() => go('priorities')}>
+                  <StatusIcon s={x.state === 'act' ? 'action' : 'warn'} /><span className="dc-act">{x.action}</span>
+                </button>
               ))}
-            </ul>
+            </div>
           )}
+          {d.need.more > 0 && <button type="button" className="lnk dc-more" onClick={() => go('priorities')}>{td('recsMore', { n: fmt(d.need.more) })}</button>}
         </section>
         <section className="panel dpanel dchart" onClick={() => go(c.go)}>
           <div className="dp-head"><h2>{c.title}</h2><button type="button" className="lnk" onClick={e => { e.stopPropagation(); go(c.go); }}>{td('openDetail')}</button></div>
