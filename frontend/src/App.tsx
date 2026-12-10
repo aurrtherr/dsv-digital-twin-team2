@@ -46,7 +46,7 @@ const WORK_TAB: Record<string, string> = { priorities: 'decide', tasks: 'progres
 // UI preferences stay in this browser. Tasks, decisions and limits live on the backend.
 const KEY = 'whtwin.ui.v1';
 const DEFAULT_UI: UiState = {
-  t: 20 * 1440 + 540, at: null, role: 'out', view: 'dashboard', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', tlOpen: false, protoHidden: false, idleOn: true, idleMin: 2, inZone: null, trF: '16-23|all|||A', trSel: null, trTabA: 'day', trTabB: 'waits',
+  t: 20 * 1440 + 540, at: null, role: 'out', view: 'work', theme: null, fontScale: 100, tlPast: 'yday', tlNext: 'mid', tlOpen: false, protoHidden: false, idleOn: true, idleMin: 2, inZone: null, trF: '16-23|all|||A', trSel: null, trTabA: 'day', trTabB: 'waits',
   navOpen: {}, othersOpen: false, obBy: 'lane', obSel: null, obCap: 15, arSel: null, traceQ: '0000031762', trWk: true, wi: 0, acH: 3,
 };
 // What-if opens at 0% unless this browser's user picked a value (UX fix 7): an older saved wi of 20 was only the default
@@ -67,9 +67,12 @@ const lastRole = (): string | undefined => { try { return localStorage.getItem(L
 // UX fix 6: ping the server as soon as the page opens (a sleeping free server starts waking before log-in).
 const WAKE: Promise<Meta> = api.meta();
 const ONLINE = !!(import.meta as any).env?.VITE_API_BASE;   // online demo: free Render server with ~0.1 CPU
-// A seen screen stays fresh for 5 minutes (30 online, where refetching is slow); cleared at once after any action
+// A seen screen stays fresh for 5 minutes (30 online, where refetching is slow); after any action it is reloaded (I51: the old copy shows meanwhile)
 const CACHE_MS = (ONLINE ? 30 : 5) * 60_000;
-const CACHE_MAX = 400;
+const CACHE_MAX = 3000;
+// I51: the whole week of the clock slider (each hour as Now) loads behind the loading page, this many hours per request
+// (fewer online, so a click is never queued behind a long request on the slow free server)
+const WEEK_BATCH = ONLINE ? 6 : 24;
 // Online demo: pre-load every page at the time on show first, then only the hours next to the clock, one request
 // at a time, so the screen the person clicked is not queued behind background work. Local: whole timeline.
 const IDLE_MS = ONLINE ? 1500 : 300;   // start pre-loading this long after a screen shows
@@ -112,30 +115,37 @@ export default function App() {
 
   // ---- Screens (UX fix 6 / 6b): keep the current screen on show, cache every screen seen, pre-load the whole visible
   // timeline (nearest hours first), and scrub live: while the clock moves, a cached hour shows at once.
-  const cache = useRef(new Map<string, { f: Frame; at: number }>());    // key: time + role + screen (+ screen options, rev)
+  // I51: an entry keeps the rev it was loaded at; one from before an action, or older than CACHE_MS, still shows at once
+  // while a fresh copy loads, so a loaded hour is never dropped. Hours at Now (the week of the slider) are kept when full.
+  const cache = useRef(new Map<string, { f: Frame; at: number; rev: number; now: boolean }>());    // key: time + role + screen (+ screen options)
   const inflight = useRef(new Map<string, Promise<Frame>>());
-  const cacheRev = useRef(rev);
   const moveDim = useRef<'t' | 'at'>('t');      // which clock moved last: simulated now (t) or the timeline (at)
   const [loading, setLoading] = useState(false);
   const [pre, setPre] = useState<{ n: number; of: number }>({ n: 0, of: 0 });   // timeline hours cached so far
   const query = (p: Partial<FrameQuery> = {}): FrameQuery => ({ t: ui.t, at: ui.at, role: ui.role, view: ui.view, obBy: ui.obBy, obSel: ui.obSel,
     obCap: ui.obCap, arSel: ui.arSel, traceQ: ui.traceQ, trWk: ui.trWk, wi: ui.wi, acH: ui.acH, tlPast: ui.tlPast, tlNext: ui.tlNext, inZone: ui.inZone,
     trF: ui.trF, trSel: ui.trSel, ...p });
-  const keyOf = (q: FrameQuery) => JSON.stringify({ ...q, wi: q.view === 'whatif' ? 0 : q.wi, rev });   // What-if fetches its own answer
+  const keyOf = (q: FrameQuery) => JSON.stringify({ ...q, wi: q.view === 'whatif' ? 0 : q.wi });   // What-if fetches its own answer
   const cached = (q: FrameQuery): Frame | null => {
     const hit = cache.current.get(keyOf(q));
-    return hit && Date.now() - hit.at < CACHE_MS ? hit.f : null;
+    return hit && hit.rev === rev && Date.now() - hit.at < CACHE_MS ? hit.f : null;
   };
-  const put = (q: FrameQuery, f: Frame) => {
-    cache.current.set(keyOf(q), { f, at: Date.now() });
-    if (cache.current.size > CACHE_MAX) cache.current.delete(cache.current.keys().next().value!);
+  const put = (q: FrameQuery, f: Frame, r = rev) => {
+    const k = keyOf(q);
+    cache.current.delete(k);    // a refreshed entry counts as the newest
+    cache.current.set(k, { f, at: Date.now(), rev: r, now: q.at == null });
+    if (cache.current.size > CACHE_MAX) {
+      let drop: string | undefined;
+      for (const [ck, e] of cache.current) if (!e.now) { drop = ck; break; }   // keep the week of the slider
+      cache.current.delete(drop ?? cache.current.keys().next().value!);
+    }
   };
   const getFrame = (q: FrameQuery, signal?: AbortSignal): Promise<Frame> => {
-    const k = keyOf(q), hit = cached(q);
+    const k = keyOf(q) + '|' + rev, hit = cached(q), r = rev;   // a request from before an action is never reused after it
     if (hit) return Promise.resolve(hit);
     let p = inflight.current.get(k);
     if (!p) {
-      const mine: Promise<Frame> = api.frame(q, signal).then(f => { put(q, f); return f; })
+      const mine: Promise<Frame> = api.frame(q, signal).then(f => { put(q, f, r); return f; })
         .finally(() => { if (inflight.current.get(k) === mine) inflight.current.delete(k); });
       p = mine;
       inflight.current.set(k, p);
@@ -156,24 +166,74 @@ export default function App() {
   };
   const key = keyOf(query());
   useEffect(() => {
-    if (cacheRev.current !== rev) { cache.current.clear(); cacheRev.current = rev; }   // an action changed the shared state
     const q = query(), hit = cached(q);
     if (hit) { setFrame(hit); setErr(''); setLoading(false); return; }
-    const near = nearest(q);
-    if (near) setFrame(near);            // keep the nearest cached hour on screen, with the loading mark
-    setLoading(true);
+    // I51: an older copy of this hour shows at once. After your own action it carries the loading mark until the new
+    // copy arrives; one that is only old (other people may have acted) is refreshed quietly if the clock stays here.
+    const old = cache.current.get(keyOf(q));
+    const quiet = !!old && old.rev === rev;
+    if (old) { setFrame(old.f); setErr(''); }
+    else { const near = nearest(q); if (near) setFrame(near); }   // keep the nearest cached hour on screen, with the loading mark
+    setLoading(!quiet);
     const ac = new AbortController();    // cancelled as soon as the clock moves on: the request is no longer needed
-    getFrame(q, ac.signal).then(f => { if (!ac.signal.aborted) { setFrame(f); setErr(''); setLoading(false); } })
-      .catch(e => { if (!ac.signal.aborted && e.name !== 'AbortError') { setErr(String(e.message || e)); setLoading(false); } });
+    const tm = window.setTimeout(() => getFrame(q, ac.signal).then(f => { if (!ac.signal.aborted) { setFrame(f); setErr(''); setLoading(false); } })
+      .catch(e => { if (!ac.signal.aborted && e.name !== 'AbortError') { if (!quiet) setErr(String(e.message || e)); setLoading(false); } }), quiet ? IDLE_MS : 0);
+    return () => { window.clearTimeout(tm); ac.abort(); };
+  }, [key, rev]);
+
+  // ---- I51: the whole week of the clock slider. Every hour of the week as Now for the page on show (behind the loading
+  // page after log-in), then the role's other own pages in the background, nearest hours first. After that the
+  // slider never waits for the server. The server answers fast because its forecasts are pre-computed (forecast_table.py).
+  const weekHours = (): number[] => {
+    const hs: number[] = [];
+    if (meta) for (let h = meta.T0; h <= meta.T1; h += 60) hs.push(h);
+    return hs.sort((a, b) => Math.abs(a - ui.t) - Math.abs(b - ui.t));
+  };
+  const loadWeek = async (view: string, signal: AbortSignal, onBatch?: (n: number) => void) => {
+    const r = rev, asQ = (h: number) => query({ view, t: h, at: null });
+    const todo = weekHours().filter(h => !cached(asQ(h)));
+    for (let i = 0; i < todo.length && !signal.aborted; i += WEEK_BATCH) {
+      const b = todo.slice(i, i + WEEK_BATCH);
+      const res = await api.framesAt(asQ(b[0]), b, signal);
+      res.frames.forEach((f, j) => put(asQ(b[j]), f, r));
+      onBatch?.(b.length);
+    }
+  };
+  const weekKey = keyOf(query({ t: 0, at: null }));
+  const [week, setWeek] = useState({ key: '', n: 0, of: 0, busy: false });
+  useEffect(() => {
+    if (!user || !meta) return;
+    const ac = new AbortController(), hs = weekHours();
+    const n0 = hs.filter(h => cached(query({ t: h, at: null }))).length;
+    setWeek({ key: weekKey, n: n0, of: hs.length, busy: n0 < hs.length });
+    if (n0 === hs.length) return;
+    loadWeek(ui.view, ac.signal, k => setWeek(w => ({ ...w, n: Math.min(w.of, w.n + k) })))
+      .catch(() => undefined)   // a failed request: those hours load one by one when shown
+      .finally(() => { if (!ac.signal.aborted) setWeek(w => ({ ...w, busy: false })); });
     return () => ac.abort();
-  }, [key]);
+  }, [user, meta, weekKey, rev]);
+  const weekDone = week.key === weekKey && !week.busy;
+  const [opened, setOpened] = useState(false);   // the loading page stays until the opening page's week is loaded (once per log-in)
+  useEffect(() => { if (weekDone && week.of > 0) setOpened(true); }, [weekDone, week.of]);
+  const [bgBusy, setBgBusy] = useState(false);
+  useEffect(() => {
+    if (!user || !meta || !weekDone) return;
+    const ac = new AbortController();
+    const own = (meta.roleViews?.[ui.role] ?? meta.navGroups[0][2]).filter(v => v !== ui.view);
+    setBgBusy(true);
+    (async () => { for (const v of own) if (!ac.signal.aborted) await loadWeek(v, ac.signal).catch(() => undefined); })()
+      .finally(() => { if (!ac.signal.aborted) setBgBusy(false); });
+    return () => ac.abort();
+  }, [user, meta, weekDone, weekKey, rev]);
+  // The other pre-loads below wait for the loading page; online also for the weeks (the free server has little CPU)
+  const holdPre = !opened || (ONLINE && (week.busy || bgBusy));
 
   // Pre-load every page in the menu at the time on show, one at a time, once the current page is on screen,
   // so moving between pages is instant afterwards. Online, the hour pre-loads below wait until this is done.
   const pagesKey = JSON.stringify({ t: ui.t, at: ui.at, role: ui.role, rev });
   const [pagesReady, setPagesReady] = useState('');
   useEffect(() => {
-    if (!user || !meta || loading) return;
+    if (!user || !meta || loading || holdPre) return;
     let stop = false;
     const pages = meta.navGroups.flatMap(g => g[2]).filter(v => v !== ui.view);
     const tm = window.setTimeout(async () => {
@@ -184,8 +244,8 @@ export default function App() {
       if (!stop) setPagesReady(pagesKey);
     }, IDLE_MS);
     return () => { stop = true; window.clearTimeout(tm); };
-  }, [user, meta, loading, pagesKey]);
-  const hoursOk = !ONLINE || pagesReady === pagesKey;
+  }, [user, meta, loading, pagesKey, holdPre]);
+  const hoursOk = (!ONLINE || pagesReady === pagesKey) && !holdPre;
 
   // Pre-load every hour in the visible timeline, nearest to the current time first, several hours per request.
   const tl = frame && frame.t === ui.t ? frame.timeline : null;
@@ -213,7 +273,7 @@ export default function App() {
     };
     const tm = window.setTimeout(() => { for (let i = 0; i < PRELOAD_PAR; i++) worker(); }, IDLE_MS);
     return () => { window.clearTimeout(tm); ac.abort(); };
-  }, [user, baseKey, tl?.w0, tl?.w1, hoursOk]);
+  }, [user, baseKey, tl?.w0, tl?.w1, hoursOk, rev]);
 
   // Simulated now (prototype controls, Play): keep the next and previous 3 hours ready too
   useEffect(() => {
@@ -268,7 +328,7 @@ export default function App() {
       viewEl.current?.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
     shown.current = id;
   }, [frame]);
-  useNumberTween(viewEl, !!(frame && user && meta));
+  useNumberTween(viewEl, !!(frame && user && meta && opened));
 
   const act = useCallback(async (name: string, body: Record<string, unknown>): Promise<string | void> => {
     try {
@@ -286,12 +346,12 @@ export default function App() {
   const [dash, setDash] = useState<Frame | null>(null);
   const idleMin = IDLE_CHOICES.includes(ui.idleMin) ? ui.idleMin : 2;
   // UX fix 12: no Display mode and no Ask Dymos panel while the welcome card, a tour or the goodbye card is on screen
-  const welcome = !!(user && meta && frame) && !ui.tourSeen?.[ui.role] && !tour;
+  const welcome = !!(user && meta && frame && opened) && !ui.tourSeen?.[ui.role] && !tour;
   const touring = welcome || !!tour || bye;
   const touringRef = useRef(touring);
   touringRef.current = touring;
   useEffect(() => { if (touring && ui.asstOpen) set({ asstOpen: false }); }, [touring, ui.asstOpen]);
-  const idle = useIdleDisplay({ enabled: !!(user && meta && frame) && ui.idleOn !== false && !touring, ms: idleMin * IDLE_MS_PER_MIN, active: display,
+  const idle = useIdleDisplay({ enabled: !!(user && meta && frame) && opened && ui.idleOn !== false && !touring, ms: idleMin * IDLE_MS_PER_MIN, active: display,
     onStart: () => { if (!touringRef.current) setDisplay(true); }, onStop: () => { setDisplay(false); setDash(null); } });   // next time starts from the current hour
   useEffect(() => {   // keeps updating as the replay clock moves (and after any action)
     if (!display) return;
@@ -339,8 +399,8 @@ export default function App() {
     };
   }, [meta, frame, fr, ui, set, act, showToast, i18.language]);
 
-  if (!user) return <Login last={lastRole()} lang={ui.lang || 'en'} onLang={l => set({ lang: l })} onLogin={u => { saveUser(u); setUser(u); setToast(null); set({ role: u.role, view: 'dashboard', at: null }); }} />;
-  const logout = () => { saveUser(null); setUser(null); setDlg(null); setToast(null); };
+  if (!user) return <Login last={lastRole()} lang={ui.lang || 'en'} onLang={l => set({ lang: l })} onLogin={u => { saveUser(u); setUser(u); setToast(null); set({ role: u.role, view: 'work', at: null }); }} />;   // UX fix 18: Tasks opens after log-in
+  const logout = () => { saveUser(null); setUser(null); setDlg(null); setToast(null); setOpened(false); };
   const retry = () => { setErr(''); api.meta().then(setMeta).catch((e: Error) => setErr(String(e.message || e))); setRev(x => x + 1); };
   if (err && !frame) return (
     <main className="offline"><div className="offline-box">
@@ -352,7 +412,7 @@ export default function App() {
       <p className="detail">{t('common.offline.details', { err })}</p>
     </div></main>
   );
-  if (!app || !meta || !frame) return <WakeUp />;
+  if (!app || !meta || !frame || !opened) return <WakeUp progress={app && week.key === weekKey ? week : undefined} />;   // I51: then the week loads
 
   // The clock label and banner follow the clock at once; the screen below follows when it has loaded.
   const mode: Mode = ui.at == null ? 'now' : ui.at < ui.t ? 'past' : 'next';
@@ -381,10 +441,11 @@ export default function App() {
       <section className="proto" id="proto" aria-label={t('nav.proto.label')}>
         <div className="proto-in" hidden={ui.protoHidden}>
           <div className="proto-row"><span className="proto-lab">{t('nav.proto.label')} <span className="muted">· {t('nav.proto.notProduct')}</span></span>
+            <span className="muted" role="status">{weekDone ? t('nav.proto.weekReady') : t('nav.proto.weekLoading', { n: fmt(week.n), of: fmt(week.of) })}</span>
             <button className="theme-btn" type="button" aria-pressed={isDark} onClick={() => set({ theme: isDark ? 'light' : 'dark' })}>{isDark ? t('nav.proto.light') : t('nav.proto.dark')}</button>
             {frame.mode === 'now' && <button className="theme-btn" type="button" onClick={() => app.seed()}>{t('nav.proto.seed')}</button>}
             {/* moved here from the sidebar (UX fix 5) so the Dashboard fits one screen; tasks and decisions are saved on the backend */}
-            <button className="theme-btn" type="button" title={t('nav.proto.resetTip')} onClick={() => { if (confirm(t('nav.proto.resetAsk'))) api.act('reset', {}).then(() => { set({ t: DEFAULT_UI.t, at: null, view: 'dashboard', tourSeen: {} }); setRev(x => x + 1); }); }}>{t('nav.proto.reset')}</button>
+            <button className="theme-btn" type="button" title={t('nav.proto.resetTip')} onClick={() => { if (confirm(t('nav.proto.resetAsk'))) api.act('reset', {}).then(() => { set({ t: DEFAULT_UI.t, at: null, view: 'work', tourSeen: {} }); setRev(x => x + 1); }); }}>{t('nav.proto.reset')}</button>
             <button className="theme-btn" type="button" aria-expanded="true" onClick={() => set({ protoHidden: true })}>{t('nav.proto.hide')}</button>
           </div>
           <div className="clock">
@@ -436,7 +497,7 @@ export default function App() {
         {meta.projViews.includes(ui.view) ? t('nav.banner.dashed') : t('nav.banner.noProj')}
         <button type="button" className="btn sm" onClick={() => setAt(null)}>{t('nav.backNow')}</button></div></div>}
 
-      <div className={`shell${frame.view === 'dashboard' ? ' dash-shell' : ''}${ui.asstOpen && !display && !touring ? ' asst-on' : ''}`}>
+      <div className={`shell${frame.view === 'dashboard' ? ' dash-shell' : ''}${frame.view === 'work' ? ' work-shell' : ''}${ui.asstOpen && !display && !touring ? ' asst-on' : ''}`}>
         <nav className="side" aria-label={t('nav.screens')}>
           {/* UX fix 11: the role's own screens first (Home first, no headings), then the rest under "More", collapsed until opened */}
           <ul className="nlist" id="ng-mine" aria-label={t('nav.groups.mine')}>{ownViews.map(k => <li key={k}>{navItem(meta.views.find(v => v[0] === k)!)}</li>)}</ul>

@@ -146,7 +146,8 @@ export interface PipeStage { lab: string; n: number | null; nText: string; cmp: 
   kind?: 'zones'; segs?: { k: string; lab: string; pct: number; pctText: string }[]; tip?: Tip }   // kind zones: inbound "Going to (putaway zone)" (UX fix 5c)
 export interface Dashboard {
   title: string; at: string; tiles: DashTile[]; chart: FlowChart; stuck: StuckBars; pipe: PipeStage[];
-  need: { n: number; items: { rule: string; title: string; word: string; sev: string; affects: string; when?: string }[] };
+  need: { n: number; items: ({ rule: string; title: string; word: string; sev: string; affects: string; when?: string }
+    & Pick<Card, 'key' | 'state' | 'early' | 'mine' | 'action'>)[]; more: number };   // more: To decide cards not shown
 }
 
 // Ask Dymos (UX fix 15)
