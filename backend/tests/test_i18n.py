@@ -163,7 +163,7 @@ def test_backend_messages_match_their_english_text(tmp_path, monkeypatch):
             pass
     msgs: list = []
     collect(svc.meta(), msgs)
-    for t in (16 * 1440 + 540, 18 * 1440 + 1200, 20 * 1440 + 540, 23 * 1440 + 600):
+    for t in (16 * 1440 + 540, 18 * 1440 + 1200, 19 * 1440 + 960, 20 * 1440 + 540, 23 * 1440 + 600):   # Thu 20 16:00: MGR-05 lend card (UX fix 20)
         for r in ROLES:
             for v in VIEWS:
                 collect(svc.frame(t, None, r, v, {}), msgs)

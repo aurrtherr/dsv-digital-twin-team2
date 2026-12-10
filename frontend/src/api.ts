@@ -30,6 +30,9 @@ export const api = {
   frame: (q: FrameQuery, signal?: AbortSignal) => req<Frame>(`/api/frame?${qs({ ...q })}`, { signal }),
   frames: (q: FrameQuery, ats: (number | null)[], signal?: AbortSignal) =>
     req<{ frames: Frame[] }>(`/api/frames?${qs({ ...q, at: undefined, ats: ats.map(a => (a == null ? 'now' : a)).join(',') })}`, { signal }),
+  // I51: several simulated nows (each hour as Now) in one response, for loading the whole week of the clock slider
+  framesAt: (q: FrameQuery, ts: number[], signal?: AbortSignal) =>
+    req<{ frames: Frame[] }>(`/api/frames?${qs({ ...q, at: undefined, ts: ts.join(',') })}`, { signal }),
   order: (i: number, t: number, at: number | null, role: string) => req<OrderDetail>(`/api/order/${i}?${qs({ t, at, role })}`),
   asn: (i: number, t: number, at: number | null, role: string) => req<AsnDetail>(`/api/asn/${i}?${qs({ t, at, role })}`),
   lookup: (q: string) => req<{ kind: 'order' | 'asn' | null; i?: number; msg?: string }>(`/api/lookup?${qs({ q })}`),

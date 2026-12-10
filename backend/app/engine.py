@@ -335,9 +335,9 @@ def rules(ctx: Ctx, snap: Snap) -> list[dict]:
                               why=M("cards.MGR-04.why", f"{fmt(v)} inbound + outbound lines against an average of {fmt(js_round(av))}. The limit is {js_num(cfg['load'])}×.", v=v, av=js_round(av), lim=cfg['load']),
                               action=M("cards.MGR-04.action", "Plan extra people for days like this; check the What-if."), doer=M("cards.doer.mgrWithPlan", "Operations manager with the planner"),
                               ids=[y], done=M("cards.done.reviewedStaff", "Reviewed in the staffing plan")))
-    # MGR-05 · day-before manpower (new file, so this rule stays separate)
+    # MGR-05 · tomorrow's staffing (new file, so this rule stays separate; UX fix 20 passes the limits)
     from .rules_staffing import mgr05
-    x = mgr05(day, t)
+    x = mgr05(day, t, cfg)
     if x and day not in ctx.covered("MGR-05", t):
         cards.append(x)
         

@@ -35,24 +35,25 @@ function TaskRows({ rows, sel, onPick }: { rows: any[]; sel: string | null; onPi
   );
 }
 
+// UX fix 18: Act now, Coming up today, Waiting on others, Reminders, then Packing groups (collapsed, with its count);
+// a section with nothing in it is hidden
 function ToDecide({ d }: { d: any }) {
-  const pk = d.packing;
+  const pk = d.packing?.lanes.length ? d.packing : null;
   const any = d.groups.some((g: any) => g.cards.length);
   return (
     <>
       {!any && !pk && <Empty card><p><b>{tp('nothing', { hh: d.hh })}</b></p></Empty>}
       {d.groups.map((g: any) => {
-        const packHere = pk && g.k === 'soon';
-        if (!g.cards.length && !packHere) return null;
+        if (!g.cards.length) return null;
         return (
           <div key={g.k} className="pgroup">
             <h3 className="tier-h">{g.k === 'soon' ? <Term w="Coming up">{g.name}</Term> : g.name} <span className="muted small">({g.cards.length})</span> <span className="tsub">· {g.sub}</span></h3>
-            {g.k === 'now' && g.cards.length > 0 && <p className="muted small" style={{ margin: '0 0 8px' }}><Status s="act">{i18n.t('common.st.act')}</Status> {tp('alreadyLate')} · <Status s="soon">{tp('actNext')}</Status> {tp('notLateYet')}</p>}
-            {g.cards.length > 0 && <div className="cards">{g.cards.map((c: Card) => <RuleCard key={c.key} c={c} />)}</div>}
-            {packHere && <Packing p={pk} open={pk.where === 'main'} />}
+            {g.k === 'now' && <p className="muted small" style={{ margin: '0 0 8px' }}><Status s="act">{i18n.t('common.st.act')}</Status> {tp('alreadyLate')} · <Status s="soon">{tp('actNext')}</Status> {tp('notLateYet')}</p>}
+            <div className="cards">{g.cards.map((c: Card) => <RuleCard key={c.key} c={c} />)}</div>
           </div>
         );
       })}
+      {pk && <div className="pgroup"><Packing p={pk} open={false} /></div>}
       {d.onTrack.n > 0 && (
         <details className="others"><summary>{d.onTrack.text}</summary>
           <div className="olist">{d.onTrack.rows.map((r: [string, string]) => <div className="orow" key={r[0]}><span className="rid">{r[0]}</span><span>{r[1]}</span></div>)}</div></details>
@@ -136,7 +137,7 @@ export default function Work() {
     <div className={open ? 'tasks-with-panel' : undefined}>
       <div className="tasks-main">
         <div className="head"><div><h1><Term w="Priorities">{w.title}</Term></h1><p className="sub"><b>{JOB.work}</b> {pri.sub}</p></div></div>
-        <Goal g={pri.goal} compact />
+        <Goal g={pri.goal} slim />
         <section className="panel tlist">
           <div className="wbar">
             <div className="ttabs wtabs" role="tablist" aria-label={tw('tabsAria')}>

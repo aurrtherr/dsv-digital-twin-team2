@@ -31,6 +31,8 @@ const CSS = `
 .wk-msg{font-family:var(--font-head);font-size:var(--fs-md);min-height:1.5em;margin:0 0 6px;animation:wk-fade 3s ease infinite}
 .wk-time{color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums;margin:0}
 .wk-note{color:var(--muted);font-size:var(--fs-xs);margin:14px auto 0;max-width:34ch;line-height:1.5}
+.wk-bar{height:8px;border-radius:var(--r-pill);background:var(--line);overflow:hidden;margin:10px auto 8px;max-width:320px}
+.wk-bar i{display:block;height:100%;background:var(--gold);border-radius:inherit;transition:width .3s ease}
 @keyframes wk-in{to{opacity:1}}
 @keyframes wk-belt{to{background-position:20px 0}}
 @keyframes wk-spin{to{transform:rotate(360deg)}}
@@ -39,7 +41,8 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){.wk-belt,.wk-rollers i,.wk-parcel,.wk-msg{animation:none}.wk-parcel{display:none}}
 `;
 
-export function WakeUp() {
+// I51: with progress, the server is awake and the week of the page is loading (once per log-in)
+export function WakeUp({ progress }: { progress?: { n: number; of: number } }) {
   const [secs, setSecs] = useState(0);
   useEffect(() => {
     const start = Date.now();
@@ -65,8 +68,13 @@ export function WakeUp() {
           <div className="wk-dock">{t('common.wake.dock')}</div>
         </div>
         <p className="wk-msg" key={msg}>{msg}</p>
+        {progress && progress.of > 0 && (<>
+          <div className="wk-bar" role="progressbar" aria-valuemin={0} aria-valuemax={progress.of} aria-valuenow={progress.n}
+            aria-label={t('common.wake.week', { n: progress.n, of: progress.of })}><i style={{ width: `${(100 * progress.n) / progress.of}%` }} /></div>
+          <p className="wk-time">{t('common.wake.week', { n: progress.n, of: progress.of })}</p>
+        </>)}
         <p className="wk-time">{t('common.wake.secs', { n: secs })}</p>
-        {secs >= 5 && (
+        {progress ? <p className="wk-note">{t('common.wake.weekNote')}</p> : secs >= 5 && (
           <p className="wk-note">{t('common.wake.note')}</p>
         )}
       </div>

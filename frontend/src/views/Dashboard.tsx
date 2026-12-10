@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, HTMLAttributes } from 'react';
 import { useApp } from '../ctx';
 import { BulletGraph, FlowChart, useHoverTip } from '../components/charts';
-import { JOB, Status } from '../components/common';
+import { JOB, Status, StatusIcon } from '../components/common';
 import { Proj } from '../components/Proj';
 import type { Dashboard as D, Tip } from '../types';
 import i18n from '../i18n';
@@ -56,7 +56,26 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
         ))}
       </div>
 
-      <div className="dash-mid">
+      {/* UX fix 19: a Z layout, left 1fr and right 2fr on every row: Recommendations and the main chart, then where it
+          is stuck and the pipeline (layout only: same panels, numbers, labels and links). One grid, so the seam between
+          the two rows can step and the Dashboard still fits 1440 × 900 */}
+      <div className="dash-z">
+        <section className="panel dpanel dneed">
+          <div className="dp-head"><h2>{td('recs', { n: fmt(d.need.n) })}</h2><button type="button" className="lnk" onClick={() => go('priorities')}>{td('openWork')}</button></div>
+          {d.need.items.length === 0 ? <p className="muted small">{td('nothing')}</p> : (
+            <div className="cards dcards">
+              {/* the To decide card look from Tasks (status colour and icon), only its one-line recommendation; the title on
+                  hover; deciding happens in Tasks, so the card opens it */}
+              {d.need.items.map(x => (
+                <button type="button" key={x.key} data-rule={x.rule} className={`card dcard st-${x.state}${x.early ? ' early' : ''}${x.mine ? '' : ' other'}`}
+                  title={`${x.title}\n${x.action}`} onClick={() => go('priorities')}>
+                  <StatusIcon s={x.state === 'act' ? 'action' : 'warn'} /><span className="dc-act">{x.action}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {d.need.more > 0 && <button type="button" className="lnk dc-more" onClick={() => go('priorities')}>{td('recsMore', { n: fmt(d.need.more) })}</button>}
+        </section>
         <section className="panel dpanel dchart" onClick={() => go(c.go)}>
           <div className="dp-head"><h2>{c.title}</h2><button type="button" className="lnk" onClick={e => { e.stopPropagation(); go(c.go); }}>{td('openDetail')}</button></div>
           <div className="dlegend">
@@ -90,10 +109,7 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
           {lims.filter(l => limRow(l) < 0).map((l, k) => <LimitLine key={k} l={l} />)}
           {(s.limitsMore ?? 0) > 0 && <p className="lim-more muted small">{td('limitsMore', { n: fmt(s.limitsMore ?? 0) })} · <button type="button" className="lnk" onClick={() => go('rules')}>{td('rulesLink')}</button></p>}
         </section>
-      </div>
-
-      <div className="dash-bot">
-        <section className="panel dpanel">
+        <section className="panel dpanel dpipe">
           <div className="dp-head"><h2>{td('pipeline')}</h2><span className="muted small">{td('pipelineSub')}</span></div>
           <ol className="pipe">
             {d.pipe.map((p, i) => p.kind === 'zones' ? (
@@ -128,18 +144,6 @@ export default function Dashboard({ big = false }: { big?: boolean }) {
               </li>
             ))}
           </ol>
-        </section>
-        <section className="panel dpanel dneed">
-          <div className="dp-head"><h2>{td('need', { count: d.need.n, n: fmt(d.need.n) })}</h2><button type="button" className="lnk" onClick={() => go('priorities')}>{td('openWork')}</button></div>
-          {d.need.items.length === 0 ? <p className="muted small">{td('nothing')}</p> : (
-            <ul className="nlinks">
-              {d.need.items.map((x, i) => (
-                <li key={i}><button type="button" className="lnk" onClick={() => go('priorities')}>
-                  <span className="rid">{x.rule}</span> <span className="nl-t">{x.title}</span></button>
-                  <span className="muted small">{x.word}{x.affects ? ` · ${x.affects}` : ''}{x.when ? ` · ${x.when}` : ''}</span></li>
-              ))}
-            </ul>
-          )}
         </section>
       </div>
     </div>
