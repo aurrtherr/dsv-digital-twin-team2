@@ -48,7 +48,9 @@
       "m4": "Scanning LPNs…",
       "m5": "Lining up the Milkrun…",
       "m6": "Checking planned dates…",
-      "m7": "Almost there, stacking pallets…"
+      "m7": "Almost there, stacking pallets…",
+      "week": "Getting the week ready: {{n}} of {{of}} hours",
+      "weekNote": "This happens once. After it, moving the clock is instant."
     },
     "display": {
       "aria": "Display mode: the Dashboard, shown while nobody is using the app",
@@ -287,7 +289,8 @@
     "tier": {
       "weekly": "For weekly review",
       "soonMid": "Coming up · at midnight (in {{m}})",
-      "soonAt": "Coming up · at {{at}} (in {{m}})"
+      "soonAt": "Coming up · at {{at}} (in {{m}})",
+      "tomorrow": "For tomorrow"
     },
     "task": {
       "afterDue": "After the due time",
@@ -441,6 +444,8 @@
     "zone": "Putaway zone {{z}}",
     "zoneShare": "Share of quantity received today",
     "zoneAria": "{{z}} {{v}}: open Inbound for this zone",
+    "recs": "Recommendations ({{n}})",
+    "recsMore": "+{{n}} more in Tasks",
     "need_one": "{{n}} needs you",
     "need_other": "{{n}} need you",
     "openPri": "Open Priorities",
@@ -613,7 +618,7 @@
       "ontimeAria": "On-time share by planned day: {{days}}; target {{tg}}%",
       "ontimeAriaProj": "On-time share by planned day: {{days}}; today projected {{p}}%; target {{tg}}%"
     },
-    "openWork": "Open Task"
+    "openWork": "Open Tasks"
   },
   "priorities": {
     "job": "Decide what to act on now.",
@@ -1281,7 +1286,26 @@
         "no_zone": "inbound rows with no putaway zone",
         "placeholder": "placeholder carton size",
         "shared": "carton ids shared by more than one order"
+      },
+      "nd": {
+        "pair": "{{a}} → {{b}}",
+        "h": "Tomorrow’s lines (MGR-05), made at {{hh}} the day before",
+        "answer": "Off by about {{err}} lines on average, against {{same}} for “same as today” and {{usual}} for “usual for that kind of day”; the actual landed inside the range on {{k}} of {{n}} days.",
+        "note": "Projection = outbound lines on orders already planned for tomorrow at that hour, grossed up by the share of a day’s outbound lines usually not yet on the books then (on the other days of the same kind), plus the usual inbound lines for that kind of day. Error = projected − actual (− = too low). Range = ± the 80th percentile of the errors on the other days, so each day is checked against a range made without it. Weekend days have only one other weekend day to learn from."
       }
+    },
+    "nd": {
+      "days": "Made → for",
+      "proj": "Projected",
+      "actual": "Actual",
+      "err": "Error",
+      "same": "“Same as today” error",
+      "usual": "“Usual” error",
+      "range": "Range",
+      "inside": "Inside?",
+      "yes": "yes",
+      "no": "no",
+      "avg": "Average error (lines) · inside"
     }
   },
   "whatif": {
@@ -1465,7 +1489,7 @@
       "mgr02": "Reminder: forwarder with a high share after the planned day",
       "mgr03": "Receipts to SEQ / HBS above limit",
       "mgr04": "Workload above limit",
-      "mgr05": "Extra people needed tomorrow (day before)",
+      "mgr05": "Tomorrow’s people: book extra or say how many can be lent (day before)",
       "off": "Off: client advice (4 Dec), the planned date alone is not a lateness signal"
     },
     "lim": {
@@ -1474,7 +1498,8 @@
       "orders": "{{v}}+ orders",
       "late": "{{v}}%+ after planned day",
       "usual": "usual time",
-      "base20": "over 20 people"
+      "base20": "over 20 people",
+      "staff": "from {{h}}:00 · vs 20 people"
     },
     "grp": {
       "in": "Inbound · inbound supervisor approves",
@@ -1582,6 +1607,11 @@
         "lab": "Goal bar: at risk when the projection misses the target by up to",
         "unit": "points (count goals: items, or 10% of the target if larger)",
         "rule": "Priorities goal bar"
+      },
+      "staffHour": {
+        "lab": "Staffing check hour: tomorrow’s people are projected from this hour (assumption)",
+        "unit": "h (24 h clock)",
+        "rule": "MGR-05"
       }
     },
     "limits": "Alert limits",
@@ -1660,7 +1690,9 @@
       "plus": "+1 h",
       "slider": "Simulated now (replay of the client’s data)",
       "play": "Play",
-      "pause": "Pause"
+      "pause": "Pause",
+      "weekLoading": "Loading the week: {{n}} / {{of}} h",
+      "weekReady": "Week ready: the clock moves instantly"
     },
     "tl": {
       "past": "Past · real data",
@@ -1732,7 +1764,7 @@
       "settings": "Settings",
       "tasks": "Tasks",
       "activity": "Recent activity",
-      "work": "Task"
+      "work": "Tasks"
     },
     "tlRange": {
       "p": {
@@ -2240,10 +2272,21 @@
     "top": "Top: {{items}}.",
     "topItem": "{{name}} ({{n}})",
     "MGR-05": {
-      "title": "Extra people to book for tomorrow from the other warehouse: {{n}}",
-      "why": "{{exp}} cartons are already ordered for tomorrow, against {{avg}} at this time before an average weekday ({{per}} cartons per person if 20 people handle an average day; assumption). All zones counted the same.",
-      "action": "Check tomorrow’s collections with Shipping Admin, then book the extra people.",
-      "done": "Extra people booked"
+      "done": "Extra people booked",
+      "head": "Tomorrow ({{day}}): about {{v}} lines ({{lo}}–{{hi}}), about {{n}} people ({{plo}}–{{phi}}).",
+      "book": "{{head}} Book {{x}} extra from another warehouse; about S${{cost}} at S${{rate}} per person-day.",
+      "lend": "Tomorrow ({{day}}): at most {{hi}} people needed. Up to {{n}} can be lent if another warehouse asks; keep {{hi}}.",
+      "ok": "{{staff}} people cover tomorrow ({{day}}): about {{n}} people needed ({{lo}}–{{hi}}).",
+      "projLab": "Projected lines tomorrow",
+      "projText": "about {{v}} ({{lo}}–{{hi}})",
+      "basis5": "weekdays",
+      "basis7": "all 7 days",
+      "ratio": "A simple ratio from {{staff}} people, not a staffing plan: people = lines ÷ {{per}} lines per person (this week’s average on {{basis}}, as in the What-if), rounded up.",
+      "whyBook": "{{ratio}} The range shows how far off past next-day projections were, so you can decide how many to book.",
+      "whyLend": "{{ratio}} {{head}} Only people above the high end are counted as free, so no one needed tomorrow is lent.",
+      "actBook": "Book {{x}} extra people from another warehouse for {{day}}.",
+      "actLend": "Nothing to book. Lend up to {{n}} only if another warehouse asks; keep {{keep}}.",
+      "doneLend": "Tomorrow’s staffing reviewed"
     },
     "remindNote": "The data has no collection day, so the planned day is used (assumption). Not proof of lateness.",
     "remindWhy": "{{top}} {{note}}"
@@ -2306,7 +2349,11 @@
     "after": "after",
     "packed": "packed",
     "notPacked": "not packed",
-    "similar": "{{pct}}% · {{n}} similar"
+    "similar": "{{pct}}% · {{n}} similar",
+    "nextDay": "{{known}} outbound lines are on orders already planned for {{day}} at {{hh}} the day before; on {{days}} {{pct}}% of a day’s outbound lines were not yet on the books at that hour (most are created on the day itself), so outbound is about {{out}}, plus the usual {{inn}} inbound lines for {{one}}; range ± {{hw}}, the error that 8 in 10 next-day projections on the other days stayed within.",
+    "nextDayAdd": "{{known}} outbound lines are on orders already planned for {{day}} at {{hh}} the day before; on {{days}} {{pct}}% of a day’s outbound lines came in after that hour (most are created on the day itself), so the usual {{later}} later lines are added (outbound about {{out}}), plus the usual {{inn}} inbound lines for {{one}}; range ± {{hw}}, the error that 8 in 10 next-day projections on the other days stayed within.",
+    "aWeekday": "a weekday",
+    "aWeekendDay": "a weekend day"
   },
   "svc": {
     "e": {
@@ -2388,10 +2435,10 @@
     "cartons_other": "{{n}} cartons"
   },
   "work": {
-    "title": "Task · {{role}}",
+    "title": "Tasks · {{role}}",
     "cancelled": "Cancelled",
     "job": "Decide what to act on, then get it done and confirmed.",
-    "tabsAria": "Task",
+    "tabsAria": "Tasks",
     "tab": {
       "decide": "To decide",
       "progress": "In progress",
@@ -2462,7 +2509,7 @@
           "p": "Cards such as IN-01 say what to do and why. An Act now card is already a problem; approve it to send it to your team."
         },
         "act": {
-          "h": "Act: the Task page",
+          "h": "Act: the Tasks page",
           "p": "Your cards, ranked: Act now first, then Coming up. Approve one and it moves to In progress, on this page."
         }
       },
@@ -2484,7 +2531,7 @@
           "p": "Cards such as OUT-03 under Coming up say what to do before it becomes a problem. Approve one to hand it to your team."
         },
         "act": {
-          "h": "Act: the Task page",
+          "h": "Act: the Tasks page",
           "p": "Your cards, ranked: Act now first, then Coming up. Approve one and it moves to In progress, on this page."
         }
       },
@@ -2506,7 +2553,7 @@
           "p": "OUT-06 cards suggest what to pack first. You propose it; the outbound supervisor approves it."
         },
         "act": {
-          "h": "Act: the Task page",
+          "h": "Act: the Tasks page",
           "p": "The cards, ranked: Act now first, then Coming up with the packing groups. Propose one; once approved, it moves to In progress."
         }
       },
@@ -2528,7 +2575,7 @@
           "p": "MGR cards and People needed say where to act. Try a change in What-if before you decide."
         },
         "act": {
-          "h": "Act: the Task page",
+          "h": "Act: the Tasks page",
           "p": "Your MGR cards, ranked: Act now first, then Coming up. Approve one and it becomes a task under In progress."
         }
       },
@@ -2550,7 +2597,7 @@
           "p": "DQ cards say which records to label. Approve one and the records are labelled at once."
         },
         "act": {
-          "h": "Act: the Task page",
+          "h": "Act: the Tasks page",
           "p": "Your DQ cards, ranked: Act now first, then Coming up. Approve one and it moves to In progress, on this page."
         }
       }
@@ -2561,7 +2608,7 @@
         "p": "See how today is going: your key numbers, where work is stuck, the projection and what needs you."
       },
       "work": {
-        "h": "Task",
+        "h": "Tasks",
         "p": "Decide what to act on, then get it done and confirmed. Approved cards become tasks."
       },
       "workTabs": {

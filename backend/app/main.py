@@ -3,8 +3,6 @@
 Run (from backend/):  uvicorn app.main:app --reload --port 8000
 API docs:             http://localhost:8000/docs
 """
-from __future__ import annotations
-
 from typing import Any, Optional
 
 from fastapi import FastAPI, Header, HTTPException, Query
@@ -52,15 +50,16 @@ def frame(t: int, role: str = "out", view: str = "shift", at: Optional[int] = No
 
 
 @app.get("/api/frames")
-def frames(t: int, ats: str, role: str = "out", view: str = "shift",
+def frames(t: int, ats: str = "", role: str = "out", view: str = "shift",
            obBy: Optional[str] = None, obSel: Optional[str] = None, obCap: Optional[int] = None, arSel: Optional[str] = None,
            traceQ: Optional[str] = None, trWk: bool = False, wi: int = 20, acH: Optional[int] = None, tlPast: Optional[str] = None, tlNext: Optional[str] = None,
-          inZone: Optional[str] = None, trF: Optional[str] = None, trSel: Optional[str] = None) -> dict:
-    """Several hours of one screen at once (ats = comma-separated times, "now" for now), for pre-loading the timeline."""
+          inZone: Optional[str] = None, trF: Optional[str] = None, trSel: Optional[str] = None, ts: str = "") -> dict:
+    """Several hours of one screen at once (ats = comma-separated times, "now" for now), for pre-loading the timeline.
+    ts = comma-separated simulated nows instead (I51), for pre-loading the whole week of the clock slider."""
     params = {"obBy": obBy, "obSel": obSel, "obCap": obCap, "arSel": arSel, "traceQ": traceQ, "trWk": trWk, "wi": wi, "acH": acH,
               "tlPast": tlPast, "tlNext": tlNext, "inZone": inZone, "trF": trF, "trSel": trSel}
     try:
-        return svc.frames(t, svc.parse_ats(ats), role, view, params)
+        return svc.frames(t, svc.parse_ats(ats), role, view, params, svc.parse_ts(ts))
     except ValueError as e:
         raise HTTPException(400, str(e))
 

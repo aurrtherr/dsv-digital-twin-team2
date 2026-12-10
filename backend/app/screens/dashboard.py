@@ -550,11 +550,17 @@ def _role_parts(ctx: Ctx, snap: Snap) -> dict:
 def v_dashboard(ctx: Ctx, snap: Snap, p: dict) -> dict:
     from .priorities import v_priorities
     pr = v_priorities(ctx, snap, p)
-    need = [c for g in pr["groups"] if g["k"] in ("now", "soon") for c in g["cards"]]
+    # the same cards, in the same order, as Tasks · To decide (Act now, Coming up today, Waiting on others, Reminders),
+    # so N matches the To decide count there (packing groups are not counted on either page)
+    need = [c for g in pr["groups"] for c in g["cards"]]
     parts = _role_parts(ctx, snap)
     return {
         "title": M("dashboard.b.title", f"Dashboard · {ROLES[ctx.role]['name']}", role=ROLES[ctx.role]['name']), "at": mwhen(snap.t),
         **parts,
         "need": {"n": len(need), "items": [{"rule": c["rule"], "title": c["title"], "word": c["statusWord"], "sev": c["sev"],
-                                           "affects": c.get("affects") or "", "when": c.get("when")} for c in need[:3]]},
+                                           "affects": c.get("affects") or "", "when": c.get("when"),
+                                           # the To decide card look, its one-line recommendation only
+                                           "key": c["key"], "state": c["state"], "early": c["early"], "mine": c["mine"], "action": c["action"]}
+                                          for c in need[:3]],
+                 "more": max(0, len(need) - 3)},
     }

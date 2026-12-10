@@ -385,7 +385,7 @@ def v_trends(ctx: Ctx, snap: Snap, p: dict) -> dict:
                     "note": M("trends.b.fwdCtryNote", "Forwarder and country apply to the outbound parts only.")},
         "sections": [sec_a, sec_b, sec_c, sec_d], "cards": cards, "canAct": can, "isMgr": ctx.role == "mgr" and ctx.can_act(),
         "drill": drill(ctx, snap, f, str(p.get("trSel") or "")),
-        "projQuality": proj_quality(), "stages": stage_view(D, t),
+        "projQuality": proj_quality(), "nextDay": next_day_quality(int(ctx.cfg.get("staffHour", 15))), "stages": stage_view(D, t),
     }
 
 
@@ -436,6 +436,35 @@ def proj_quality() -> dict:
                     "Leave-one-day-out treats the other days of the week as the history a live twin would have from earlier weeks "
                     "(WA-25); rolling origin uses only earlier days, so it has less history (and only 2–4 days to check coverage) "
                     "but no future data.")}
+
+
+def _signed(v: float) -> str:
+    v = round(v)
+    return ("+" if v > 0 else "−" if v < 0 else "") + fmt(abs(v))
+
+
+def next_day_quality(hour: int) -> dict:
+    """UX fix 20: the next-day projection behind MGR-05 (tomorrow's inbound + outbound lines, made at the staffing check
+    hour the day before), on every day that has a next day in the data, against "same as today" and "usual for that kind
+    of day", and how often the actual landed inside the range (made without that day)."""
+    from ..forecast import next_day_backtest
+    b = next_day_backtest(hour)
+    hh = f"{hour:02d}:00"
+    rows = [{"pair": M("trends.b.nd.pair", f"{day_n(r['from'])} → {day_n(r['to'])}", a=DayS(r["from"]), b=DayS(r["to"])),
+             "proj": fmt(round(r["proj"])), "actual": fmt(r["actual"]), "err": _signed(r["err"]), "same": _signed(r["errSame"]),
+             "usual": _signed(r["errUsual"]), "range": f"{fmt(round(r['low']))}–{fmt(round(r['high']))}" if r["low"] is not None else "–",
+             "inside": r["inside"]} for r in b["rows"]]
+    k = sum(1 for r in b["rows"] if r["inside"])
+    return {"h": M("trends.b.nd.h", f"Tomorrow’s lines (MGR-05), made at {hh} the day before", hh=hh), "rows": rows,
+            "avg": {"err": fmt(round(b["mae"])), "same": fmt(round(b["maeSame"])), "usual": fmt(round(b["maeUsual"])), "cov": f"{k} / {b['n']}"},
+            "answer": M("trends.b.nd.answer", f"Off by about {fmt(round(b['mae']))} lines on average, against {fmt(round(b['maeSame']))} for “same as today” and "
+                        f"{fmt(round(b['maeUsual']))} for “usual for that kind of day”; the actual landed inside the range on {k} of {b['n']} days.",
+                        err=round(b["mae"]), same=round(b["maeSame"]), usual=round(b["maeUsual"]), k=k, n=b["n"]),
+            "note": M("trends.b.nd.note", "Projection = outbound lines on orders already planned for tomorrow at that hour, grossed up by the share of a "
+                      "day’s outbound lines usually not yet on the books then (on the other days of the same kind), plus the usual inbound lines "
+                      "for that kind of day. Error = projected − actual (− = too low). Range = ± the 80th percentile of the errors on the "
+                      "other days, so each day is checked against a range made without it. Weekend days have only one other weekend day "
+                      "to learn from.")}
 
 
 def _grid(top: float) -> list:

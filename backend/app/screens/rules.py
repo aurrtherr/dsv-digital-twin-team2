@@ -20,7 +20,7 @@ RULES = [
     ["DQ-06", M("rules.r.dq06", "Identical rows: mark as checked, nothing is deleted"), "dq", M("rules.r.dq06note", "Count on Data checks")], ["DQ-07", M("rules.r.dq07", "Missing fields"), "dq", M("rules.r.dq07note", "Counts on Data checks")],
     ["MGR-01", M("rules.r.mgr01", "On-time below target"), "mgr", "live"], ["MGR-02", M("rules.r.mgr02", "Reminder: forwarder with a high share after the planned day"), "mgr", "live"],
     ["MGR-03", M("rules.r.mgr03", "Receipts to SEQ / HBS above limit"), "mgr", "live"], ["MGR-04", M("rules.r.mgr04", "Workload above limit"), "mgr", "live"],
-    ["MGR-05", M("rules.r.mgr05", "Extra people needed tomorrow (day before)"), "mgr", "live"],
+    ["MGR-05", M("rules.r.mgr05", "Tomorrow’s people: book extra or say how many can be lent (day before)"), "mgr", "live"],
 ]
 
 
@@ -32,7 +32,7 @@ def v_rules(ctx: Ctx, snap: Snap, p: dict) -> dict:
     j = js_num
     lim = {"IN-02": f"{j(cfg['hvWait'])} h", "IN-04": M("rules.lim.min", f"{j(cfg['milk'])} min", v=j(cfg['milk'])), "OUT-02": M("rules.lim.after", f"after {j(cfg['created'])}:00", h=j(cfg['created'])), "OUT-03": f"{j(cfg['cut'])}:00",
            "OUT-04": M("rules.lim.orders", f"{j(cfg['fwd'])}+ orders", v=j(cfg['fwd'])), "OUT-05": M("rules.lim.orders", f"{j(cfg['ctry'])}+ orders", v=j(cfg['ctry'])), "MGR-01": f"< {j(cfg['ontime'])}%", "MGR-02": M("rules.lim.late", f"{j(cfg['fwdLate'])}%+ after planned day", v=j(cfg['fwdLate'])),
-           "MGR-03": f"> {j(cfg['zone'])}%", "MGR-04": f"> {j(cfg['load'])}×",  "MGR-05": M("rules.lim.base20", "over 20 people"), "IN-01": M("rules.lim.usual", "usual time"), "DQ-03": "120 h"}
+           "MGR-03": f"> {j(cfg['zone'])}%", "MGR-04": f"> {j(cfg['load'])}×",  "MGR-05": M("rules.lim.staff", f"from {j(cfg['staffHour'])}:00 · vs 20 people", h=j(cfg['staffHour'])), "IN-01": M("rules.lim.usual", "usual time"), "DQ-03": "120 h"}
     grp = [["in", M("rules.grp.in", "Inbound · inbound supervisor approves")], ["out", M("rules.grp.out", "Outbound · outbound supervisor approves, planner proposes")],
            ["dq", M("rules.grp.dq", "Data checks · labels only, no floor alert")], ["mgr", M("rules.grp.mgr", "Manager reviews · operations manager decides")]]
     n_live = sum(1 for r in RULES if r[3] == "live")
