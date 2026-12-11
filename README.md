@@ -258,13 +258,11 @@ The DSV reports are pre-anonymised and need no NDA, but they are client data sha
 `prototype_archive/twin.html`, `backend/app/data/twin_data.json` and the notebook outputs contain values from the data, which is one more reason to keep the repo private.
 
 ## Team
-
-| Week | Work | Who |
-|---|---|---|
-| W9 | Data analytics | Tigger, Regnars |
-| W10 | Figma prototype | Esther, Hern |
-| W11 | Working demo | Mk, Alicia |
-| W12 | Presentation slides and buffer | All |
-| W13 | Final presentation | All |
+Lee Hern 1007820
+Siripongpisit Siripong 1008474
+Alicia Ng Xin Yu 1007954
+Aurelia Esther Rompas 1008446
+Ng Ming Kai 1008167
+Regnars Berzins 1012172
 
 Only Claude, Gemini or Microsoft Copilot may be used with the DSV data (course addendum).
